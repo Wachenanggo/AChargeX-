@@ -1,0 +1,101 @@
+# AChargeX Active Work Queue
+
+> Status snapshot created from the repository and AChargeX Claude Code Master Plan on 2026-11-30. This file is a living queue, not a claim that listed features are production-ready.
+
+## Active task
+
+### AX-ENG-001 — Establish engineering controls, CI and dual-host deployment configuration
+- **Status:** In review (this PR)
+- **Priority:** P0
+- **Scope:** SDLC, architecture/roadmap/task controls, anti-slop rules, GitHub templates, CI build coverage, Render and Vercel configuration.
+- **Acceptance criteria:**
+  - [x] Work is isolated on a new branch from the current integration branch.
+  - [x] Existing project skills and product code are preserved.
+  - [x] Engineering lifecycle, architecture snapshot, roadmap and task queue are documented.
+  - [x] Pull request template and issue templates exist.
+  - [x] Render deployment remains the single-service demo path.
+  - [x] Vercel frontend-only configuration is explicit and keeps OCPP/API on a persistent backend.
+  - [ ] CI passes on this PR.
+  - [ ] Docker image builds and health smoke test pass on this PR.
+  - [ ] Vercel preview build is verified with configured non-secret build variables.
+  - [ ] Maintainer review completed.
+- **Verification:** pending PR CI and preview checks. No production deployment performed.
+
+## Backlog — ordered by master plan
+
+### AX-UI-001 — Milestone 1: repository and rendered-route audit
+- **Status:** In progress / partial
+- **Priority:** P0
+- Trace Go Home and Find routes from `apps/web/src/App.tsx` to rendered components.
+- Explain why the mobile layout remains desktop-like and why the map may show a provider/key error.
+- Inventory auth, map, station, session, payment, QR, OCPP, tests and build commands.
+- Update architecture/CLAUDE docs with verified implementation, not assumptions.
+- **Done when:** route map, dependency map, current screenshot baseline, known gaps and exact files are recorded.
+
+### AX-UI-002 — Milestone 2: design system audit
+- **Status:** Not started
+- **Priority:** P1
+- Audit existing `ax-*` / `ctl-*` tokens and shared UI primitives; extend only where gaps are proven.
+- Establish typography, spacing, surfaces, controls, dialogs, sheets and responsive behavior.
+- **Done when:** tokens/primitives are documented and used by actual product routes.
+
+### AX-GO-001 — Milestone 3: driver mobile UI
+- **Status:** Not started
+- **Priority:** P1
+- Refactor actual Home, Find, Station Details, Charging, Sessions, Garage and Wallet routes.
+- Keep the premium white/mint/electric-green driver direction; compact navigation and mobile-first structure.
+- **Done when:** structural mobile redesign is visible, routes remain functional, no horizontal overflow, screenshots inspected.
+
+### AX-RESP-001 — Milestone 4: tablet and desktop
+- **Status:** Not started
+- **Priority:** P1
+- Verify iPad portrait/landscape and preserve desktop operational density.
+- **Done when:** layout adapts by breakpoint instead of merely shrinking desktop.
+
+### AX-MAP-001 — Milestone 5: map and discovery
+- **Status:** Not started
+- **Priority:** P1
+- Diagnose provider/key error; use configured provider or documented OSM-compatible fallback with attribution.
+- Add/verify search, filters, map/list modes, station preview, manual location and freshness/source labels.
+- Never fabricate live availability.
+- **Done when:** map and fallback both work; list/search remain usable if tiles fail.
+
+### AX-FLOW-001 — Milestone 6: driver charging workflow
+- **Status:** Not started
+- **Priority:** P1
+- Verify QR → station → connector → limit → payment/authorization → session → stop → final receipt.
+- Preserve bounded spending and server-authoritative session/payment transitions.
+- **Done when:** successful, failed, cancelled, timeout and revoked-QR paths have tests.
+
+### AX-OPS-001 — Milestone 7: Network and Control
+- **Status:** Not started
+- **Priority:** P1
+- Verify owner onboarding, station review states, QR label lifecycle, OCPP monitoring, session management, remote commands and administration.
+- **Done when:** ownership/role enforcement, audit events and charger-confirmed command results are tested.
+
+### AX-REL-001 — Milestone 8: QA and release readiness
+- **Status:** Not started
+- **Priority:** P1
+- Browser tests, viewport screenshots, authorization tests, build, deployment and rollback documentation.
+- **Done when:** release gates pass and operational limits are explicit.
+
+## Platform follow-ups
+
+| ID | Priority | Task | Status |
+|---|---:|---|---|
+| AX-SEC-001 | P0 | Review demo/live flags, wildcard CORS, simulator access and production defaults | Not started |
+| AX-SEC-002 | P0 | Verify Supabase RLS and server-side role/ownership checks | Not started |
+| AX-PAY-001 | P0 | Keep real payments disabled until provider webhook verification, idempotency and reconciliation are implemented | Not started |
+| AX-OCPP-001 | P0 | Verify OCPP 1.6J and 2.0.1 on real hardware or documented test harness | Not started |
+| AX-DEP-001 | P1 | Render demo preview deployment and smoke test | Not started |
+| AX-DEP-002 | P1 | Vercel frontend preview connected to persistent backend | Not started |
+| AX-DEP-003 | P1 | Always-on backend readiness, secrets, logs, backup and rollback | Not started |
+
+## Status vocabulary
+
+- **Not started:** no implementation or verification evidence.
+- **In progress:** work has started; acceptance criteria remain.
+- **Blocked:** missing credential, provider, hardware, decision or external dependency.
+- **In review:** implementation submitted; review/checks pending.
+- **Done:** all acceptance criteria verified and recorded.
+- **Deferred:** explicitly postponed with a reason.

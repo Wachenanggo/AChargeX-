@@ -1,0 +1,44 @@
+# AChargeX Product and Engineering Roadmap
+
+The roadmap follows the AChargeX Claude Code Master Plan's eight implementation milestones. It is deliberately incremental: improve the actual existing app, not a disconnected prototype.
+
+## Product tracks
+
+- **AChargeX Go:** driver discovery, QR, charging, garage, wallet and receipts.
+- **AChargeX Network:** owner/operator onboarding, station setup, tariffs, connectors, QR labels and records.
+- **AChargeX Control:** CSMS monitoring, OCPP, charger/session operations, administration and audit.
+
+## Milestones
+
+| Milestone | Outcome | Status |
+|---|---|---|
+| 1. Repository inspection | Verified routes, rendered components, services, integrations, tests and baseline | Partial; follow-up audit task AX-UI-001 |
+| 2. Design system | Reusable tokens, typography, controls, dialogs, sheets and responsive rules | Existing tokens/primitives; audit needed |
+| 3. Driver mobile UI | Structural mobile redesign of Go Home, Find, Station Details, Charging, Sessions, Garage, Wallet | Not verified against master-plan visual targets |
+| 4. Tablet and desktop | Adaptive iPad portrait/landscape and desktop operations | Not verified |
+| 5. Map and discovery | Working map/fallback, search, filters, map/list, station preview, manual location | Provider/key issue requires diagnosis |
+| 6. Driver workflow | QR-to-receipt charging flow with bounded limits and authoritative state | Existing implementation; end-to-end re-verification required |
+| 7. Network and Control | Owner onboarding, approvals, QR, OCPP, sessions, remote commands, admin | Existing implementation; end-to-end re-verification required |
+| 8. QA and release | Browser, responsive, authorization, build, deployment and rollback evidence | Historical CI exists; current release gate pending |
+
+## Release tracks
+
+### Track A — Render demo
+- One all-in-one container serves Go, Network, Control, API and OCPP.
+- Demo mode and simulator explicitly enabled.
+- Use for preview, product walkthroughs and controlled integration testing.
+- Not for unattended public charging: free service sleep/restart and ephemeral local state are incompatible with an always-on production CSMS.
+
+### Track B — Vercel frontend + persistent backend
+- Vercel serves the static frontend from the monorepo root build.
+- A separately hosted persistent Node backend serves API and OCPP WebSockets.
+- Set `VITE_API_URL` to the backend origin and configure exact allowed CORS origins.
+- Do not move long-lived charger lifecycle assumptions into serverless functions without a separate load/reconnect/timeout proof.
+
+### Production readiness gate
+- Persistent database and backups, production auth, least-privilege secrets, server-side role checks, monitoring/alerts, stable domain/TLS, charger reconnection handling, payment provider verification/reconciliation, incident and rollback procedures.
+- Real chargers and real money remain disabled until their specific security and operational gates are signed off.
+
+## Progress updates
+
+Update the milestone table only when evidence exists. Link PRs, CI runs, screenshots, deployment smoke tests and ADRs in the relevant task.
