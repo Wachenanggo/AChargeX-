@@ -45,6 +45,17 @@ export default function LiveSession() {
   });
 
   const s = d?.session;
+
+  // Client-side history of charger-reported samples (kW over time) for the chart.
+  const [hist, setHist] = useState<{ t: number; kw: number; kwh: number }[]>([]);
+  useEffect(() => {
+    if (!s || s.state !== 'charging') return;
+    setHist((h) => {
+      const last = h[h.length - 1];
+      if (last && last.kwh === s.energyWh / 1000 && last.kw === s.powerW / 1000) return h;
+      return [...h, { t: Date.now(), kw: s.powerW / 1000, kwh: s.energyWh / 1000 }].slice(-120);
+    });
+  }, [s?.energyWh, s?.powerW, s?.state]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!s) {
     return (
       <Shell>
@@ -170,6 +181,7 @@ export default function LiveSession() {
                 <span className="num text-[22px] font-bold">{formatPhp(s.limitPhp)}</span>
               </div>
             </div>
+            <PowerChart samples={hist} />
             <div className="flex items-start gap-2.5 p-0.5">
               <Info className="mt-0.5 h-4 w-4 shrink-0 text-ax-navy-sub" aria-hidden />
               <span className="text-[12px] leading-relaxed text-ax-navy-sub">
@@ -308,5 +320,28 @@ function Receipt({ d }: { d: Detail }) {
         </div>
       </div>
     </div>
+  );
+}
+
+/** Small power-over-time chart (kW) from charger-reported samples. */
+function PowerChart({ samples }: { samples: { t: number; kw: number; kwh: number }[] }) {
+  const W = 300;
+  const H = 64;
+  if (samples.length < 2) {
+    return <p className="px-0.5 text-[12px] text-ax-navy-sub">Power history appears as the charger reports readings.</p>;
+  }
+  const max = Math.max(1, ...samples.map((x) => x.kw));
+  const pts = samples.map((x, i) => `${(i / (samples.length - 1)) * W},${H - (x.kw / max) * (H - 6) - 3}`).join(' ');
+  const last = samples[samples.length - 1];
+  return (
+    <figure className="flex flex-col gap-1 px-0.5" aria-label="Charging power over time">
+      <div className="flex justify-between text-[10px] font-semibold tracking-[1.3px] text-ax-navy-sub">
+        <span>POWER</span>
+        <span className="num">peak {max.toFixed(1)} kW</span>
+      </div>
+      <svg viewBox={`0 0 ${W} ${H}`} className="h-16 w-full" preserveAspectRatio="none" role="img" aria-label={`Peak ${max.toFixed(1)} kilowatts, ${last.kwh.toFixed(2)} kilowatt-hours so far`}>
+        <polyline points={pts} fill="none" stroke="#00BF80" strokeWidth="2" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+      </svg>
+    </figure>
   );
 }

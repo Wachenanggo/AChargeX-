@@ -14,11 +14,11 @@ The roadmap follows the AChargeX Claude Code Master Plan's eight implementation 
 |---|---|---|
 | 1. Repository inspection | Verified routes, rendered components, services, integrations, tests and baseline | Partial; follow-up audit task AX-UI-001 |
 | 2. Design system | Reusable tokens, typography, controls, dialogs, sheets and responsive rules | Existing tokens/primitives; audit needed |
-| 3. Driver mobile UI | Structural mobile redesign of Go Home, Find, Station Details, Charging, Sessions, Garage, Wallet | Not verified against master-plan visual targets |
+| 3. Driver mobile UI | Structural mobile redesign of Go Home, Find, Station Details, Charging, Sessions, Garage, Wallet | Rendered and checked at 320–1440px: 112 screenshots, 0 horizontal overflow, 0 console errors (2026-11-30). Visual comparison to the reference images still pending |
 | 4. Tablet and desktop | Adaptive iPad portrait/landscape and desktop operations | Not verified |
 | 5. Map and discovery | Working map/fallback, search, filters, map/list, station preview, manual location | Provider/key issue requires diagnosis |
-| 6. Driver workflow | QR-to-receipt charging flow with bounded limits and authoritative state | Existing implementation; end-to-end re-verification required |
-| 7. Network and Control | Owner onboarding, approvals, QR, OCPP, sessions, remote commands, admin | Existing implementation; end-to-end re-verification required |
+| 6. Driver workflow | QR-to-receipt charging flow with bounded limits and authoritative state | E2E verified 2026-11-30: charge → live kWh from simulator → stop → receipt, guest gating, revoked/valid QR, Control reset. Failure/timeout paths not yet tested |
+| 7. Network and Control | Owner onboarding, approvals, QR, OCPP, sessions, remote commands, admin | Viewport check passes; Control reset verified end-to-end. Owner onboarding and approval flows not yet end-to-end tested |
 | 8. QA and release | Browser, responsive, authorization, build, deployment and rollback evidence | Historical CI exists; current release gate pending |
 
 ## Release tracks
