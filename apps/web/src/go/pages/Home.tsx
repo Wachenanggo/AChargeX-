@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Search, ScanLine, ChevronRight, Zap, Headset, UserRound, History } from 'lucide-react';
+import { Search, ScanLine, ChevronRight, Zap, Headset, UserRound, History, MapPin, ArrowUpRight } from 'lucide-react';
 import { can, CONNECTOR_LABEL, type ChargingSession } from '@achargex/shared';
 import { Logo, IconButton, SectionTitle, Card, Notice, ButtonLink, DemoBadge, Skeleton, EmptyState } from '../../ui';
 import { VehicleArt, EmptyArt } from '../../assets/illustrations';
@@ -41,7 +41,14 @@ export default function Home() {
     () =>
       stations
         .map((s) => ({ s, sum: summarize(s, location) }))
-        .sort((a, b) => (a.sum.distance ?? 0) - (b.sum.distance ?? 0))
+        .sort((a, b) => {
+          const da = a.sum.distance;
+          const db = b.sum.distance;
+          if (da == null && db == null) return 0;
+          if (da == null) return 1;
+          if (db == null) return -1;
+          return da - db;
+        })
         .slice(0, 3),
     [stations, location],
   );
@@ -51,9 +58,10 @@ export default function Home() {
     nav(`/find${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ''}`);
   };
 
+  const firstName = user && user.role !== 'guest' ? user.name.split(' ')[0] : 'there';
+
   return (
     <Page wide>
-      {/* compact header (mobile/tablet) */}
       <header className="flex h-16 items-center justify-between lg:hidden">
         <Logo />
         <div className="flex gap-2">
@@ -66,12 +74,24 @@ export default function Home() {
         </div>
       </header>
 
-      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-8 lg:pt-8">
-        <div className="min-w-0">
-          <div className="mt-1 lg:mt-0">
-            <p className="text-[14px] font-medium text-ax-muted">{greeting()},</p>
-            <h1 className="text-[26px] font-extrabold tracking-[-0.6px]">{user && user.role !== 'guest' ? user.name.split(' ')[0] : 'EV driver'}</h1>
-          </div>
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-8 lg:pt-7">
+        <main className="min-w-0">
+          <section className="pt-1 lg:pt-0">
+            <p className="text-[13px] font-semibold text-ax-green-text">{greeting()}</p>
+            <div className="mt-1 flex items-end justify-between gap-3">
+              <div className="min-w-0">
+                <h1 className="text-[28px] font-extrabold leading-tight tracking-[-0.9px] sm:text-[32px]">
+                  Ready to charge<span className="text-ax-green-text">?</span>
+                </h1>
+                <p className="mt-1 text-[14px] text-ax-muted">
+                  {user && user.role !== 'guest' ? `Good to see you, ${firstName}.` : 'Find a charger and get moving.'}
+                </p>
+              </div>
+              <Link to="/account" className="mb-1 hidden h-10 w-10 shrink-0 items-center justify-center rounded-full border border-ax-border bg-white text-ax-navy hover:bg-ax-surface lg:flex" aria-label="Account">
+                <UserRound className="h-[18px] w-[18px]" />
+              </Link>
+            </div>
+          </section>
 
           {offline && (
             <Notice tone="warn" title="Preview mode" className="mt-4">
@@ -81,72 +101,84 @@ export default function Home() {
 
           {active && <ActiveSessionCard s={active} />}
 
-          {/* search + scan */}
-          <form onSubmit={submit} className="mt-4 flex gap-2" role="search">
-            <label className="flex h-12 flex-1 items-center gap-2 rounded-[14px] border border-ax-border bg-white px-3.5 shadow-card focus-within:border-ax-green">
-              <Search className="h-[18px] w-[18px] shrink-0 text-ax-muted" aria-hidden />
-              <input
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                placeholder="Where do you want to charge?"
-                aria-label="Search stations"
-                className="h-full w-full min-w-0 bg-transparent text-[15px] outline-none placeholder:text-ax-muted"
-              />
-            </label>
-          </form>
-          <Link to="/scan" className="mt-3 flex items-center gap-3 rounded-[18px] bg-ax-navy p-4 text-white transition-colors hover:bg-[#223050]">
-            <span className="flex h-11 w-11 items-center justify-center rounded-[12px] bg-ax-green">
+          <section className="mt-5 rounded-[22px] border border-ax-border bg-white p-3.5 shadow-card sm:p-4">
+            <form onSubmit={submit} className="flex gap-2" role="search">
+              <label className="flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-[14px] border border-ax-border bg-ax-bg px-3.5 transition-colors focus-within:border-ax-green">
+                <Search className="h-[18px] w-[18px] shrink-0 text-ax-muted" aria-hidden />
+                <input
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                  placeholder="Station, city or destination"
+                  aria-label="Search stations"
+                  className="h-full w-full min-w-0 bg-transparent text-[14px] outline-none placeholder:text-ax-muted"
+                />
+              </label>
+              <button type="submit" aria-label="Search" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-ax-navy text-white transition-colors hover:bg-[#223050] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ax-green">
+                <ArrowUpRight className="h-5 w-5" aria-hidden />
+              </button>
+            </form>
+            <div className="mt-3 flex items-center justify-between gap-3 px-1">
+              <span className="flex min-w-0 items-center gap-1.5 text-[12px] text-ax-muted">
+                <MapPin className="h-3.5 w-3.5 shrink-0 text-ax-green-text" aria-hidden />
+                <span className="truncate">Near {location.label}</span>
+              </span>
+              <Link to="/find" className="shrink-0 text-[12px] font-semibold text-ax-green-text hover:text-ax-navy">Explore map</Link>
+            </div>
+          </section>
+
+          <Link to="/scan" className="group mt-3 flex min-h-[88px] items-center gap-3 rounded-[20px] bg-ax-navy p-4 text-white transition-colors hover:bg-[#223050] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ax-green">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-ax-green">
               <ScanLine className="h-6 w-6 text-ax-navy" strokeWidth={2.2} aria-hidden />
             </span>
-            <span className="flex-1">
-              <span className="block text-[15px] font-bold">Scan charger QR</span>
-              <span className="block text-[13px] text-ax-navy-sub">Open a charger instantly at the station</span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] font-bold">Already at a charger?</span>
+              <span className="mt-0.5 block text-[12px] leading-snug text-ax-navy-sub">Scan its QR code to open the right connector</span>
             </span>
-            <ChevronRight className="h-5 w-5 text-ax-navy-sub" aria-hidden />
+            <ChevronRight className="h-5 w-5 shrink-0 text-ax-navy-sub transition-transform group-hover:translate-x-0.5" aria-hidden />
           </Link>
 
-          {/* nearby */}
-          <SectionTitle className="mt-7" action={<Link to="/find" className="text-[13px] font-semibold text-ax-green-text">See map</Link>}>
-            Nearby · {location.label}
+          <SectionTitle className="mt-7" action={<Link to="/find" className="text-[13px] font-semibold text-ax-green-text">View all</Link>}>
+            Nearby stations
           </SectionTitle>
+          <p className="mt-1 text-[12px] text-ax-muted">Closest to {location.label}</p>
           <div className="mt-3 flex flex-col gap-3">
             {loading && [0, 1].map((k) => <Skeleton key={k} className="h-[132px] rounded-[20px]" />)}
-            {!loading && nearby.length === 0 && <EmptyState art={<EmptyArt kind="stations" />} title="No stations yet" />}
+            {!loading && nearby.length === 0 && <EmptyState art={<EmptyArt kind="stations" />} title="No stations yet">Try exploring another area on the map.</EmptyState>}
             {nearby.map(({ s, sum }) => (
               <StationCard key={s.id} station={s} sum={sum} offline={offline} to={`/station/${s.id}`} />
             ))}
           </div>
-        </div>
+        </main>
 
         <aside className="min-w-0">
-          {/* vehicle */}
-          <SectionTitle className="mt-7 lg:mt-1" action={<Link to="/garage" className="text-[13px] font-semibold text-ax-green-text">Garage</Link>}>
+          <SectionTitle className="mt-7 lg:mt-0" action={<Link to="/garage" className="text-[13px] font-semibold text-ax-green-text">Garage</Link>}>
             Your vehicle
           </SectionTitle>
           {selectedVehicle ? (
-            <Link to="/garage" className="mt-3 flex items-center gap-3 rounded-[18px] border border-ax-border bg-white p-3.5 hover:shadow-card">
+            <Link to="/garage" className="mt-3 flex items-center gap-3 rounded-[18px] border border-ax-border bg-white p-3.5 transition-shadow hover:shadow-card">
               <span className="flex h-12 w-[72px] items-center justify-center rounded-[12px] bg-ax-surface">
                 <VehicleArt body={selectedVehicle.bodyType} width={64} />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[15px] font-semibold">
-                  {selectedVehicle.make} {selectedVehicle.model}
+                <span className="block truncate text-[15px] font-semibold">{selectedVehicle.make} {selectedVehicle.model}</span>
+                <span className="block truncate text-[13px] text-ax-muted">
+                  {selectedVehicle.connectors.map((c) => CONNECTOR_LABEL[c]).join(' / ')}{selectedVehicle.batteryKwh ? ` · ${selectedVehicle.batteryKwh} kWh` : ''}
                 </span>
-                <span className="block truncate text-[13px] text-ax-muted">{selectedVehicle.connectors.map((c) => CONNECTOR_LABEL[c]).join(' / ')}{selectedVehicle.batteryKwh ? ` · ${selectedVehicle.batteryKwh} kWh` : ''}</span>
               </span>
               <ChevronRight className="h-5 w-5 text-ax-muted" aria-hidden />
             </Link>
           ) : (
             <Card className="mt-3 flex items-center gap-3 p-4">
               <VehicleArt body="hatch" width={64} />
-              <div className="min-w-0 flex-1 text-[13px] text-ax-muted">{user && can(user.role, 'vehicles:own') ? 'Add your EV to filter compatible chargers.' : 'Sign in to save your EV and filter compatible chargers.'}</div>
+              <div className="min-w-0 flex-1 text-[13px] text-ax-muted">
+                {user && can(user.role, 'vehicles:own') ? 'Add your EV to filter compatible chargers.' : 'Sign in to save your EV and filter compatible chargers.'}
+              </div>
               <ButtonLink to={user && can(user.role, 'vehicles:own') ? '/garage' : '/signin'} variant="secondary" size="sm">
                 {user && can(user.role, 'vehicles:own') ? 'Add' : 'Sign in'}
               </ButtonLink>
             </Card>
           )}
 
-          {/* recent */}
           <SectionTitle className="mt-7" action={canSessions && <Link to="/sessions" className="text-[13px] font-semibold text-ax-green-text">All sessions</Link>}>
             Recent charging
           </SectionTitle>
