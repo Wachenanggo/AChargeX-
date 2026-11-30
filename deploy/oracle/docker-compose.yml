@@ -1,24 +1,40 @@
-# Oracle Cloud Always Free VM (or any Linux VM): all-in-one AChargeX (web + API + OCPP) + Caddy (free HTTPS / WSS)
-# Run from the repo root:  docker compose -f deploy/oracle/docker-compose.yml up -d --build
+# Portable AChargeX deployment for an always-on Linux host.
+# Works on a local VM, mini PC, Oracle VM, or another Docker-capable VPS.
+# From repository root: copy apps/ocpp/.env.example to apps/ocpp/.env,
+# copy deploy/oracle/.env.example to .env, then run the documented compose command.
 services:
   ocpp:
     build:
       context: ../..
       dockerfile: Dockerfile
-    env_file: ../../apps/ocpp/.env
+    env_file:
+      - ../../apps/ocpp/.env
     restart: unless-stopped
-    expose: ['8080']
+    init: true
+    stop_grace_period: 30s
+    expose:
+      - "8080"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/healthz >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
   caddy:
     image: caddy:2.8-alpine
     restart: unless-stopped
-    ports: ['80:80', '443:443']
+    ports:
+      - "80:80"
+      - "443:443"
     environment:
-      OCPP_DOMAIN: ${OCPP_DOMAIN:?set OCPP_DOMAIN, e.g. achargex.duckdns.org}
+      OCPP_DOMAIN: ${OCPP_DOMAIN:?Set OCPP_DOMAIN in the deployment .env file}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
-    depends_on: [ocpp]
+    depends_on:
+      ocpp:
+        condition: service_healthy
 volumes:
   caddy_data:
   caddy_config:
