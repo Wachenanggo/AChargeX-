@@ -5,6 +5,7 @@ on:
   pull_request:
 jobs:
   test:
+    name: Typecheck, test and build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -16,3 +17,21 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+
+  deployment-build:
+    name: Docker image and Vercel frontend config
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Validate Vercel static frontend configuration
+        run: |
+          node -e "const c=require('./vercel.json'); if(c.outputDirectory!=='apps/web/dist') throw new Error('Unexpected Vercel outputDirectory'); if(!c.rewrites?.some(r=>r.destination==='/index.html')) throw new Error('Missing SPA fallback rewrite');"
+      - name: Build Vercel frontend workspace
+        run: npm run build -w @achargex/web
+      - name: Build all-in-one Render / Docker image
+        run: docker build --pull -t achargex:ci .
