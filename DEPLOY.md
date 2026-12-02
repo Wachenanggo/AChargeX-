@@ -29,6 +29,16 @@ Local hosting may require router port forwarding and a reachable public IP; CGNA
 
 Use the existing `supabase/migrations` and RLS policies. Apply migrations through a reviewed staging process. `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are backend-only; `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are public frontend configuration. Do not switch `DEMO_MODE=false` until auth, persistence, role metadata, RLS, and negative authorization tests pass.
 
+### Switch-over checklist (Render, free plan)
+1. Create the Supabase project (Singapore region). Run `supabase/migrations/0001_init.sql` in the SQL Editor. Optional DEMO stations: run `supabase/seed.sql`.
+2. In Render → achargex → Environment, set the four Supabase keys listed in `render.yaml`:
+   - `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (public)
+   - `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (secret, dashboard only)
+3. Keep `DEMO_MODE=true` for the first deploy so the app stays usable, then confirm `GET /api/config` shows `supabaseConfigured: true`.
+4. Sign up with a test account, confirm a `profiles` row with role `driver`, then set `DEMO_MODE=false` and redeploy.
+5. Negative checks: a driver token gets 403 on `/api/control/overview`; the demo role header is ignored; the Account page no longer offers the demo role switch.
+6. Record the evidence in `TASK.md`.
+
 ## Payments and real money
 
 The wallet remains demo-only until a provider adapter is implemented and reviewed, webhook signatures are verified server-side, idempotency/reconciliation/refunds are tested, and capture is bounded by the authorization hold. Never store raw card numbers or CVVs.

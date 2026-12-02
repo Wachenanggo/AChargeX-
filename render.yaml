@@ -27,5 +27,14 @@ services:
         value: 'true'
       - key: CORS_ORIGIN
         value: '*'
-      # Later, to switch on real accounts: add SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY here,
-      # set DEMO_MODE=false, and pass VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY as build args.
+      # ---- Supabase (real accounts + saved data). Leave DEMO_MODE=true until all four are set. ----
+      # Public, browser-safe values (used at build time; Dockerfile declares them as ARG):
+      - key: VITE_SUPABASE_URL
+        sync: false
+      - key: VITE_SUPABASE_ANON_KEY
+        sync: false
+      # Server-only secret. Enter it in Render's dashboard ONLY. Never put it in the repo, chat or VITE_* vars.
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
