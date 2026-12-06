@@ -35,6 +35,16 @@
 - **Live attempt (2026-12-06):** run 47642838404 against the guessed `https://achargex.onrender.com` got an instant 404 from Render for 3 minutes, meaning no service at that address (Render adds a suffix to taken names). The workflow now fails clearly in that case instead of screenshotting Render's 404 page.
 - **Open:** rerun **Live smoke test** with the real Render URL (blocked: needs the URL from the user's Render dashboard).
 
+### AX-HOST-001 — Test from GitHub; portable static hosting
+- **Status:** Done locally; GitHub Pages needs a one-time switch by the maintainer
+- **Scope:** `BASE_PATH` sub-path support (Vite base, router basename, PWA scope, app URL); `pages.yml` deploy with SPA 404 fallback; Codespaces devcontainer + `scripts/codespace-start.sh`; `netlify.toml`; removed stale `apps/web/vercel.json`; `API_URL` override in e2e/screens for split hosting.
+- **Evidence (2026-12-06):**
+  - Pages build served under `/AChargeX-/` by a Pages emulator (404.html fallback), with no backend: onboarding → guest → Preview mode, station deep link renders, charging disabled, bottom-nav keeps the base, 0 broken assets.
+  - Same sub-path build with `VITE_API_URL` to a separate API (CORS): full `e2e.mjs` passes, including charging, staff lock, Control reset and owner onboarding → approval.
+  - Codespaces script with simulated env: derives `https://…app.github.dev` and `wss://…/ocpp`, serves the website, simulator connects.
+  - Root build: 47 tests, 112 screenshots with 0 overflow/errors, e2e passes, Docker image `/healthz` OK.
+- **Open:** maintainer enables Pages (Settings → Pages → Source: GitHub Actions); verify the first real deploy. A real Codespace can only be started by the user.
+
 ## Backlog — ordered by master plan
 
 ### AX-UI-001 — Milestone 1: repository and rendered-route audit

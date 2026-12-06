@@ -32,8 +32,10 @@ docker build -t achargex:local .
 
 ## Deployment
 
+- **GitHub Pages:** the website, auto-published on every push (preview mode, or connected to a backend via `VITE_API_URL`).
+- **GitHub Codespaces:** the whole app (website + API + OCPP + simulator) in one click from the repo page.
 - **Render:** simplest all-in-one demo/preview (web + API + OCPP) using root `Dockerfile` and `render.yaml`.
-- **Vercel:** optional static frontend from repository root; API/OCPP remain on a separate persistent backend.
+- **Vercel / Netlify / Cloudflare Pages:** static frontend from repository root; API/OCPP remain on a separate persistent backend.
 - **VM:** existing `deploy/oracle` option for an always-on backend, subject to production hardening.
 
 See [DEPLOY.md](DEPLOY.md) for exact project settings, environment boundaries and release checks.

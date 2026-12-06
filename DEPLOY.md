@@ -2,6 +2,19 @@
 
 AChargeX supports three hosting shapes for different stages.
 
+## Test from GitHub (no other accounts needed)
+
+Static hosts can only serve the website. The API, OCPP chargers and simulator need a running Node server. GitHub covers both:
+
+| Option | What runs | Setup | URL |
+|---|---|---|---|
+| **GitHub Pages** | Website only. "Preview mode": browse stations, details, Garage; charging disabled and labelled | Once: Settings → Pages → Source: **GitHub Actions**. Then every push publishes it (`.github/workflows/pages.yml`) | `https://wachenanggo.github.io/AChargeX-/` |
+| **GitHub Codespaces** | Everything: website + API + OCPP + simulator (full charging, Network, Control) | Repo → **Code → Codespaces → Create codespace**. It builds and starts by itself (`.devcontainer/`, `scripts/codespace-start.sh`) | Opens automatically, `https://<codespace>-8080.app.github.dev` |
+
+- **Pages + a backend:** set repository variable `VITE_API_URL` (Settings → Secrets and variables → Actions → Variables) to a running backend, e.g. your Render URL. Re-run the Pages workflow. The backend's `CORS_ORIGIN` must allow `https://wachenanggo.github.io` (`*` in the demo).
+- **Codespaces:** the free tier for personal accounts is limited (monthly core-hours) and codespaces stop when idle. Port 8080 is private to your GitHub account by default; to share it, set the port's visibility to Public in the Ports panel. Stop the codespace when you're done.
+- **Same build elsewhere:** Vercel (`vercel.json`) and Netlify (`netlify.toml`) use the same website build at `/`. Cloudflare Pages: build command `npm ci && npm run build -w @achargex/web`, output `apps/web/dist`. All of them take `VITE_API_URL` the same way. A sub-path host sets `BASE_PATH=/<path>/` at build time.
+
 ## A. Render — demo / preview
 
 The root `Dockerfile` builds the web app and OCPP server into one image. `render.yaml` configures demo mode and the simulator. Deploy through Render Blueprint and verify `/healthz`, direct SPA route refresh, API health, and simulator labels.

@@ -1,0 +1,49 @@
+# Publishes the AChargeX website to GitHub Pages on every push.
+# One-time setup: GitHub → Settings → Pages → Build and deployment → Source: "GitHub Actions".
+# Site: https://<owner>.github.io/<repo>/
+# Without a backend the site runs in labelled "Preview mode" (browse only, charging disabled).
+# To connect a running backend (Render, Codespace, VM), set repository variable VITE_API_URL
+# (Settings → Secrets and variables → Actions → Variables) and allow the Pages origin in its CORS_ORIGIN.
+name: GitHub Pages
+on:
+  push:
+    branches: [claude/nice-meitner-26a3s1, main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Build website for /<repo>/
+        run: npm run build -w @achargex/web
+        env:
+          BASE_PATH: /${{ github.event.repository.name }}/
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+      - name: SPA fallback for deep links
+        run: cp apps/web/dist/index.html apps/web/dist/404.html && touch apps/web/dist/.nojekyll
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: apps/web/dist
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

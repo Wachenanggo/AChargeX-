@@ -6,11 +6,13 @@ import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const base = process.argv[2] ?? 'http://localhost:4173';
+// API origin when the website is hosted separately (GitHub Pages/Vercel + VITE_API_URL).
+const apiBase = (process.env.API_URL || base).replace(/\/$/, '');
 const out = process.argv[3] ?? 'screenshots/e2e';
 mkdirSync(out, { recursive: true });
 
 const PASS = process.env.DEMO_STAFF_PASSCODE || '';
-const cfgRes = await fetch(`${base}/api/config`).catch(() => null);
+const cfgRes = await fetch(`${apiBase}/api/config`).catch(() => null);
 const cfg = cfgRes && cfgRes.ok ? await cfgRes.json().catch(() => null) : null;
 if (!cfg || typeof cfg.demoMode !== 'boolean') {
   console.error(`✗ ${base} is not an AChargeX server (no valid /api/config)`);
@@ -18,7 +20,7 @@ if (!cfg || typeof cfg.demoMode !== 'boolean') {
 }
 let staffToken = null;
 if (cfg.demoStaffLocked && PASS) {
-  const r = await fetch(`${base}/api/demo/unlock`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ passcode: PASS }) });
+  const r = await fetch(`${apiBase}/api/demo/unlock`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ passcode: PASS }) });
   if (!r.ok) {
     console.error('✗ DEMO_STAFF_PASSCODE was rejected by the server');
     process.exit(1);
@@ -106,7 +108,7 @@ try {
 
   // ---------- Staff lock (public demo): admin header without a token must be refused
   if (cfg.demoStaffLocked) {
-    const r = await fetch(`${base}/api/control/overview`, { headers: { 'x-demo-role': 'admin' } });
+    const r = await fetch(`${apiBase}/api/control/overview`, { headers: { 'x-demo-role': 'admin' } });
     if (r.status !== 403) throw new Error(`staff lock not enforced: got ${r.status}`);
     step('staff lock: admin role without passcode token → 403');
     if (!staffToken) {

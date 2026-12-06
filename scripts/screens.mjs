@@ -6,6 +6,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 const base = process.argv[2] ?? 'http://localhost:4173';
+// API origin when the website is hosted separately (GitHub Pages/Vercel + VITE_API_URL).
+const apiBase = (process.env.API_URL || base).replace(/\/$/, '');
 const out = process.argv[3] ?? 'screenshots';
 const filter = process.argv[4];
 mkdirSync(out, { recursive: true });
@@ -38,7 +40,7 @@ const TILE = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAIAAADTED8xAAACwElEQV
 
 // Public demo: staff routes need the staff passcode (env DEMO_STAFF_PASSCODE); skipped otherwise.
 const PASS = process.env.DEMO_STAFF_PASSCODE || '';
-const cfgRes = await fetch(`${base}/api/config`).catch(() => null);
+const cfgRes = await fetch(`${apiBase}/api/config`).catch(() => null);
 const cfg = cfgRes && cfgRes.ok ? await cfgRes.json().catch(() => null) : null;
 if (!cfg || typeof cfg.demoMode !== 'boolean') {
   console.error(`✗ ${base} is not an AChargeX server (no valid /api/config) — refusing to screenshot an error page`);
@@ -46,7 +48,7 @@ if (!cfg || typeof cfg.demoMode !== 'boolean') {
 }
 let staffToken = null;
 if (cfg.demoStaffLocked && PASS) {
-  const r = await fetch(`${base}/api/demo/unlock`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ passcode: PASS }) });
+  const r = await fetch(`${apiBase}/api/demo/unlock`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ passcode: PASS }) });
   if (r.ok) staffToken = (await r.json()).token;
 }
 const STAFF = ['owner', 'operator', 'admin'];

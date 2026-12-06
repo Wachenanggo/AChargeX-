@@ -48,7 +48,7 @@ function SessionExpired() {
             onClick={async () => {
               clearExpired();
               await signOut();
-              window.location.assign('/signin');
+              window.location.assign(`${import.meta.env.BASE_URL}signin`);
             }}
           >
             Sign in again
@@ -65,7 +65,7 @@ function SessionExpired() {
 export default function App() {
   return (
     <AuthProvider>
-      <BrowserRouter>
+      <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '') || '/'}>
         <SessionExpired />
         <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[3000] focus:rounded-lg focus:bg-white focus:p-3">
           Skip to content

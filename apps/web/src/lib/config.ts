@@ -5,4 +5,7 @@ export const SUPABASE_URL = (env.VITE_SUPABASE_URL as string | undefined) || '';
 export const SUPABASE_ANON_KEY = (env.VITE_SUPABASE_ANON_KEY as string | undefined) || '';
 export const SUPABASE_CONFIGURED = !!(SUPABASE_URL && SUPABASE_ANON_KEY);
 export const GOOGLE_OAUTH = env.VITE_GOOGLE_OAUTH === 'true';
-export const APP_URL = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:5173';
+/** Base path the app is served from ('/' or e.g. '/AChargeX-/' on GitHub Pages). */
+export const BASE_PATH: string = import.meta.env.BASE_URL || '/';
+/** Public app URL without trailing slash, including any sub-path. */
+export const APP_URL = (typeof window !== 'undefined' ? window.location.origin : 'http://localhost:5173') + BASE_PATH.replace(/\/$/, '');

@@ -4,8 +4,11 @@ import { VitePWA } from 'vite-plugin-pwa';
 import { fileURLToPath } from 'node:url';
 
 const OCPP_DEV = process.env.OCPP_DEV_URL ?? 'http://localhost:8080';
+// Hosting under a sub-path (GitHub Pages serves /<repo>/). Vercel/Netlify/Render use '/'.
+const BASE = (process.env.BASE_PATH ?? '/').replace(/\/?$/, '/');
 
 export default defineConfig({
+  base: BASE,
   resolve: {
     alias: {
       '@achargex/shared': fileURLToPath(new URL('../../packages/shared/src/index.ts', import.meta.url)),
@@ -24,11 +27,12 @@ export default defineConfig({
         background_color: '#F4F9F6',
         display: 'standalone',
         orientation: 'any',
-        start_url: '/',
+        start_url: BASE,
+        scope: BASE,
         icons: [
-          { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
-          { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
-          { src: '/icons/icon-512-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+          { src: 'icons/icon-512-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
       workbox: {

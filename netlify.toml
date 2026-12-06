@@ -1,0 +1,9 @@
+# Netlify: static website only (the API/OCPP backend must run elsewhere — set VITE_API_URL).
+[build]
+  command = "npm ci --no-audit --no-fund && npm run build -w @achargex/web"
+  publish = "apps/web/dist"
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
