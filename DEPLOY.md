@@ -8,6 +8,18 @@ The root `Dockerfile` builds the web app and OCPP server into one image. `render
 
 Free/demo services may sleep or restart and interrupt charger WebSockets; demo data may reset. Do not use this plan for physical chargers that need continuous connectivity or public charging operations.
 
+### Staff passcode (public demo)
+On the public demo, the driver views are open to everyone. Owner, operator and admin views are locked. `render.yaml` sets `DEMO_STAFF_PASSCODE` with `generateValue: true`, so Render creates a random passcode.
+- **Find it:** Render → achargex → **Environment** → `DEMO_STAFF_PASSCODE` (tap the eye icon). If it's empty on an older service, type your own value and save.
+- **Use it:** in the app, open **Account → Demo mode**, enter the passcode, then pick Charger owner, Station operator or Administrator. The unlock lasts 7 days on that device. Changing the passcode signs out every device.
+
+### How to test online
+1. **By hand:** open the app URL. As a driver, charge from Find → station → Available connector → ₱500 → Authorize, then Stop. Check the receipt.
+2. **Automatically (from GitHub, no computer needed):**
+   1. Optional: add a repository secret `DEMO_STAFF_PASSCODE` (GitHub → Settings → Secrets and variables → Actions) with the same value as on Render, so the operator test is included.
+   2. GitHub → **Actions → Live smoke test → Run workflow**. Paste your app URL, e.g. `https://achargex.onrender.com`.
+   3. It waits for the app to wake up, then runs the charging, QR, guest, staff-lock and Control flows and the 7-viewport screen check. Results are in the run summary. The screenshots are in the `live-smoke-screenshots` artifact.
+
 ## B. Vercel — static frontend only
 
 Vercel hosts the browser frontend; API, SSE, and OCPP remain on a separate long-running Node backend.

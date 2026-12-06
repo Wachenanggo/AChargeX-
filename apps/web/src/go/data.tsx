@@ -9,6 +9,8 @@ export interface ServiceConfig {
   demoMode: boolean;
   supabaseConfigured: boolean;
   ocppUrl: string;
+  /** Demo mode: staff roles need the passcode from the operator. */
+  demoStaffLocked?: boolean;
   paymentProviders: { id: PaymentProvider; name: string; short: string; enabled: boolean; isDemo: boolean }[];
 }
 

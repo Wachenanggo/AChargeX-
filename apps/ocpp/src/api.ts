@@ -20,7 +20,7 @@ import {
 } from '@achargex/shared';
 import type { Store, BusEvent } from './store';
 import { Csms, HttpError, type Principal } from './csms';
-import { createAuthenticator, type AuthConfig } from './auth';
+import { createAuthenticator, createDemoStaffLock, type AuthConfig } from './auth';
 import { configuredProviders } from './payments';
 
 export interface ApiConfig extends AuthConfig {
@@ -89,7 +89,8 @@ function numIn(v: unknown, field: string, min: number, max: number): number {
 }
 
 export function createApi(store: Store, csms: Csms, cfg: ApiConfig) {
-  const authenticate = createAuthenticator(cfg);
+  const staffLock = createDemoStaffLock(cfg.demoMode ? cfg.demoStaffPasscode : undefined);
+  const authenticate = createAuthenticator(cfg, staffLock);
   // CORS: "*" or a comma-separated allow-list (include capacitor://localhost and https://localhost for native apps).
   const allowList = cfg.corsOrigin === '*' ? null : cfg.corsOrigin.split(',').map((s) => s.trim()).filter(Boolean);
   const isControl = (p: Principal) => can(p.role, 'control:view');
@@ -130,8 +131,21 @@ export function createApi(store: Store, csms: Csms, cfg: ApiConfig) {
       supabaseConfigured: cfg.supabaseConfigured,
       ocppUrl: cfg.publicOcppUrl,
       paymentProviders: configuredProviders().filter((x) => x.enabled),
+      demoStaffLocked: staffLock.locked,
       principal: p,
     })),
+
+    // Demo mode only: exchange the staff passcode for a signed, expiring token.
+    route('POST', '/api/demo/unlock', async ({ body }) => {
+      if (!cfg.demoMode || !staffLock.locked) throw new HttpError(404, 'Not found');
+      const r = staffLock.unlock(body.passcode);
+      if (!r) {
+        await new Promise((ok) => setTimeout(ok, 400)); // slow down guessing
+        throw new HttpError(401, 'Wrong passcode.');
+      }
+      store.addAudit('demo-staff', 'admin', 'demo.unlock', 'staff-roles');
+      return r;
+    }),
 
     // ---------------- stations (public / driver) ----------------
     route('GET', '/api/stations', ({ p, url }) => {
@@ -569,7 +583,7 @@ export function createApi(store: Store, csms: Csms, cfg: ApiConfig) {
     const origin = req.headers.origin;
     if (!allowList) res.setHeader('Access-Control-Allow-Origin', '*');
     else if (origin && allowList.includes(origin)) res.setHeader('Access-Control-Allow-Origin', origin);
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, x-demo-role');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, x-demo-role, x-demo-token');
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
     res.setHeader('Vary', 'Origin');
     if (req.method === 'OPTIONS') {

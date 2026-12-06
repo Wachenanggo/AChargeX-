@@ -15,11 +15,24 @@
   - [x] Pull request template and issue templates exist.
   - [x] Render deployment remains the single-service demo path.
   - [x] Vercel frontend-only configuration is explicit and keeps OCPP/API on a persistent backend.
-  - [ ] CI passes on this PR.
-  - [ ] Docker image builds and health smoke test pass on this PR.
+  - [x] CI passes (both checks green on `74f31be` and `898b0d0`).
+  - [x] Docker image builds and health smoke test pass (root Dockerfile built and run locally 2026-12-06; `/healthz` OK, staff lock enforced in the container).
   - [ ] Vercel preview build is verified with configured non-secret build variables.
   - [ ] Maintainer review completed.
 - **Verification:** pending PR CI and preview checks. No production deployment performed.
+
+### AX-DEMO-001 — Make the public demo safe to share and testable online
+- **Status:** Done, live verification pending (needs the user's Render URL)
+- **Priority:** P0
+- **Scope:** lock staff demo roles behind `DEMO_STAFF_PASSCODE`; Account unlock UI; `render.yaml` generated passcode; Live smoke test workflow; e2e/screens scripts work against a shared live server.
+- **Evidence (2026-12-06, local, production build):**
+  - `npm test`: 41 passed. This includes 5 new lock tests: locked config, 403 without a token, driver open, wrong/right passcode, tampered/expired/rotated token.
+  - API: admin header without a token → 403; wrong passcode → 401; with a token → 200.
+  - `e2e.mjs`: all flows pass without a passcode (Control skipped, lock verified) and with a passcode (Control reset Accepted). It also passes with no lock (local dev).
+  - `screens.mjs` with the passcode: 112 screenshots, 0 overflow, 0 console errors.
+  - Account unlock form inspected at 390px, locked and unlocked.
+  - Docker image: `/healthz` OK and lock enforced in the container.
+- **Open:** run **Live smoke test** on GitHub against the real Render URL and record the result here.
 
 ## Backlog — ordered by master plan
 

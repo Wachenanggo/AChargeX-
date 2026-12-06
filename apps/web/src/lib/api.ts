@@ -8,6 +8,30 @@ export function setDemoRole(r: Role) {
   demoRole = r;
 }
 
+/** Demo staff token (from POST /api/demo/unlock). Lets staff demo roles through the server's lock. */
+const STAFF_TOKEN_KEY = 'ax.demoStaffToken';
+export function getDemoStaffToken(): string | null {
+  try {
+    const t = localStorage.getItem(STAFF_TOKEN_KEY);
+    if (!t) return null;
+    if (Number(t.split('.')[0]) <= Date.now()) {
+      localStorage.removeItem(STAFF_TOKEN_KEY);
+      return null;
+    }
+    return t;
+  } catch {
+    return null;
+  }
+}
+export function setDemoStaffToken(t: string | null) {
+  try {
+    if (t) localStorage.setItem(STAFF_TOKEN_KEY, t);
+    else localStorage.removeItem(STAFF_TOKEN_KEY);
+  } catch {
+    /* storage unavailable */
+  }
+}
+
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
     super(message);
@@ -26,7 +50,8 @@ async function authHeaders(): Promise<Record<string, string>> {
     const t = data.session?.access_token;
     if (t) return { Authorization: `Bearer ${t}` };
   }
-  return { 'x-demo-role': demoRole };
+  const staff = getDemoStaffToken();
+  return staff ? { 'x-demo-role': demoRole, 'x-demo-token': staff } : { 'x-demo-role': demoRole };
 }
 
 export async function api<T = unknown>(path: string, init: { method?: string; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
@@ -58,7 +83,11 @@ export async function eventsUrl(withLog = false): Promise<string> {
     const { data } = await supabase.auth.getSession();
     if (data.session?.access_token) qs.set('token', data.session.access_token);
   }
-  if (!qs.has('token')) qs.set('role', demoRole);
+  if (!qs.has('token')) {
+    qs.set('role', demoRole);
+    const staff = getDemoStaffToken();
+    if (staff) qs.set('demo_token', staff);
+  }
   if (withLog) qs.set('log', '1');
   return `${API_URL}/api/events?${qs}`;
 }

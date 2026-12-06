@@ -24,6 +24,7 @@ const app = createOcppServer({
   publicOcppUrl: env.PUBLIC_OCPP_URL ?? derivedOcppUrl,
   publicAppUrl: externalUrl || 'http://localhost:5173',
   staticDir: env.STATIC_DIR || undefined,
+  demoStaffPasscode: env.DEMO_STAFF_PASSCODE || undefined,
   heartbeatS: Number(env.HEARTBEAT_INTERVAL ?? 60),
   corsOrigin: env.CORS_ORIGIN ?? '*',
   allowDemoPaymentOnReal: env.ALLOW_DEMO_PAYMENT_ON_REAL === 'true',

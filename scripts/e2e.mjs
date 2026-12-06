@@ -1,5 +1,7 @@
 // UI end-to-end flows against a running stack (OCPP service + web).
 // Usage: node scripts/e2e.mjs <baseUrl> <outDir>
+// Env: DEMO_STAFF_PASSCODE — needed when the server locks staff roles (public demo).
+// Safe to run against a shared live server: it picks any free connector.
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -7,16 +9,43 @@ const base = process.argv[2] ?? 'http://localhost:4173';
 const out = process.argv[3] ?? 'screenshots/e2e';
 mkdirSync(out, { recursive: true });
 
+const PASS = process.env.DEMO_STAFF_PASSCODE || '';
+const cfg = await (await fetch(`${base}/api/config`)).json();
+let staffToken = null;
+if (cfg.demoStaffLocked && PASS) {
+  const r = await fetch(`${base}/api/demo/unlock`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ passcode: PASS }) });
+  if (!r.ok) {
+    console.error('✗ DEMO_STAFF_PASSCODE was rejected by the server');
+    process.exit(1);
+  }
+  staffToken = (await r.json()).token;
+}
+
 const browser = await chromium.launch();
 const as = async (role, id, viewport = { width: 390, height: 844 }) => {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, serviceWorkers: 'block', hasTouch: true });
   await ctx.route('https://tile.openstreetmap.org/**', (r) => r.fulfill({ status: 404, body: '' }));
-  await ctx.addInitScript(([role, id]) => {
+  await ctx.addInitScript(([role, id, token]) => {
     localStorage.setItem('ax.onboarded', '1');
     localStorage.setItem('ax.demoUser', JSON.stringify({ id, name: 'Maria Santos', email: 'maria@example.ph', role, isDemo: true }));
-  }, [role, id]);
+    if (token) localStorage.setItem('ax.demoStaffToken', token);
+  }, [role, id, ['owner', 'operator', 'admin'].includes(role) ? staffToken : null]);
   return ctx;
 };
+
+/** Open stations until one has a selectable (Available, online) connector; select it. */
+const STATIONS = ['stn-lanang', 'stn-bgc', 'stn-matina', 'stn-qc', 'stn-bajada', 'stn-cebu', 'stn-makati'];
+async function pickFreeConnector(page) {
+  for (const id of STATIONS) {
+    await page.goto(`${base}/station/${id}`, { waitUntil: 'networkidle' });
+    const free = page.locator('[role="radiogroup"][aria-label="Choose a connector"] button:not([disabled])').first();
+    if (await free.count()) {
+      await free.click();
+      return id;
+    }
+  }
+  throw new Error('No free connector on any demo station (other testers may be using them all)');
+}
 const step = (m) => console.log('✓', m);
 let failed = false;
 
@@ -24,11 +53,10 @@ try {
   // ---------- Driver: station → connector → limit → authorize → live → stop → receipt
   const ctx = await as('driver', 'demo-driver');
   const p = await ctx.newPage();
-  await p.goto(`${base}/station/stn-lanang`, { waitUntil: 'networkidle' });
-  await p.getByRole('button', { name: /AX-LNG-D101-1/ }).click();
-  await p.getByRole('button', { name: /Charge on -1/ }).click();
+  const st = await pickFreeConnector(p);
+  await p.getByRole('button', { name: /Charge on -\d/ }).click();
   await p.waitForURL(/\/charge\//);
-  step('connector selected → charge setup');
+  step(`connector selected at ${st} → charge setup`);
   await p.getByRole('radio', { name: /₱500/ }).click();
   await p.getByRole('checkbox').check();
   await p.screenshot({ path: `${out}/1-charge-setup.png` });
@@ -55,8 +83,7 @@ try {
   // ---------- Guest cannot start
   const g = await as('guest', 'guest');
   const gp = await g.newPage();
-  await gp.goto(`${base}/station/stn-lanang`, { waitUntil: 'networkidle' });
-  await gp.getByRole('button', { name: /AX-LNG-D101-1/ }).click();
+  await pickFreeConnector(gp);
   const label = await gp.getByRole('button', { name: /Sign in to charge/ }).textContent();
   step(`guest sees "${label?.trim()}"`);
   await g.close();
@@ -72,6 +99,17 @@ try {
   step('valid QR resolves to station + connector (no session started)');
   await q.close();
 
+  // ---------- Staff lock (public demo): admin header without a token must be refused
+  if (cfg.demoStaffLocked) {
+    const r = await fetch(`${base}/api/control/overview`, { headers: { 'x-demo-role': 'admin' } });
+    if (r.status !== 403) throw new Error(`staff lock not enforced: got ${r.status}`);
+    step('staff lock: admin role without passcode token → 403');
+    if (!staffToken) {
+      console.log('- skipping Control test (set DEMO_STAFF_PASSCODE to include it)');
+      throw Object.assign(new Error('skip'), { skip: true });
+    }
+  }
+
   // ---------- Control: soft reset confirmed by simulator CALLRESULT
   const a = await as('admin', 'demo-admin', { width: 1440, height: 900 });
   const ap = await a.newPage();
@@ -84,8 +122,10 @@ try {
   step('Control soft reset → Accepted (from charger CALLRESULT)');
   await a.close();
 } catch (e) {
-  failed = true;
-  console.error('✗', e.message);
+  if (!e.skip) {
+    failed = true;
+    console.error('✗', e.message);
+  }
 }
 await browser.close();
 process.exit(failed ? 1 : 0);

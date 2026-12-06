@@ -27,6 +27,10 @@ services:
         value: 'true'
       - key: CORS_ORIGIN
         value: '*'
+      # Locks owner/operator/admin demo views behind a passcode on the public link.
+      # Render generates a random value: read it in Dashboard → achargex → Environment.
+      - key: DEMO_STAFF_PASSCODE
+        generateValue: true
       # ---- Supabase (real accounts + saved data). Leave DEMO_MODE=true until all four are set. ----
       # Public, browser-safe values (used at build time; Dockerfile declares them as ARG):
       - key: VITE_SUPABASE_URL

@@ -36,6 +36,18 @@ const IDS = { driver: 'demo-driver', owner: 'demo-owner', admin: 'demo-admin', o
 // 1x1 light map tile
 const TILE = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAIAAADTED8xAAACwElEQVR4nO3TMQ0AIADAMMC/VkKCAWRwrFWwZ3PfM6Bq/Q6AnwxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgLQHeIIE0ZAWllMAAAAASUVORK5CYII=', 'base64');
 
+// Public demo: staff routes need the staff passcode (env DEMO_STAFF_PASSCODE); skipped otherwise.
+const PASS = process.env.DEMO_STAFF_PASSCODE || '';
+const cfg = await (await fetch(`${base}/api/config`)).json().catch(() => ({}));
+let staffToken = null;
+if (cfg.demoStaffLocked && PASS) {
+  const r = await fetch(`${base}/api/demo/unlock`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ passcode: PASS }) });
+  if (r.ok) staffToken = (await r.json()).token;
+}
+const STAFF = ['owner', 'operator', 'admin'];
+const skipStaff = cfg.demoStaffLocked && !staffToken;
+if (skipStaff) console.log('- staff routes skipped (server is locked; set DEMO_STAFF_PASSCODE to include them)');
+
 const browser = await chromium.launch();
 const report = [];
 for (const [w, h] of VIEWPORTS) {
@@ -43,15 +55,17 @@ for (const [w, h] of VIEWPORTS) {
   await ctx.route('https://tile.openstreetmap.org/**', (r) => r.fulfill({ status: 200, contentType: 'image/png', body: TILE }));
   for (const r of ROUTES) {
     if (filter && !r.name.includes(filter)) continue;
+    if (skipStaff && STAFF.includes(r.user)) continue;
     const page = await ctx.newPage();
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => m.type() === 'error' && !m.text().includes('tile') && errors.push(m.text()));
-    await page.addInitScript(([user, id]) => {
+    await page.addInitScript(([user, id, token]) => {
       localStorage.setItem('ax.onboarded', '1');
       if (user) localStorage.setItem('ax.demoUser', JSON.stringify({ id, name: 'Maria Santos', email: 'maria@example.ph', role: user, isDemo: true }));
       else localStorage.removeItem('ax.demoUser');
-    }, [r.user, IDS[r.user] ?? '']);
+      if (token) localStorage.setItem('ax.demoStaffToken', token);
+    }, [r.user, IDS[r.user] ?? '', STAFF.includes(r.user) ? staffToken : null]);
     await page.goto(base + r.path, { waitUntil: 'networkidle' }).catch(() => {});
     await page.waitForTimeout(r.wait ?? 700);
     const m = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth }));

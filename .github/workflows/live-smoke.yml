@@ -1,0 +1,65 @@
+# Tests the LIVE deployment (e.g. your Render URL) from GitHub's servers.
+# Run it from GitHub → Actions → "Live smoke test" → Run workflow, and paste your app URL.
+# Optional: add repository secret DEMO_STAFF_PASSCODE (same value as on Render) to include the
+# Control/operator test. Results: the run summary, plus a "live-smoke-screenshots" artifact.
+name: Live smoke test
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: 'App URL, e.g. https://achargex.onrender.com'
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      APP_URL: ${{ inputs.url }}
+      DEMO_STAFF_PASSCODE: ${{ secrets.DEMO_STAFF_PASSCODE }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Wait for the app to wake up (free plans sleep)
+        run: |
+          URL="${APP_URL%/}"
+          case "$URL" in https://*) ;; *) echo "URL must start with https://"; exit 1;; esac
+          for i in $(seq 1 36); do
+            if curl -fsS --max-time 10 "$URL/healthz" >/dev/null; then echo "up after ~$((i*5))s"; exit 0; fi
+            sleep 5
+          done
+          echo "App did not respond within 3 minutes"; exit 1
+      - name: Check service config
+        run: |
+          URL="${APP_URL%/}"
+          curl -fsS "$URL/api/config" | tee config.json
+          node -e "const c=require('./config.json'); console.log('\ndemoMode=',c.demoMode,'staffLocked=',c.demoStaffLocked,'supabase=',c.supabaseConfigured)"
+      - name: Install Playwright Chromium (outside the repo)
+        run: |
+          mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw"
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund playwright@1.49.1
+          npx playwright install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/pw/node_modules" >> "$GITHUB_ENV"
+      - name: UI flows (charge, QR, guest, staff lock, Control)
+        run: node scripts/e2e.mjs "${APP_URL%/}" shots/e2e | tee e2e.txt
+      - name: Screens at 7 viewports + overflow audit
+        if: always()
+        run: node scripts/screens.mjs "${APP_URL%/}" shots/screens | tail -20 | tee screens.txt
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "## Live smoke test — ${APP_URL}"
+            echo '```'; cat e2e.txt 2>/dev/null; echo; cat screens.txt 2>/dev/null; echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: live-smoke-screenshots
+          path: shots/
+          retention-days: 14

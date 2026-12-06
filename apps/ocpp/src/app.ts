@@ -32,6 +32,8 @@ export interface OcppServerOptions {
   quiet?: boolean;
   /** Serve the built web app from this directory (single-service deployment). */
   staticDir?: string;
+  /** Demo mode: passcode that unlocks staff roles. */
+  demoStaffPasscode?: string;
 }
 
 export function createOcppServer(o: OcppServerOptions) {
@@ -45,6 +47,7 @@ export function createOcppServer(o: OcppServerOptions) {
     demoMode: o.demoMode,
     jwtSecret: o.supabase?.jwtSecret,
     supabaseUrl: o.supabase?.url,
+    demoStaffPasscode: o.demoStaffPasscode,
     publicOcppUrl,
     publicAppUrl: o.publicAppUrl,
     corsOrigin: o.corsOrigin,

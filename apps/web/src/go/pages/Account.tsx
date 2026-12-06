@@ -1,13 +1,16 @@
+import { useState, type FormEvent } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { LogOut, Building2, Gauge, Headset, ChevronRight, History, FlaskConical, Mail, Phone } from 'lucide-react';
+import { LogOut, Building2, Gauge, Headset, ChevronRight, History, FlaskConical, Mail, Phone, KeyRound, Lock } from 'lucide-react';
 import { can, ROLE_LABEL, type Role } from '@achargex/shared';
-import { Button, Card, DemoBadge, Notice, SectionTitle, ButtonLink } from '../../ui';
+import { Button, Card, DemoBadge, Notice, SectionTitle, ButtonLink, Input } from '../../ui';
+import { api, getDemoStaffToken, setDemoStaffToken } from '../../lib/api';
 import { useAuth } from '../../auth/AuthProvider';
 import { useGo } from '../data';
 import { Page } from '../GoLayout';
 import { cx } from '../../lib/format';
 
 const DEMO_ROLES: Role[] = ['driver', 'owner', 'operator', 'admin'];
+const STAFF: Role[] = ['owner', 'operator', 'admin', 'super_admin'];
 
 export default function Account() {
   const { user, mode, signOut, setDemoRoleFor } = useAuth();
@@ -45,19 +48,7 @@ export default function Account() {
               <FlaskConical className="h-4 w-4 text-ax-green-text" /> Explore as a different role
             </p>
             <p className="mt-1 text-[13px] text-ax-muted">Only available while Supabase Auth isn't configured. Real roles are assigned server-side.</p>
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              {DEMO_ROLES.map((r) => (
-                <button
-                  key={r}
-                  type="button"
-                  aria-pressed={user?.role === r}
-                  onClick={() => setDemoRoleFor(r)}
-                  className={cx('h-11 rounded-[12px] border text-[13px] font-semibold', user?.role === r ? 'border-ax-navy bg-ax-navy text-white' : 'border-ax-border hover:bg-ax-surface')}
-                >
-                  {ROLE_LABEL[r]}
-                </button>
-              ))}
-            </div>
+            <DemoRoles locked={!!config?.demoStaffLocked} current={user?.role} onPick={setDemoRoleFor} />
           </Card>
         </>
       )}
@@ -112,5 +103,81 @@ function Row({ to, icon, label, sub }: { to: string; icon: React.ReactNode; labe
       </span>
       <ChevronRight className="h-4 w-4 text-ax-muted" />
     </Link>
+  );
+}
+
+/** Demo role switcher. When the server locks staff roles, ask for the operator's passcode first. */
+function DemoRoles({ locked, current, onPick }: { locked: boolean; current?: Role; onPick: (r: Role) => void }) {
+  const [token, setToken] = useState(() => getDemoStaffToken());
+  const [pass, setPass] = useState('');
+  const [err, setErr] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const staffOpen = !locked || !!token;
+
+  const unlock = async (e: FormEvent) => {
+    e.preventDefault();
+    setErr(undefined);
+    setBusy(true);
+    try {
+      const r = await api<{ token: string }>('/api/demo/unlock', { method: 'POST', body: { passcode: pass } });
+      setDemoStaffToken(r.token);
+      setToken(r.token);
+      setPass('');
+    } catch (x) {
+      setErr((x as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        {DEMO_ROLES.map((r) => {
+          const disabled = STAFF.includes(r) && !staffOpen;
+          return (
+            <button
+              key={r}
+              type="button"
+              aria-pressed={current === r}
+              disabled={disabled}
+              onClick={() => onPick(r)}
+              className={cx(
+                'inline-flex h-11 items-center justify-center gap-1.5 rounded-[12px] border text-[13px] font-semibold disabled:cursor-not-allowed disabled:opacity-50',
+                current === r ? 'border-ax-navy bg-ax-navy text-white' : 'border-ax-border hover:bg-ax-surface',
+              )}
+            >
+              {disabled && <Lock className="h-3.5 w-3.5" aria-hidden />}
+              {ROLE_LABEL[r]}
+            </button>
+          );
+        })}
+      </div>
+      {locked && !token && (
+        <form onSubmit={unlock} className="mt-4 flex flex-col gap-2 border-t border-ax-border pt-4">
+          <p className="text-[13px] text-ax-muted">Owner, operator and admin views are locked on this public demo. Enter the staff passcode from the operator to unlock them.</p>
+          <Input label="Staff passcode" type="password" autoComplete="off" value={pass} onChange={(e) => setPass(e.target.value)} leading={<KeyRound className="h-4 w-4 text-ax-muted" />} error={err} />
+          <Button type="submit" variant="secondary" loading={busy} disabled={!pass}>
+            Unlock staff views
+          </Button>
+        </form>
+      )}
+      {locked && token && (
+        <p className="mt-3 flex items-center justify-between gap-2 text-[12px] text-ax-muted">
+          Staff views unlocked on this device.
+          <button
+            type="button"
+            className="font-semibold text-ax-green-text"
+            onClick={() => {
+              setDemoStaffToken(null);
+              setToken(null);
+              if (current && STAFF.includes(current)) onPick('driver');
+            }}
+          >
+            Lock again
+          </button>
+        </p>
+      )}
+    </>
   );
 }
