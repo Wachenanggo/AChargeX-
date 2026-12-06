@@ -14,7 +14,6 @@ AChargeX is an EV charging platform for the Philippines. It is one web codebase 
 | Version | Link | What works |
 |---|---|---|
 | **Website preview** (GitHub Pages, always on) | https://wachenanggo.github.io/AChargeX-/ | Browse stations and screens. Charging is off. |
-| **Full app** (Render, public demo) | *link coming soon* | Charging, owner portal and operator dashboard. Operator views need the staff passcode. |
 | **Full app** (Codespace, your own copy) | Create it from the repo page: **Code → Codespaces** | Everything above, private to your account. See [DEPLOY.md](DEPLOY.md). |
 
 ## Run locally
