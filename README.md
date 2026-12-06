@@ -47,6 +47,8 @@ docker build -t achargex:local .
 
 See [DEPLOY.md](DEPLOY.md) for exact project settings, environment boundaries and release checks.
 
+- **Free-first 1–10 charger pilot:** [deployment runbook](docs/deployment/FREE_FIRST_DEPLOYMENT.md), [security plan](docs/security/SECURITY_PLAN.md), and [hosting ADR](docs/decisions/ADR-002-free-first-pilot-hosting.md). These are plans, not claims of a completed deployment.
+
 ## Engineering workflow
 
 Read [CLAUDE.md](CLAUDE.md), [SDLC.md](SDLC.md), [TASK.md](TASK.md), [ROADMAP.md](ROADMAP.md) and [ARCHITECTURE.md](ARCHITECTURE.md) before starting a milestone. Project-specific skills live under `.claude/skills/`.
