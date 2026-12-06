@@ -9,6 +9,14 @@ AChargeX is an EV charging platform for the Philippines. It is one web codebase 
 | **AChargeX Control** | CSMS: charger fleet, OCPP, sessions, remote operations, approvals and audit |
 | **OCPP service** | OCPP 2.0.1 and 1.6J with isolated simulator |
 
+## Live links
+
+| Version | Link | What works |
+|---|---|---|
+| **Website preview** (GitHub Pages, always on) | https://wachenanggo.github.io/AChargeX-/ | Browse stations and screens. Charging is off. |
+| **Full app** (Render, public demo) | *link coming soon* | Charging, owner portal and operator dashboard. Operator views need the staff passcode. |
+| **Full app** (Codespace, your own copy) | Create it from the repo page: **Code → Codespaces** | Everything above, private to your account. See [DEPLOY.md](DEPLOY.md). |
+
 ## Run locally
 
 ```bash
