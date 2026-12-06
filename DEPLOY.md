@@ -44,6 +44,12 @@ Vercel hosts the browser frontend; API, SSE, and OCPP remain on a separate long-
 
 Set `VITE_API_URL`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and `VITE_GOOGLE_OAUTH` for the intended environment. VITE values are public browser assets. Never expose service-role keys, JWT signing secrets, payment secrets, or charger credentials. Backend CORS must allow exact trusted frontend origins.
 
+## Free-first 1–10 charger pilot
+
+The recommended low-fixed-cost pilot architecture, exact Cloudflare Pages + Oracle VM + Supabase setup, limitations and release gates are documented in [the free-first deployment runbook](docs/deployment/FREE_FIRST_DEPLOYMENT.md). Security controls and verification gates are in the [AChargeX security plan](docs/security/SECURITY_PLAN.md). The hosting decision is recorded in [ADR-002](docs/decisions/ADR-002-free-first-pilot-hosting.md).
+
+This is a plan, not evidence that any provider account, VM, payment integration or physical charger has been configured or verified. Keep demo mode enabled until the release gates pass.
+
 ## C. Portable single-host deployment — local VM or cloud VM
 
 The same root Docker image runs on an always-on Linux VM, mini PC, or VPS. Compose and Caddy provide the web/API/OCPP service and HTTPS/WSS termination. See [deploy/oracle/README.md](deploy/oracle/README.md). The historical folder name does not make the stack Oracle-specific.
