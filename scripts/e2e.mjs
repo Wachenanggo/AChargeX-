@@ -10,7 +10,12 @@ const out = process.argv[3] ?? 'screenshots/e2e';
 mkdirSync(out, { recursive: true });
 
 const PASS = process.env.DEMO_STAFF_PASSCODE || '';
-const cfg = await (await fetch(`${base}/api/config`)).json();
+const cfgRes = await fetch(`${base}/api/config`).catch(() => null);
+const cfg = cfgRes && cfgRes.ok ? await cfgRes.json().catch(() => null) : null;
+if (!cfg || typeof cfg.demoMode !== 'boolean') {
+  console.error(`✗ ${base} is not an AChargeX server (no valid /api/config)`);
+  process.exit(1);
+}
 let staffToken = null;
 if (cfg.demoStaffLocked && PASS) {
   const r = await fetch(`${base}/api/demo/unlock`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ passcode: PASS }) });
@@ -121,6 +126,46 @@ try {
   await ap.screenshot({ path: `${out}/4-control-reset.png` });
   step('Control soft reset → Accepted (from charger CALLRESULT)');
   await a.close();
+
+  // ---------- Network → Control: owner registers a station, admin approves, drivers can see it
+  const stName = `E2E Test Station ${Date.now().toString(36)}`;
+  const o = await as('owner', 'demo-owner', { width: 390, height: 844 });
+  const op = await o.newPage();
+  await op.goto(`${base}/network/stations/new`, { waitUntil: 'networkidle' });
+  await op.getByLabel('Station name').fill(stName);
+  await op.getByLabel('Street address').fill('123 Test Avenue');
+  await op.getByRole('button', { name: /Continue/ }).click(); // → Location (default pin is valid)
+  await op.getByRole('button', { name: /Continue/ }).click(); // → Chargers (one Type 2 by default)
+  await op.getByRole('button', { name: /Continue/ }).click(); // → Review
+  await op.getByRole('button', { name: 'Save draft station' }).click();
+  await op.getByText('Connect your chargers').waitFor({ timeout: 10000 });
+  const ocppUrl = await op.locator('code').first().textContent();
+  if (!/\/ocpp\/AX-/.test(ocppUrl ?? '')) throw new Error(`credentials card has no OCPP URL (got ${ocppUrl})`);
+  await op.screenshot({ path: `${out}/5-owner-credentials.png`, fullPage: true });
+  step(`owner registered "${stName}" → connection card shows ${ocppUrl}`);
+  await op.getByRole('button', { name: 'Continue to station' }).click();
+  await op.getByRole('button', { name: 'Submit for review' }).click();
+  await op.getByText('Pending review').first().waitFor({ timeout: 10000 });
+  step('owner submitted the station for review');
+  await o.close();
+
+  const ad = await as('admin', 'demo-admin', { width: 1440, height: 900 });
+  const adp = await ad.newPage();
+  await adp.goto(`${base}/control/approvals`, { waitUntil: 'networkidle' });
+  const row = adp.locator('li', { hasText: stName });
+  await row.getByRole('button', { name: /Approve listing/ }).click();
+  await adp.getByRole('dialog').getByRole('button', { name: 'Approve', exact: true }).click();
+  await adp.locator('li', { hasText: stName }).getByRole('button', { name: 'Suspend' }).waitFor({ timeout: 10000 });
+  await adp.screenshot({ path: `${out}/6-control-approvals.png` });
+  step('admin approved the listing in Control → Approvals');
+  await ad.close();
+
+  const dv = await as('driver', 'demo-driver');
+  const dvp = await dv.newPage();
+  await dvp.goto(`${base}/find?view=list&q=${encodeURIComponent(stName)}`, { waitUntil: 'networkidle' });
+  await dvp.getByText(stName).first().waitFor({ timeout: 10000 });
+  step('approved station is visible to drivers in Find (charging stays disabled until the charger connects and is commissioned)');
+  await dv.close();
 } catch (e) {
   if (!e.skip) {
     failed = true;

@@ -66,7 +66,7 @@ export class Csms {
 
   constructor(
     private store: Store,
-    private opts: { allowDemoPaymentOnReal: boolean; heartbeatIntervalS: number },
+    private opts: { allowDemoPaymentOnReal: boolean; heartbeatIntervalS: number; startTimeoutMs?: number },
   ) {
     this.payments = { demo: new DemoPaymentAdapter(store) };
   }
@@ -360,7 +360,7 @@ export class Csms {
     setTimeout(() => {
       const s = this.store.sessions.get(session.id);
       if (s && s.state === 'starting') void this.failSession(s, 'Charger accepted but did not start charging. Check the cable is connected.');
-    }, START_TIMEOUT_MS).unref?.();
+    }, this.opts.startTimeoutMs ?? START_TIMEOUT_MS).unref?.();
 
     this.store.addAudit(p.userId, p.role, 'session.start', session.id, `${f.charger.ocppIdentity}#${f.connector.ocppConnectorId} limit ₱${limit}`);
     return session;

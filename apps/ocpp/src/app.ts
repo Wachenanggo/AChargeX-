@@ -28,6 +28,8 @@ export interface OcppServerOptions {
   heartbeatS: number;
   corsOrigin: string;
   allowDemoPaymentOnReal: boolean;
+  /** How long to wait for a charger to start after accepting a remote start (default 60 s). */
+  startTimeoutMs?: number;
   supabase?: { url: string; serviceKey: string; jwtSecret?: string };
   quiet?: boolean;
   /** Serve the built web app from this directory (single-service deployment). */
@@ -41,7 +43,7 @@ export function createOcppServer(o: OcppServerOptions) {
   const SIM_SECRET = o.simSecret ?? randomBytes(24).toString('hex');
   const store = new Store();
   if (o.demoMode) store.seedDemo();
-  const csms = new Csms(store, { allowDemoPaymentOnReal: o.allowDemoPaymentOnReal, heartbeatIntervalS: o.heartbeatS });
+  const csms = new Csms(store, { allowDemoPaymentOnReal: o.allowDemoPaymentOnReal, heartbeatIntervalS: o.heartbeatS, startTimeoutMs: o.startTimeoutMs });
   let publicOcppUrl = o.publicOcppUrl ?? `ws://localhost:${o.port}/ocpp`;
   const apiCfg = {
     demoMode: o.demoMode,

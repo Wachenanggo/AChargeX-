@@ -32,7 +32,8 @@
   - `screens.mjs` with the passcode: 112 screenshots, 0 overflow, 0 console errors.
   - Account unlock form inspected at 390px, locked and unlocked.
   - Docker image: `/healthz` OK and lock enforced in the container.
-- **Open:** run **Live smoke test** on GitHub against the real Render URL and record the result here.
+- **Live attempt (2026-12-06):** run 47642838404 against the guessed `https://achargex.onrender.com` got an instant 404 from Render for 3 minutes, meaning no service at that address (Render adds a suffix to taken names). The workflow now fails clearly in that case instead of screenshotting Render's 404 page.
+- **Open:** rerun **Live smoke test** with the real Render URL (blocked: needs the URL from the user's Render dashboard).
 
 ## Backlog — ordered by master plan
 
@@ -74,14 +75,23 @@
 - **Done when:** map and fallback both work; list/search remain usable if tiles fail.
 
 ### AX-FLOW-001 — Milestone 6: driver charging workflow
-- **Status:** Not started
+- **Status:** Done (2026-12-06)
+- **Evidence:**
+  - Success path: `e2e.mjs` (UI) and `csms.test.ts` (OCPP 1.6 + 2.0.1).
+  - Failure paths: `csms-failures.test.ts`, against a scripted real charger registered by an owner, using Basic auth, approved and commissioned: start rejected → failed + voided; accepted-but-never-started → timeout → failed + voided; cancel while starting → cancelled + voided; stop rejected → still charging with error, retry captures exactly 0.8 kWh × ₱25; idempotent retry → one session and one hold; disconnect mid-session → critical alert + Offline.
+  - Revoked QR: `e2e.mjs` and `csms.test.ts`. 47 tests pass.
 - **Priority:** P1
 - Verify QR → station → connector → limit → payment/authorization → session → stop → final receipt.
 - Preserve bounded spending and server-authoritative session/payment transitions.
 - **Done when:** successful, failed, cancelled, timeout and revoked-QR paths have tests.
 
 ### AX-OPS-001 — Milestone 7: Network and Control
-- **Status:** Not started
+- **Status:** Partly done (2026-12-06)
+- **Evidence:**
+  - `e2e.mjs` UI flow: owner wizard → connection card (OCPP URL + identity) → submit for review → admin approves in Control → station visible to drivers.
+  - Role enforcement: owner can't self-approve; operator can't reset; staff lock.
+  - Charger-confirmed command results: Control reset, and getConfig in tests.
+- **Open:** audit-event assertions; QR label generate/revoke through the UI; commissioning with a connected real charger through the UI.
 - **Priority:** P1
 - Verify owner onboarding, station review states, QR label lifecycle, OCPP monitoring, session management, remote commands and administration.
 - **Done when:** ownership/role enforcement, audit events and charger-confirmed command results are tested.

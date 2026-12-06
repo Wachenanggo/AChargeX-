@@ -25,6 +25,7 @@ jobs:
         with:
           node-version: 22
       - name: Wait for the app to wake up (free plans sleep)
+        id: wake
         run: |
           URL="${APP_URL%/}"
           case "$URL" in https://*) ;; *) echo "URL must start with https://"; exit 1;; esac
@@ -32,7 +33,7 @@ jobs:
             if curl -fsS --max-time 10 "$URL/healthz" >/dev/null; then echo "up after ~$((i*5))s"; exit 0; fi
             sleep 5
           done
-          echo "App did not respond within 3 minutes"; exit 1
+          echo "::error::$URL/healthz did not return 200 within 3 minutes. Check the URL in Render (the name may have a suffix, e.g. achargex-ab12.onrender.com)."; exit 1
       - name: Check service config
         run: |
           URL="${APP_URL%/}"
@@ -48,7 +49,7 @@ jobs:
       - name: UI flows (charge, QR, guest, staff lock, Control)
         run: node scripts/e2e.mjs "${APP_URL%/}" shots/e2e | tee e2e.txt
       - name: Screens at 7 viewports + overflow audit
-        if: always()
+        if: always() && steps.wake.outcome == 'success'
         run: node scripts/screens.mjs "${APP_URL%/}" shots/screens | tail -20 | tee screens.txt
       - name: Summary
         if: always()

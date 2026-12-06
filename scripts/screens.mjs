@@ -38,7 +38,12 @@ const TILE = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAIAAADTED8xAAACwElEQV
 
 // Public demo: staff routes need the staff passcode (env DEMO_STAFF_PASSCODE); skipped otherwise.
 const PASS = process.env.DEMO_STAFF_PASSCODE || '';
-const cfg = await (await fetch(`${base}/api/config`)).json().catch(() => ({}));
+const cfgRes = await fetch(`${base}/api/config`).catch(() => null);
+const cfg = cfgRes && cfgRes.ok ? await cfgRes.json().catch(() => null) : null;
+if (!cfg || typeof cfg.demoMode !== 'boolean') {
+  console.error(`✗ ${base} is not an AChargeX server (no valid /api/config) — refusing to screenshot an error page`);
+  process.exit(1);
+}
 let staffToken = null;
 if (cfg.demoStaffLocked && PASS) {
   const r = await fetch(`${base}/api/demo/unlock`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ passcode: PASS }) });
