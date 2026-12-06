@@ -239,6 +239,7 @@ export class Csms {
           session.costPhp = costForEnergy(session.energyWh, session.pricePerKwh);
         }
         if (m.powerW !== undefined) session.powerW = m.powerW;
+        if (m.socPercent !== undefined && m.socPercent >= 0 && m.socPercent <= 100) session.socPercent = Math.round(m.socPercent * 10) / 10;
         this.store.putSession(session);
         if (session.state === 'charging' && limitReached(session.costPhp, session.limitPhp)) {
           void this.requestStop(session, 'LimitReached');

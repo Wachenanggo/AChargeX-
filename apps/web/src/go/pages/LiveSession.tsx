@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
-import { ChevronDown, Headset, Info, X, Zap, CheckCircle2, AlertTriangle, Printer, Loader2 } from 'lucide-react';
+import { ChevronDown, Headset, Info, X, Zap, CheckCircle2, AlertTriangle, Printer, Loader2, BatteryMedium } from 'lucide-react';
 import { CONNECTOR_LABEL, type ChargingSession, type Connector, type PaymentTransaction } from '@achargex/shared';
 import { Logo, Button, DemoBadge, ConfirmDialog, Notice } from '../../ui';
 import { api } from '../../lib/api';
@@ -181,6 +181,18 @@ export default function LiveSession() {
                 <span className="num text-[22px] font-bold">{formatPhp(s.limitPhp)}</span>
               </div>
             </div>
+            {s.socPercent !== undefined && (
+              <div className="flex items-center justify-between gap-2 rounded-[14px] bg-ax-navy-deep px-3 py-2.5 text-[13px]">
+                <span className="flex items-center gap-2 text-ax-navy-sub">
+                  <BatteryMedium className="h-4 w-4 text-ax-green" aria-hidden />
+                  Battery
+                </span>
+                <span className="flex items-center gap-2">
+                  <span className="num text-[16px] font-bold">{Math.round(s.socPercent)}%</span>
+                  <span className="text-[11px] text-ax-navy-sub">{s.isSimulated ? 'simulated' : 'from charger'}</span>
+                </span>
+              </div>
+            )}
             <PowerChart samples={hist} />
             <div className="flex items-start gap-2.5 p-0.5">
               <Info className="mt-0.5 h-4 w-4 shrink-0 text-ax-navy-sub" aria-hidden />
@@ -293,6 +305,8 @@ function Receipt({ d }: { d: Detail }) {
               <dd className="text-right">{dateTime(s.stoppedAt)}</dd>
               <dt className="text-ax-muted">Stop reason</dt>
               <dd className="text-right">{s.stopReason === 'LimitReached' ? 'Limit reached' : s.stopReason === 'Remote' ? 'Stopped in app' : s.stopReason ?? '—'}</dd>
+              <dt className="text-ax-muted">Battery at stop</dt>
+              <dd className="num text-right">{s.socPercent !== undefined ? `${Math.round(s.socPercent)}%${s.isSimulated ? ' (simulated)' : ' (from charger)'}` : 'Not reported'}</dd>
               <dt className="text-ax-muted">Meter</dt>
               <dd className="num text-right text-[12px]">
                 {s.meterStartWh?.toLocaleString()} → {s.meterStopWh?.toLocaleString()} Wh

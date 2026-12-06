@@ -78,6 +78,13 @@ describe('CSMS end-to-end', () => {
     const { id, charging } = await runSession('con-mtn-b131-1', 500);
     expect(charging.ocppTransactionId).toBeTruthy();
     expect(charging.costPhp).toBeGreaterThan(0);
+    // Battery level comes from the charger's SoC meter reading (simulated car, 20–60% start).
+    const withSoc = await waitFor(async () => {
+      const x = (await api(`/api/sessions/${id}`)).body.session as ChargingSession;
+      return typeof x.socPercent === 'number' ? x : undefined;
+    });
+    expect(withSoc.socPercent).toBeGreaterThan(0);
+    expect(withSoc.socPercent).toBeLessThanOrEqual(100);
 
     const stop = await api(`/api/sessions/${id}/stop`, 'driver', { method: 'POST' });
     expect(stop.status).toBe(200);

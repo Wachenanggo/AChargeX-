@@ -169,3 +169,14 @@ describe('demo network', () => {
     }
   });
 });
+
+describe('battery level (SoC) parsing', () => {
+  it('reads SoC from OCPP 1.6 and 2.0.1 meter values', async () => {
+    const { parseMeterValues16 } = await import('../../../apps/ocpp/src/ocpp/v16');
+    const { parseMeterValues201 } = await import('../../../apps/ocpp/src/ocpp/v201');
+    const v16 = parseMeterValues16([{ timestamp: 't', sampledValue: [{ value: '42.5', measurand: 'SoC', unit: 'Percent' }] }]);
+    expect(v16.socPercent).toBe(42.5);
+    const v201 = parseMeterValues201([{ timestamp: 't', sampledValue: [{ value: 61, measurand: 'SoC', unitOfMeasure: { unit: 'Percent' } }] }]);
+    expect(v201.socPercent).toBe(61);
+  });
+});

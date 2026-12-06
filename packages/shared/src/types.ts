@@ -145,6 +145,8 @@ export interface ChargingSession {
   meterStopWh?: number;
   energyWh: number;
   powerW: number;
+  /** Battery level reported by the charger (SoC %), if the car/charger sends it. */
+  socPercent?: number;
   costPhp: number;
   startedAt?: string;
   stoppedAt?: string;

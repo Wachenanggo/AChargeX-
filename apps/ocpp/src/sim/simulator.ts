@@ -17,6 +17,8 @@ export interface SimConnector {
 }
 
 interface ActiveTx {
+  /** Battery level when the session started (simulated car, %). */
+  socStart: number;
   connectorId: number;
   transactionId: string;
   idTag: string;
@@ -249,7 +251,9 @@ export class SimulatedChargePoint {
 
     const c = this.o.connectors.find((x) => x.id === connectorId)!;
     const interval = this.o.meterIntervalMs ?? 2000;
-    const t: ActiveTx = { connectorId, transactionId, idTag, energyWh: 0, seqNo: 1, timer: setInterval(() => void tick(), interval) };
+    // Simulated car: starts at 20–60% and charges a 44 kWh pack (GAC Aion UT size).
+    const socStart = 20 + Math.random() * 40;
+    const t: ActiveTx = { socStart, connectorId, transactionId, idTag, energyWh: 0, seqNo: 1, timer: setInterval(() => void tick(), interval) };
     this.tx.set(connectorId, t);
     let elapsed = 0;
     const tick = async () => {
@@ -261,6 +265,7 @@ export class SimulatedChargePoint {
       t.energyWh += addWh;
       this.registerWh += addWh;
       const energy = Math.round(this.registerWh);
+      const soc = Math.min(100, Math.round((t.socStart + (t.energyWh / 44000) * 100) * 10) / 10);
       if (this.is201) {
         await rpc.call('TransactionEvent', {
           eventType: 'Updated',
@@ -275,6 +280,7 @@ export class SimulatedChargePoint {
               sampledValue: [
                 { value: energy, measurand: 'Energy.Active.Import.Register', unitOfMeasure: { unit: 'Wh' } },
                 { value: powerW, measurand: 'Power.Active.Import', unitOfMeasure: { unit: 'W' } },
+                { value: soc, measurand: 'SoC', unitOfMeasure: { unit: 'Percent' } },
               ],
             },
           ],
@@ -289,6 +295,7 @@ export class SimulatedChargePoint {
               sampledValue: [
                 { value: String(energy), measurand: 'Energy.Active.Import.Register', unit: 'Wh', context: 'Sample.Periodic' },
                 { value: String(powerW), measurand: 'Power.Active.Import', unit: 'W', context: 'Sample.Periodic' },
+                { value: String(soc), measurand: 'SoC', unit: 'Percent', context: 'Sample.Periodic' },
               ],
             },
           ],
