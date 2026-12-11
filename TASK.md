@@ -117,10 +117,10 @@
 | ID | Priority | Task | Status |
 |---|---:|---|---|
 | AX-SEC-001 | P0 | Review demo/live flags, wildcard CORS, simulator access and production defaults | Not started |
-| AX-SEC-002 | P0 | Verify Supabase RLS and server-side role/ownership checks | Not started |
+| AX-SEC-002 | P0 | Verify Supabase RLS and server-side role/ownership checks | Partly done (2026-12-11): schema applied to project `kxdoqropsbecmzjygwef`; 18 tables with RLS on; security advisor reviewed; `handle_new_user` no longer callable by public roles; `enforce_payment_transition` search_path fixed. Remaining: server-side role tests against the live project; intentional linter notes (`charger_credentials`, `webhook_events` have no policies by design) |
 | AX-PAY-001 | P0 | Keep real payments disabled until provider webhook verification, idempotency and reconciliation are implemented | Not started |
 | AX-OCPP-001 | P0 | Verify OCPP 1.6J and 2.0.1 on real hardware or documented test harness | Not started |
-| AX-DEP-001 | P1 | Render demo preview deployment and smoke test | Not started |
+| AX-DEP-001 | P1 | Render demo preview deployment and smoke test | Not started (no Render service yet) |
 | AX-DEP-002 | P1 | Vercel frontend preview connected to persistent backend | Not started |
 | AX-DEP-003 | P1 | Always-on backend readiness, secrets, logs, backup and rollback | Not started |
 
