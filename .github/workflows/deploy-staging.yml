@@ -10,6 +10,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   validate:
+    if: github.ref == 'refs/heads/develop'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -23,6 +24,7 @@ jobs:
       - run: npm run build
       - run: docker build --pull -t achargex:staging .
   deploy:
+    if: github.ref == 'refs/heads/develop'
     needs: validate
     runs-on: [self-hosted, linux, staging]
     environment:
