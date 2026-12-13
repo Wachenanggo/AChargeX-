@@ -24,10 +24,10 @@ jobs:
       - name: Build production website
         run: npm run build -w @achargex/web
         env:
-          BASE_PATH: /\${{ github.event.repository.name }}/
-          VITE_API_URL: \${{ vars.VITE_API_URL }}
-          VITE_SUPABASE_URL: \${{ vars.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: \${{ vars.VITE_SUPABASE_ANON_KEY }}
+          BASE_PATH: /${{ github.event.repository.name }}/
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
       - name: SPA fallback for deep links
         run: cp apps/web/dist/index.html apps/web/dist/404.html && touch apps/web/dist/.nojekyll
       - uses: actions/upload-pages-artifact@v3
@@ -38,7 +38,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: \${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4

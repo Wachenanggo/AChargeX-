@@ -10,7 +10,18 @@ concurrency:
   cancel-in-progress: false
 jobs:
   validate:
-    uses: ./.github/workflows/ci.yml
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: docker build --pull -t achargex:production .
   deploy:
     needs: validate
     runs-on: [self-hosted, linux, production]
@@ -26,7 +37,7 @@ jobs:
         run: |
           docker compose -f deploy/oracle/docker-compose.yml up -d --build --remove-orphans
           for i in $(seq 1 30); do
-            if curl --fail --silent http://127.0.0.1:8080/healthz; then exit 0; fi
+            if docker compose -f deploy/oracle/docker-compose.yml exec -T ocpp wget -qO- http://127.0.0.1:8080/healthz >/dev/null; then exit 0; fi
             sleep 5
           done
           docker compose -f deploy/oracle/docker-compose.yml logs --tail=150
