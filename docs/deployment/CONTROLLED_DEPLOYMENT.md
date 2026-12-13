@@ -1,60 +1,209 @@
-# AChargeX controlled deployment
+# AChargeX controlled deployment and operations runbook
 
-## Release lanes
+**Status:** architecture implemented on `chore/controlled-deployment-architecture`; review required. Branches `main` and `develop` have been created from the architecture commit. The repository default branch has not been changed. No infrastructure, DNS, secrets, environment protection, or branch rules have been configured by this change.
 
-`feature/*`, `fix/*`, and `chore/*` branches → pull request → `develop` → staging → pull request → `main` → production.
+## 1. Architecture and trust boundaries
 
-- CI runs typecheck, tests, build, and Docker image validation for pull requests and branch pushes.
-- `develop` is the staging release lane. The staging workflow deploys only to a runner labelled `self-hosted, linux, staging`.
-- `main` is the production release lane. The production workflow deploys only to a runner labelled `self-hosted, linux, production` and uses the GitHub `production` Environment.
-- Configure required reviewers on the GitHub `production` Environment. The approval gate is enforced by GitHub, not by this repository file.
-- GitHub Pages now publishes only from `main`. Its workflow_dispatch trigger is a deliberate manual override; restrict who can run workflows in repository settings.
+AChargeX has three deployment surfaces:
+- **Web frontend:** static React/Vite output. GitHub Pages is configured as a production-only static publisher.
+- **Application/OCPP backend:** existing Node.js HTTP + WebSocket service. It needs a persistent Docker-capable host and WSS/TLS; it is not a static-host or Cloudflare Workers deployment.
+- **Data/auth:** Supabase PostgreSQL/Auth/RLS. Staging and production must use separate Supabase projects and credentials.
 
-## Runner and host prerequisites
+Recommended release flow:
 
-This repository does not provision servers or create GitHub Environments. Before enabling either deployment lane:
+`feature/* | fix/* | chore/*` → PR → `develop` → staging validation → PR → `main` → production approval/deploy.
 
-1. Provision separate, persistent staging and production Linux Docker hosts.
-2. Register a dedicated self-hosted GitHub Actions runner on each host. Apply exactly one environment label: `staging` or `production`, plus the standard `self-hosted` and `linux` labels. Do not use the same runner for both environments.
-3. Install Docker Engine and the Compose plugin. Restrict runner service accounts and host access.
-4. Provision the host-local `apps/ocpp/.env` file in the runner's checked-out workspace path, mode 0600. Keep secrets out of GitHub workflow logs and repository files. Use separate Supabase projects/credentials for staging and production.
-5. Confirm the compose stack's public hostname, Caddy DNS/TLS, firewall, backup, monitoring, and restore plan. The current Compose file builds the app on the target host and exposes HTTPS/OCPP through Caddy.
-6. Create GitHub Environments named `staging` and `production`. Add required reviewers to `production`; limit deployment branches to `main`. Do not put production secrets in repository-wide variables.
+Render is a demo/preview lane only. Free services can sleep/restart and disconnect charger WebSockets. Payment functionality remains demo-only until a real payment provider integration and its security controls are completed.
 
-The workflows intentionally fail if the host-local environment file is missing. They do not create, rotate, or upload secrets.
+## 2. What this repository now contains
 
-## Branch protection settings (manual GitHub configuration)
+| Path | Purpose |
+|---|---|
+| `.github/workflows/ci.yml` | Existing PR/branch quality checks: typecheck, tests, build, Docker build |
+| `.github/workflows/pages.yml` | GitHub Pages publication from `main` only; manual dispatch is also guarded to `main` |
+| `.github/workflows/deploy-staging.yml` | CI validation and deployment from `develop` to staging runner |
+| `.github/workflows/deploy-production.yml` | CI validation and deployment from `main` to production runner |
+| `.github/workflows/security.yml` | npm dependency audit and CodeQL analysis |
+| `.github/dependabot.yml` | Weekly npm and GitHub Actions dependency update PRs |
+| `.github/CODEOWNERS` | Review ownership baseline; replace/add responsible maintainers as team grows |
+| `docs/deployment/CONTROLLED_DEPLOYMENT.md` | This architecture and operations runbook |
+| `docs/decisions/ADR-003-controlled-release.md` | Decision record |
+| `TASK.md` | Release readiness checklist |
+
+The deployment workflows have explicit branch guards so a manual `workflow_dispatch` from another ref cannot deploy staging/production or publish Pages. CI is not a deployment approval.
+
+## 3. Current GitHub branch state
+
+- Original default branch: `claude/nice-meitner-26a3s1`.
+- Architecture branch: `chore/controlled-deployment-architecture`.
+- New `main` and `develop` branches were created from the architecture commit `e476f8302cbabcc4c970ad095e149fd847d40d02`.
+- Draft PR #2 still targets the original default branch. Do not merge until branch migration and Pages ownership are reviewed.
+- The GitHub repository default branch still needs to be changed manually to `main` after confirming the owner intends `main` to be the production branch. This action was not performed.
+
+### Branch migration sequence
+
+1. Review PR #2 and its workflows.
+2. Confirm `main` and `develop` both contain the intended architecture baseline.
+3. In GitHub repository Settings → General → Default branch, switch the default branch to `main`. Check repository integrations and open PRs after changing it.
+4. Ensure PR #2 is still useful; because its head commit is already the ancestor of the newly created `main` and `develop` refs, it may be closed as superseded after the migration is confirmed rather than merged into the old default branch.
+5. Set branch rules/rulesets on `main` and `develop` before inviting normal contributor work.
+6. Use PRs from feature branches into `develop`; use a release PR from `develop` into `main`.
+
+Do not delete the original branch until its history, open PRs, workflow runs, and external integrations have been checked.
+
+## 4. Workflow behavior
+
+### CI
+
+The existing CI workflow runs on branch pushes and pull requests. It performs:
+- `npm ci --no-audit --no-fund`
+- `npm run typecheck`
+- `npm test`
+- `npm run build`
+- Vercel static frontend configuration validation
+- frontend workspace build and Docker image build
+
+### Staging
+
+On push to `develop` (or manual dispatch selected on `develop`):
+1. A GitHub-hosted runner installs dependencies and runs typecheck, tests, build, and Docker build.
+2. A dedicated self-hosted runner with labels `self-hosted, linux, staging` checks for the host-managed `apps/ocpp/.env`.
+3. Compose builds and starts the service.
+4. The workflow polls `/healthz` inside the `ocpp` container; failure prints recent Compose logs and fails the deployment.
+
+### Production
+
+On push to `main` (or manual dispatch selected on `main`):
+1. The hosted validation job repeats typecheck, tests, build, and Docker build.
+2. GitHub Environment `production` is entered.
+3. GitHub waits for configured required reviewers before the protected deployment job proceeds.
+4. A dedicated self-hosted runner labelled `self-hosted, linux, production` deploys the Compose stack and checks the in-container health endpoint.
+
+The repository YAML references an Environment but cannot create its protection rules. Configure required reviewers and allowed deployment branches in GitHub Settings → Environments.
+
+### GitHub Pages
+
+Pages publishes from `main` only. The workflow also checks `github.ref` on both jobs, so selecting another branch in the manual dispatch UI does not publish it. Build-time `VITE_*` values are public and become part of browser assets; never place server secrets in them.
+
+## 5. Required GitHub configuration (manual)
+
+### Branch rules
 
 For `main`:
-- Require a pull request before merging.
-- Require the CI checks (typecheck/test/build and deployment-build) and Security checks.
-- Require conversation resolution; dismiss stale approvals.
-- Block force pushes and branch deletion.
-- Restrict direct pushes; allow only reviewed release PRs.
+- Require PR before merge; no direct pushes.
+- Require CI checks and Security checks to pass.
+- Require conversation resolution and dismiss stale approvals.
+- Block force pushes and deletion.
+- Prefer at least one independent approval; where the project has one maintainer, use the protected production Environment as an additional approval gate and arrange a second reviewer when possible.
 
 For `develop`:
-- Require a pull request and successful CI.
-- Block force pushes and branch deletion.
+- Require PR before merge and successful CI.
+- Block force pushes and deletion.
+- Keep production secrets and production deployment runners inaccessible to develop.
 
-If only one maintainer is available, use production Environment required reviewers as the independent deployment approval. GitHub may not allow self-approval depending on environment configuration; arrange a second reviewer where possible.
+Confirm the exact status-check names from a completed Actions run before selecting them in branch rules.
 
-## Database and charger safety
+### Environments
 
-- Treat schema changes as forward migrations. Back up before applying; never automatically roll back a production database.
-- Use separate staging and production Supabase projects. Verify RLS and negative authorization tests before live use.
-- Keep demo/simulator mode isolated from physical chargers. Do not allow unregistered chargers in production.
-- OCPP requires a continuously reachable Node service and WSS/TLS. Do not move this Node `http`/`ws` server to static hosting or Workers as part of this release design.
-- Payment integration is not considered production-ready until a real provider adapter, signed webhook verification, idempotency, reconciliation, refunds, and ledger tests are implemented.
+Create `staging` and `production` in Settings → Environments:
+- `staging`: restrict deployments to `develop`.
+- `production`: restrict deployments to `main`; add required reviewers; prevent self-review where available.
+- Do not copy production secrets into repository-wide variables or the staging environment.
 
-## Health checks and rollback
+### Self-hosted runners
 
-Each deployment waits for the local `/healthz` endpoint and prints recent Compose logs on failure. A successful health response is necessary but not sufficient: perform external HTTPS, API, authentication/RLS, OCPP simulator, and real charger reconnection checks before declaring a release healthy.
+Provision two different always-on Linux Docker hosts. Register one dedicated runner per host with only its environment label in addition to standard labels:
+- staging host: `self-hosted, linux, staging`
+- production host: `self-hosted, linux, production`
 
-Keep the previous known-good source commit and host image/build available. For application rollback, check out the approved previous commit and redeploy through the same controlled lane. For database changes, use a reviewed forward-fix or compensating migration; do not blindly restore an old schema. After backend recovery, reconcile charger sessions and payment events before resuming public charging.
+Do not share a runner between environments. Self-hosted runners execute repository workflow code; protect host access, use a dedicated low-privilege OS account where feasible, keep runners patched, and do not run untrusted fork PR jobs on them. The current workflows only use self-hosted runners for branch-gated deployment jobs.
 
-## Current limitations
+Install Docker Engine and Compose plugin. Confirm the runner can invoke Docker. The runner's workspace must contain the repository checkout; provision `apps/ocpp/.env` in that checkout path before deployment, permissions 0600. The workflow checks presence and chmods the file but does not create or populate it.
 
-- This architecture PR does not create GitHub Environments, branch rules, runner registrations, cloud infrastructure, DNS, backups, or secrets.
-- Deployment workflows are inert until matching self-hosted runners and host-local configuration exist.
-- Render remains a demo/preview service; its free tier can sleep and interrupt OCPP connections.
-- Do not interpret a green CI run as authorization to accept real payments or operate public chargers.
+## 6. Environment variables and secrets
+
+Use separate values per environment. Refer to the current `apps/ocpp/.env.example` and `deploy/oracle/.env.example` as the source of required keys; do not copy actual secret values into this document or Git.
+
+Rules:
+- `SUPABASE_SERVICE_ROLE_KEY`, JWT signing secrets, charger credentials, payment API secrets, webhook secrets, and private keys are server-only.
+- `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and other `VITE_*` variables are public browser configuration, not secrets.
+- Restrict CORS to exact frontend origins. Never use `*` for production.
+- Keep `DEMO_MODE`, simulator, and unregistered charger allowances disabled in production.
+- Use separate staging and production Supabase projects. Validate migrations and RLS policies in staging first.
+- Rotate secrets if they have ever been committed, logged, or pasted into an untrusted location.
+
+## 7. Infrastructure and networking
+
+Before registering the deployment runners:
+- Provision persistent staging and production Docker hosts; keep their data and credentials isolated.
+- Point separate DNS names to each host.
+- Ensure inbound HTTPS and WSS reach Caddy; restrict SSH/admin access.
+- Verify Caddy certificates renew and survive host restart.
+- Provide stable power, internet, monitoring, and backups. A single VM is a single point of failure.
+- Verify the OCPP endpoint path and charger credential/identity mapping with a simulator before a physical charger is connected.
+- Record monthly hosting, domain, database, backup, and connectivity costs. “Free-first” is not equivalent to an uptime guarantee.
+
+The existing `deploy/oracle/docker-compose.yml` uses a local Compose build and Caddy reverse proxy. Its folder name is historical; it can be used on another Docker-capable Linux host after reviewing host-specific config.
+
+## 8. Database, OCPP, and payment release gates
+
+### Database
+- Apply reviewed, versioned migrations in staging first.
+- Verify tenant isolation, role permissions, RLS policies, and negative access tests.
+- Back up production before migrations and test restore procedures.
+- Prefer forward fixes or compensating migrations. Never automatically roll back a live database schema.
+
+### OCPP / chargers
+- Use TLS/WSS and unique credentials per charger.
+- Confirm charger registration, authorization, heartbeat, status notifications, start/stop transaction flow, and reconnect recovery.
+- Test network interruption and backend restart; reconcile open sessions after recovery.
+- Do not enable unregistered chargers in production.
+- A successful HTTP health check does not prove OCPP readiness or charger-session correctness.
+
+### Payments
+- Payment adapter currently remains demo-only.
+- Before real money: implement a supported payment provider adapter; verify webhook signatures server-side; enforce idempotency; reconcile provider events with an append-only ledger; test refunds, failed payments, duplicate events, timeouts, and authorization/capture boundaries.
+- Never store raw card numbers or CVVs.
+- Do not represent wallet/demo balance as withdrawable or settled funds.
+
+## 9. Deployment verification checklist
+
+After each staging deployment:
+- [ ] Workflow completed with expected commit SHA.
+- [ ] HTTPS frontend loads and deep links refresh.
+- [ ] `/healthz`, API configuration, and required API routes respond.
+- [ ] CORS allows only staging frontend origin.
+- [ ] Authentication, roles, tenant isolation, and RLS negative tests pass.
+- [ ] OCPP simulator connects over WSS and completes start/stop flow.
+- [ ] Restart/network-loss recovery reconciles charger state.
+- [ ] Logs contain no secrets or personal/payment data beyond approved retention.
+
+Before production approval, repeat the relevant checks using production systems and additionally:
+- [ ] Reviewer approved the production Environment deployment.
+- [ ] Production database backup and restore evidence is current.
+- [ ] No demo flags or simulator allowances are enabled.
+- [ ] Monitoring/alerts and incident contacts are ready.
+- [ ] Physical charger reconnect and session reconciliation tested in a controlled window.
+- [ ] Payment release gates are complete before accepting real payments.
+- [ ] Rollback commit/image and recovery operator are identified.
+
+## 10. Rollback and incident handling
+
+1. Stop further deployments; retain workflow logs and the failing commit SHA.
+2. Determine whether the fault is frontend, backend, database, network, charger, or payment-related.
+3. For application code, redeploy the previous approved commit/image through the same controlled lane; do not bypass review.
+4. For database changes, use a reviewed forward-fix or compensating migration. Restore a database backup only under a deliberate recovery plan that accounts for lost writes and charger/payment reconciliation.
+5. After backend recovery, reconcile charger sessions, meter values, transactions, and provider events before reopening charging.
+6. Record incident timeline, impact, corrective action, and follow-up tasks.
+
+## 11. Known limitations and explicit non-claims
+
+This repository change does not:
+- change the repository default branch;
+- configure GitHub branch rules or Environment reviewers;
+- provision hosts, runners, DNS, TLS, monitoring, backups, or Supabase projects;
+- create/rotate secrets or upload environment files;
+- run a deployment or prove a charger has connected;
+- make payments production-ready or guarantee uptime/high availability.
+
+Deployment workflows will remain pending until the matching runner and environment prerequisites are configured. Render remains for demos only. A green CI run is not authorization to operate physical chargers or accept real payments.
