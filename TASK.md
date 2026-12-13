@@ -1,134 +1,19 @@
-# AChargeX Active Work Queue
+# AChargeX release readiness
 
-> Status snapshot created from the repository and AChargeX Claude Code Master Plan on 2026-11-30. This file is a living queue, not a claim that listed features are production-ready.
+## Controlled deployment architecture
+- [x] Add staging and production deployment workflow definitions.
+- [x] Restrict GitHub Pages publishing to main.
+- [x] Add dependency audit, CodeQL, Dependabot, and CODEOWNERS configuration.
+- [x] Document branch promotion, environment approvals, runner prerequisites, and rollback.
+- [ ] Create `develop` branch from the approved default branch.
+- [ ] Configure branch protection/rulesets for `develop` and `main`.
+- [ ] Create GitHub Environments `staging` and `production`; require production reviewer approval.
+- [ ] Provision separate persistent Docker hosts and register isolated staging/production runners.
+- [ ] Provision separate staging/production Supabase projects and host-local environment files.
+- [ ] Validate staging deploy, HTTPS/API health, auth/RLS negative tests, OCPP simulator, and charger reconnect.
+- [ ] Complete backup/restore drill and documented rollback rehearsal.
+- [ ] Implement and independently test real payment provider integration before enabling real-money charging.
 
-## Active task
+## Release rule
 
-### AX-ENG-001 — Establish engineering controls, CI and dual-host deployment configuration
-- **Status:** In review (this PR)
-- **Priority:** P0
-- **Scope:** SDLC, architecture/roadmap/task controls, anti-slop rules, GitHub templates, CI build coverage, Render and Vercel configuration.
-- **Acceptance criteria:**
-  - [x] Work is isolated on a new branch from the current integration branch.
-  - [x] Existing project skills and product code are preserved.
-  - [x] Engineering lifecycle, architecture snapshot, roadmap and task queue are documented.
-  - [x] Pull request template and issue templates exist.
-  - [x] Render deployment remains the single-service demo path.
-  - [x] Vercel frontend-only configuration is explicit and keeps OCPP/API on a persistent backend.
-  - [x] CI passes (both checks green on `74f31be` and `898b0d0`).
-  - [x] Docker image builds and health smoke test pass (root Dockerfile built and run locally 2026-12-06; `/healthz` OK, staff lock enforced in the container).
-  - [ ] Vercel preview build is verified with configured non-secret build variables.
-  - [ ] Maintainer review completed.
-- **Verification:** pending PR CI and preview checks. No production deployment performed.
-
-### AX-DEMO-001 — Make the public demo safe to share and testable online
-- **Status:** Done, live verification pending (needs the user's Render URL)
-- **Priority:** P0
-- **Scope:** lock staff demo roles behind `DEMO_STAFF_PASSCODE`; Account unlock UI; `render.yaml` generated passcode; Live smoke test workflow; e2e/screens scripts work against a shared live server.
-- **Evidence (2026-12-06, local, production build):**
-  - `npm test`: 41 passed. This includes 5 new lock tests: locked config, 403 without a token, driver open, wrong/right passcode, tampered/expired/rotated token.
-  - API: admin header without a token → 403; wrong passcode → 401; with a token → 200.
-  - `e2e.mjs`: all flows pass without a passcode (Control skipped, lock verified) and with a passcode (Control reset Accepted). It also passes with no lock (local dev).
-  - `screens.mjs` with the passcode: 112 screenshots, 0 overflow, 0 console errors.
-  - Account unlock form inspected at 390px, locked and unlocked.
-  - Docker image: `/healthz` OK and lock enforced in the container.
-- **Live attempt (2026-12-06):** run 47642838404 against the guessed `https://achargex.onrender.com` got an instant 404 from Render for 3 minutes, meaning no service at that address (Render adds a suffix to taken names). The workflow now fails clearly in that case instead of screenshotting Render's 404 page.
-- **Open:** rerun **Live smoke test** with the real Render URL (blocked: needs the URL from the user's Render dashboard).
-
-### AX-HOST-001 — Test from GitHub; portable static hosting
-- **Status:** Done locally; GitHub Pages needs a one-time switch by the maintainer
-- **Scope:** `BASE_PATH` sub-path support (Vite base, router basename, PWA scope, app URL); `pages.yml` deploy with SPA 404 fallback; Codespaces devcontainer + `scripts/codespace-start.sh`; `netlify.toml`; removed stale `apps/web/vercel.json`; `API_URL` override in e2e/screens for split hosting.
-- **Evidence (2026-12-06):**
-  - Pages build served under `/AChargeX-/` by a Pages emulator (404.html fallback), with no backend: onboarding → guest → Preview mode, station deep link renders, charging disabled, bottom-nav keeps the base, 0 broken assets.
-  - Same sub-path build with `VITE_API_URL` to a separate API (CORS): full `e2e.mjs` passes, including charging, staff lock, Control reset and owner onboarding → approval.
-  - Codespaces script with simulated env: derives `https://…app.github.dev` and `wss://…/ocpp`, serves the website, simulator connects.
-  - Root build: 47 tests, 112 screenshots with 0 overflow/errors, e2e passes, Docker image `/healthz` OK.
-- **Open:** maintainer enables Pages (Settings → Pages → Source: GitHub Actions); verify the first real deploy. A real Codespace can only be started by the user.
-
-## Backlog — ordered by master plan
-
-### AX-UI-001 — Milestone 1: repository and rendered-route audit
-- **Status:** In progress / partial
-- **Priority:** P0
-- Trace Go Home and Find routes from `apps/web/src/App.tsx` to rendered components.
-- Explain why the mobile layout remains desktop-like and why the map may show a provider/key error.
-- Inventory auth, map, station, session, payment, QR, OCPP, tests and build commands.
-- Update architecture/CLAUDE docs with verified implementation, not assumptions.
-- **Done when:** route map, dependency map, current screenshot baseline, known gaps and exact files are recorded.
-
-### AX-UI-002 — Milestone 2: design system audit
-- **Status:** Not started
-- **Priority:** P1
-- Audit existing `ax-*` / `ctl-*` tokens and shared UI primitives; extend only where gaps are proven.
-- Establish typography, spacing, surfaces, controls, dialogs, sheets and responsive behavior.
-- **Done when:** tokens/primitives are documented and used by actual product routes.
-
-### AX-GO-001 — Milestone 3: driver mobile UI
-- **Status:** Not started
-- **Priority:** P1
-- Refactor actual Home, Find, Station Details, Charging, Sessions, Garage and Wallet routes.
-- Keep the premium white/mint/electric-green driver direction; compact navigation and mobile-first structure.
-- **Done when:** structural mobile redesign is visible, routes remain functional, no horizontal overflow, screenshots inspected.
-
-### AX-RESP-001 — Milestone 4: tablet and desktop
-- **Status:** Not started
-- **Priority:** P1
-- Verify iPad portrait/landscape and preserve desktop operational density.
-- **Done when:** layout adapts by breakpoint instead of merely shrinking desktop.
-
-### AX-MAP-001 — Milestone 5: map and discovery
-- **Status:** Not started
-- **Priority:** P1
-- Diagnose provider/key error; use configured provider or documented OSM-compatible fallback with attribution.
-- Add/verify search, filters, map/list modes, station preview, manual location and freshness/source labels.
-- Never fabricate live availability.
-- **Done when:** map and fallback both work; list/search remain usable if tiles fail.
-
-### AX-FLOW-001 — Milestone 6: driver charging workflow
-- **Status:** Done (2026-12-06)
-- **Evidence:**
-  - Success path: `e2e.mjs` (UI) and `csms.test.ts` (OCPP 1.6 + 2.0.1).
-  - Failure paths: `csms-failures.test.ts`, against a scripted real charger registered by an owner, using Basic auth, approved and commissioned: start rejected → failed + voided; accepted-but-never-started → timeout → failed + voided; cancel while starting → cancelled + voided; stop rejected → still charging with error, retry captures exactly 0.8 kWh × ₱25; idempotent retry → one session and one hold; disconnect mid-session → critical alert + Offline.
-  - Revoked QR: `e2e.mjs` and `csms.test.ts`. 47 tests pass.
-- **Priority:** P1
-- Verify QR → station → connector → limit → payment/authorization → session → stop → final receipt.
-- Preserve bounded spending and server-authoritative session/payment transitions.
-- **Done when:** successful, failed, cancelled, timeout and revoked-QR paths have tests.
-
-### AX-OPS-001 — Milestone 7: Network and Control
-- **Status:** Partly done (2026-12-06)
-- **Evidence:**
-  - `e2e.mjs` UI flow: owner wizard → connection card (OCPP URL + identity) → submit for review → admin approves in Control → station visible to drivers.
-  - Role enforcement: owner can't self-approve; operator can't reset; staff lock.
-  - Charger-confirmed command results: Control reset, and getConfig in tests.
-- **Open:** audit-event assertions; QR label generate/revoke through the UI; commissioning with a connected real charger through the UI.
-- **Priority:** P1
-- Verify owner onboarding, station review states, QR label lifecycle, OCPP monitoring, session management, remote commands and administration.
-- **Done when:** ownership/role enforcement, audit events and charger-confirmed command results are tested.
-
-### AX-REL-001 — Milestone 8: QA and release readiness
-- **Status:** Not started
-- **Priority:** P1
-- Browser tests, viewport screenshots, authorization tests, build, deployment and rollback documentation.
-- **Done when:** release gates pass and operational limits are explicit.
-
-## Platform follow-ups
-
-| ID | Priority | Task | Status |
-|---|---:|---|---|
-| AX-SEC-001 | P0 | Review demo/live flags, wildcard CORS, simulator access and production defaults | Not started |
-| AX-SEC-002 | P0 | Verify Supabase RLS and server-side role/ownership checks | Partly done (2026-12-11): schema applied to project `kxdoqropsbecmzjygwef`; 18 tables with RLS on; security advisor reviewed; `handle_new_user` no longer callable by public roles; `enforce_payment_transition` search_path fixed. Remaining: server-side role tests against the live project; intentional linter notes (`charger_credentials`, `webhook_events` have no policies by design) |
-| AX-PAY-001 | P0 | Keep real payments disabled until provider webhook verification, idempotency and reconciliation are implemented | Not started |
-| AX-OCPP-001 | P0 | Verify OCPP 1.6J and 2.0.1 on real hardware or documented test harness | Not started |
-| AX-DEP-001 | P1 | Render demo preview deployment and smoke test | Not started (no Render service yet) |
-| AX-DEP-002 | P1 | Vercel frontend preview connected to persistent backend | Not started |
-| AX-DEP-003 | P1 | Always-on backend readiness, secrets, logs, backup and rollback | Not started |
-
-## Status vocabulary
-
-- **Not started:** no implementation or verification evidence.
-- **In progress:** work has started; acceptance criteria remain.
-- **Blocked:** missing credential, provider, hardware, decision or external dependency.
-- **In review:** implementation submitted; review/checks pending.
-- **Done:** all acceptance criteria verified and recorded.
-- **Deferred:** explicitly postponed with a reason.
+A green CI workflow is not production approval. Do not enable physical chargers or real payments until every applicable operational, security, data, and payment gate is evidenced.

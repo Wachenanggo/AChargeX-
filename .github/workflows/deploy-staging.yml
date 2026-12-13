@@ -1,0 +1,33 @@
+name: Deploy staging
+on:
+  push:
+    branches: [develop]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: achargex-staging
+  cancel-in-progress: false
+jobs:
+  validate:
+    uses: ./.github/workflows/ci.yml
+  deploy:
+    needs: validate
+    runs-on: [self-hosted, linux, staging]
+    environment:
+      name: staging
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify host-local staging configuration
+        run: |
+          test -f apps/ocpp/.env || { echo "Missing host-managed apps/ocpp/.env"; exit 1; }
+          chmod 600 apps/ocpp/.env
+      - name: Deploy staging stack
+        run: |
+          docker compose -f deploy/oracle/docker-compose.yml up -d --build --remove-orphans
+          for i in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8080/healthz; then exit 0; fi
+            sleep 5
+          done
+          docker compose -f deploy/oracle/docker-compose.yml logs --tail=150
+          exit 1

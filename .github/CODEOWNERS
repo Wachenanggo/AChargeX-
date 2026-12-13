@@ -1,0 +1,4 @@
+# Replace with the responsible GitHub team/user before enabling mandatory code-owner reviews.
+* @Wachenanggo
+/.github/ @Wachenanggo
+/docs/deployment/ @Wachenanggo
