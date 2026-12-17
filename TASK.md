@@ -5,7 +5,7 @@
 ## Active task
 
 ### AX-CF-001 — Cloudflare migration: Pages frontend + OCPP 1.6J on Durable Objects
-- **Status:** In progress on `migration/cloudflare`. Worker uploaded but unreachable (no route/domain/workers.dev). No Pages project.
+- **Status:** In progress on `migration/cloudflare`. Worker uploaded but unreachable (no route/domain/workers.dev). Pages project `achargex` (Direct Upload) created, no deployments yet.
 - **Priority:** P1
 - **Scope:** Cloudflare Pages project (preview builds only); `apps/ocpp-worker` with one Durable Object per charger identity; OCPP 1.6J connect/boot/heartbeat/status; Supabase credentials as Worker secrets only. GitHub Pages stays live and the Node OCPP service stays the fallback.
 - **Acceptance criteria:**
@@ -14,7 +14,9 @@
   - [x] 1.6J BootNotification/Heartbeat/StatusNotification persisted; other actions answer NotImplemented.
   - [x] Fail closed: unauthenticated chargers refused outside dev mode; dev mode refused in production.
   - [x] Worker tests run in workerd (`npm run test:worker`) and in CI.
-  - [ ] Cloudflare Pages project created. Blocked: Cloudflare Pages GitHub App not installed (API error 8000011).
+  - [x] Cloudflare Pages project `achargex` created as Direct Upload (GitHub App not installed, API error 8000011); production branch `main`, no production uploads.
+  - [x] Preview workflow `cloudflare-pages-preview.yml` (skips `main`).
+  - [ ] Repository secret `CLOUDFLARE_API_TOKEN` added by the maintainer; first preview verified.
   - [x] Worker `achargex-ocpp` uploaded 2026-12-17 with no route, domain, workers.dev or previews (verified with the Cloudflare API).
   - [x] Worker secret `SUPABASE_URL` set.
   - [ ] Worker secret `SUPABASE_SERVICE_ROLE_KEY`: the maintainer enters it with `npx wrangler secret put`.

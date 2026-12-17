@@ -2,7 +2,7 @@
 
 Status (2026-12-17): the Worker `achargex-ocpp` is **uploaded but unreachable**. It has no route,
 no custom domain, its workers.dev address is disabled, and previews are disabled (checked with the
-Cloudflare API). Nothing on Cloudflare serves AChargeX traffic, and no Pages project exists.
+Cloudflare API). Nothing on Cloudflare serves AChargeX traffic. The Pages project `achargex` exists with no deployments yet.
 GitHub Pages is still the live frontend, and the Node OCPP service (`apps/ocpp`) is
 still the reference and fallback CSMS. Plan and rules: `docs/cloudflare-ocpp-migration.md`.
 
@@ -11,35 +11,29 @@ domains and DNS changes need explicit maintainer approval.
 
 ## 1. Cloudflare Pages (static frontend)
 
-The project could not be created through the API: Cloudflare answered error
-`8000011`, which means the **Cloudflare Workers and Pages GitHub App is not
-installed or authorised** for this account. Only the maintainer can install it.
-
-To create it (a one-time step that installs the app):
-
-1. Cloudflare dashboard → Workers & Pages → Create → Pages → **Connect to Git** →
-   authorise GitHub and give the app access to `Wachenanggo/AChargeX-` only.
-2. Use these settings:
+Project **`achargex`** (`achargex.pages.dev`) was created on 2026-12-17 as a **Direct Upload** project.
+The Git-connected setup failed repeatedly with API error `8000011`, because the Cloudflare Workers and
+Pages GitHub App is not installed on the repository (only ChatGPT Codex Connector and Claude are).
 
 | Setting | Value |
 |---|---|
-| Project name | `achargex` |
 | Production branch | `main` (to be confirmed by the maintainer; GitHub's default branch is `claude/nice-meitner-26a3s1`) |
-| Framework preset | None |
-| Build command | `npm ci && npm run build -w @achargex/web` |
-| Build output directory | `apps/web/dist` |
-| Root directory | *(empty, repository root)* |
-| Environment variable | `NODE_VERSION=20` (production and preview) |
+| Production deployments | **Off**: `.github/workflows/cloudflare-pages-preview.yml` never uploads from `main` |
+| Preview deployments | On for every other branch: `https://<branch-alias>.achargex.pages.dev` |
+| Build | `npm ci && npm run build -w @achargex/web` in GitHub Actions, output `apps/web/dist`, Node 20 |
+| Deployments so far | None |
 
-3. After creation: Settings → Builds → Branch control → set **production
-   deployments off** and **preview deployments: all branches**. (Or ask Claude to
-   apply this with the API once the app is installed. It is ready to run.)
+**One-time step for the maintainer:** create a Cloudflare API token (Custom token, permission
+*Account · Cloudflare Pages · Edit*, limited to this account). Save it as the GitHub repository secret
+`CLOUDFLARE_API_TOKEN`. Until then the workflow skips with a notice and CI stays green.
 
 Notes:
+- A Direct Upload project cannot later be switched to Git integration. To move to Cloudflare-side Git
+  builds, install the GitHub App, delete this project (it has no custom domain), and recreate it as Git-connected.
 - Do not set `BASE_PATH`. Pages serves from `/`; `BASE_PATH` exists only for GitHub Pages.
-- `VITE_API_URL`, `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are public build
-  values. **Never** put `SUPABASE_SERVICE_ROLE_KEY` in any `VITE_*` or Pages variable.
-- The build was verified locally (`npm run build`, 2026-12-17). No Pages build has run on Cloudflare yet.
+- With no `404.html` in the output, Pages serves `index.html` for unknown paths (SPA fallback).
+- `VITE_API_URL`, `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are public build values (repository
+  variables shared with GitHub Pages). **Never** put `SUPABASE_SERVICE_ROLE_KEY` in any `VITE_*` variable.
 
 ## 2. OCPP Worker: `apps/ocpp-worker`
 
@@ -87,7 +81,7 @@ RLS is unchanged.
 
 ## What is NOT done (by design, or blocked)
 
-- Pages project: blocked on the GitHub App install (maintainer).
+- Pages previews: waiting for the `CLOUDFLARE_API_TOKEN` repository secret (maintainer).
 - Uploaded 2026-12-17 through the Cloudflare API (deployment `4de8a9fb`, version `c72a4e07`). To make
   the first upload possible, the account-level workers.dev subdomain `achargex.workers.dev` was created
   (Cloudflare requires one before any Worker upload). This Worker's own workers.dev address is disabled.

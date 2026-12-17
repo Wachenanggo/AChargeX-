@@ -1,0 +1,61 @@
+# Uploads PREVIEW builds of the web app to the Cloudflare Pages project "achargex"
+# (Direct Upload project: the Cloudflare GitHub App is not installed).
+# Preview URL per branch: https://<branch-alias>.achargex.pages.dev
+#
+# Production stays off: `main` is the project's production branch, and this workflow
+# never uploads from `main`. Production deploys need maintainer approval and a separate change.
+# GitHub Pages remains the live frontend.
+#
+# One-time setup by the maintainer (until then this workflow skips with a notice):
+#   1. Cloudflare dashboard → My Profile → API Tokens → Create Token → Custom token,
+#      permission: Account · Cloudflare Pages · Edit, account: the AChargeX account only.
+#   2. GitHub → Settings → Secrets and variables → Actions → New repository secret:
+#      CLOUDFLARE_API_TOKEN = <that token>.
+# Build values come from the same public repository variables as GitHub Pages (VITE_*).
+# Never put SUPABASE_SERVICE_ROLE_KEY in a VITE_* variable.
+name: Cloudflare Pages preview
+on:
+  push:
+    branches-ignore: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: cf-pages-preview-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  preview:
+    if: github.ref_name != 'main'
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ede2f3bdf403a1a3e87fdc5b5e667079
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - name: Skip when the Cloudflare token is not configured
+        if: env.CLOUDFLARE_API_TOKEN == ''
+        run: echo "::notice::CLOUDFLARE_API_TOKEN is not set; skipping the Cloudflare Pages preview upload."
+      - uses: actions/checkout@v4
+        if: env.CLOUDFLARE_API_TOKEN != ''
+      - uses: actions/setup-node@v4
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        with:
+          node-version: 20
+          cache: npm
+      - if: env.CLOUDFLARE_API_TOKEN != ''
+        run: npm ci --no-audit --no-fund
+      - name: Build website for /
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        run: npm run build -w @achargex/web
+        env:
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+      - name: Upload preview to Cloudflare Pages
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        run: >-
+          npx wrangler pages deploy apps/web/dist
+          --project-name achargex
+          --branch "${GITHUB_REF_NAME}"
+          --commit-hash "${GITHUB_SHA}"
+          --commit-dirty=false
