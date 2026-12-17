@@ -162,9 +162,9 @@ describe('Production safety (shipped wrangler config values)', () => {
   const upgrade = (url: string) =>
     new Request(url, { headers: { Upgrade: 'websocket', 'Sec-WebSocket-Protocol': 'ocpp1.6' } }) as Request<unknown, IncomingRequestCfProperties>;
 
-  it('refuses every charger until authentication is implemented (fail closed)', async () => {
-    const res = await worker.fetch(upgrade('https://ocpp.test/ocpp/CP-1'), prodEnv);
-    expect(res.status).toBe(401);
+  it('refuses every charger when the Supabase secrets are missing (fail closed)', async () => {
+    const res = await worker.fetch(upgrade('https://ocpp.test/ocpp/CP-1'), { ...prodEnv, SUPABASE_URL: undefined, SUPABASE_SERVICE_ROLE_KEY: undefined });
+    expect(res.status).toBe(503);
   });
 
   it('requires TLS outside dev mode', async () => {

@@ -12,7 +12,7 @@ export interface Env {
   SUPABASE_SERVICE_ROLE_KEY?: string;
 }
 
-export type ConfigCheck = { ok: true; devMode: boolean } | { ok: false; reason: string };
+export type ConfigCheck = { ok: true; devMode: boolean; supabaseReady: boolean } | { ok: false; reason: string };
 
 /**
  * Mirrors apps/ocpp/src/config.ts: refuse unsafe production settings instead of
@@ -24,7 +24,8 @@ export function checkConfig(env: Env): ConfigCheck {
   if (devMode && isProduction) {
     return { ok: false, reason: 'OCPP_DEV_MODE=true is not allowed when ENVIRONMENT is production' };
   }
-  return { ok: true, devMode };
+  const supabaseReady = Boolean(env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY && /^https:\/\//.test(env.SUPABASE_URL));
+  return { ok: true, devMode, supabaseReady };
 }
 
 export function heartbeatInterval(env: Env): number {

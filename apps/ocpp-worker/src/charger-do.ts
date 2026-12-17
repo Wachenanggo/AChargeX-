@@ -15,6 +15,8 @@ import { type ChargerState, handleCall16 } from './ocpp16';
 export const H_IDENTITY = 'x-achargex-identity';
 export const H_PROTOCOL = 'x-achargex-protocol';
 export const H_OFFERED = 'x-achargex-offered-protocol';
+/** "basic" when the Worker verified the charger's password; "dev" in dev mode. */
+export const H_AUTHENTICATED = 'x-achargex-authenticated';
 
 export const CLOSE_REPLACED = 4001;
 export const CLOSE_STALE = 4002;
@@ -25,8 +27,43 @@ interface Attachment {
 }
 
 const STATE_KEY = 'state';
+const AUTH_KEY = 'auth';
+
+/**
+ * Failed-login throttle, per charger identity. After AUTH_MAX_FAILURES failed
+ * logins inside AUTH_WINDOW_MS, new handshakes for this identity are refused
+ * (before any scrypt work) for AUTH_LOCK_MS. Sockets already open are not touched.
+ * The lock is short on purpose: a lockout an attacker triggers also blocks the
+ * real charger, which then reconnects with backoff.
+ */
+export const AUTH_MAX_FAILURES = 10;
+export const AUTH_WINDOW_MS = 5 * 60_000;
+export const AUTH_LOCK_MS = 5 * 60_000;
+
+interface AuthThrottle {
+  failures: number;
+  windowStart: number;
+  lockedUntil?: number;
+}
 
 export class ChargerDO extends DurableObject<Env> {
+  /** Returns the lock expiry (ms epoch) if new logins are refused right now, else null. */
+  async authLockedUntil(now = Date.now()): Promise<number | null> {
+    const t = await this.ctx.storage.get<AuthThrottle>(AUTH_KEY);
+    return t?.lockedUntil && t.lockedUntil > now ? t.lockedUntil : null;
+  }
+
+  /** Records one failed login. Returns the lock expiry if this failure triggered a lock. */
+  async recordAuthFailure(now = Date.now()): Promise<number | null> {
+    const prev = await this.ctx.storage.get<AuthThrottle>(AUTH_KEY);
+    const fresh = !prev || now - prev.windowStart > AUTH_WINDOW_MS || (prev.lockedUntil !== undefined && prev.lockedUntil <= now);
+    const t: AuthThrottle = fresh ? { failures: 1, windowStart: now } : { ...prev!, failures: prev!.failures + 1 };
+    if (t.failures >= AUTH_MAX_FAILURES) t.lockedUntil = now + AUTH_LOCK_MS;
+    await this.ctx.storage.put(AUTH_KEY, t);
+    return t.lockedUntil ?? null;
+  }
+
+
   private async load(identity: string): Promise<ChargerState> {
     const s = await this.ctx.storage.get<ChargerState>(STATE_KEY);
     return s ?? { identity, protocol: 'ocpp1.6', epoch: 0, connected: false, connectors: {} };
@@ -40,9 +77,16 @@ export class ChargerDO extends DurableObject<Env> {
   async fetch(request: Request): Promise<Response> {
     const identity = request.headers.get(H_IDENTITY);
     const offered = request.headers.get(H_OFFERED);
+    const authn = request.headers.get(H_AUTHENTICATED);
     if (!identity || !offered || request.headers.get(H_PROTOCOL) !== 'ocpp1.6') {
       return new Response('Bad Request', { status: 400 });
     }
+    if (authn !== 'basic' && !(authn === 'dev' && this.env.OCPP_DEV_MODE === 'true')) {
+      return new Response('Unauthorized', { status: 401 });
+    }
+
+    // A successful login clears the failed-login throttle.
+    if (request.headers.get(H_AUTHENTICATED) === 'basic') await this.ctx.storage.delete(AUTH_KEY);
 
     const prev = await this.load(identity);
     const epoch = prev.epoch + 1;

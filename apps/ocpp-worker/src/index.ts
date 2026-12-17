@@ -6,7 +6,8 @@
  *   GET /health                    liveness (no secrets, no charger data)
  */
 import { type Env, checkConfig } from './env';
-import { H_IDENTITY, H_OFFERED, H_PROTOCOL } from './charger-do';
+import { H_AUTHENTICATED, H_IDENTITY, H_OFFERED, H_PROTOCOL } from './charger-do';
+import { lookupCharger, parseBasicAuth, verifyPasswordHash } from './charger-auth';
 
 export { ChargerDO } from './charger-do';
 
@@ -21,6 +22,12 @@ export function pickV16Subprotocol(header: string | null): string | null {
 
 const text = (status: number, body: string) =>
   new Response(body + '\n', { status, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+
+const lockedResponse = (until: number) =>
+  new Response('Too many failed logins; retry later\n', {
+    status: 429,
+    headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Retry-After': String(Math.max(1, Math.ceil((until - Date.now()) / 1000))) },
+  });
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -61,21 +68,54 @@ export default {
     const offered = pickV16Subprotocol(request.headers.get('Sec-WebSocket-Protocol'));
     if (!offered) return text(400, 'Unsupported OCPP subprotocol (this endpoint accepts ocpp1.6 only)');
 
-    // Charger authentication (Basic auth against the Supabase charger registry)
-    // is Phase 2 and NOT implemented yet. Fail closed: outside dev mode every
-    // charger is refused, so a deploy cannot accept unknown hardware.
-    if (!cfg.devMode) return text(401, 'Charger authentication is not available on this endpoint yet');
+    const stub = env.CHARGER.get(env.CHARGER.idFromName(identity));
+    let authn: 'basic' | 'dev';
 
-    // Forward only headers the DO needs, set by us — never client copies.
+    if (cfg.devMode) {
+      authn = 'dev'; // local/test only; checkConfig refuses dev mode in production
+    } else {
+      // Simulators never connect to this endpoint (the Node service keeps them behind its simulator secret).
+      if (identity.startsWith('SIM-')) return text(403, 'Forbidden');
+      if (!cfg.supabaseReady) {
+        console.error('[auth] SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY secrets are not set; refusing chargers');
+        return text(503, 'Charger registry unavailable');
+      }
+
+      const found = await lookupCharger(env, identity);
+      if (found.kind === 'unavailable') {
+        console.error(`[auth] registry lookup failed for ${identity}: ${found.detail}`);
+        return text(503, 'Charger registry unavailable');
+      }
+      if (found.kind === 'not_found') return text(404, 'Unknown charger');
+      if (found.isSimulated) return text(403, 'Forbidden');
+      // Stricter than the Node service: a registered charger with no credential is refused, never let in.
+      if (!found.passwordHash) return text(401, 'Unauthorized');
+
+      const lockedUntil = await stub.authLockedUntil();
+      if (lockedUntil) return lockedResponse(lockedUntil);
+
+      const creds = parseBasicAuth(request.headers.get('Authorization'));
+      const check = creds && creds.user === identity ? verifyPasswordHash(creds.pass, found.passwordHash) : 'mismatch';
+      if (check === 'malformed') {
+        console.error(`[auth] stored credential for ${identity} is not in the expected scrypt format`);
+        return text(401, 'Unauthorized');
+      }
+      if (check !== 'match') {
+        const locked = await stub.recordAuthFailure();
+        console.warn(`[auth] failed login for ${identity}${locked ? ' (now locked)' : ''}`);
+        return text(401, 'Unauthorized');
+      }
+      authn = 'basic';
+    }
+
+    // Forward only headers the DO needs, set by us — never client copies, never the password.
     const headers = new Headers(request.headers);
-    headers.delete(H_IDENTITY);
-    headers.delete(H_PROTOCOL);
-    headers.delete(H_OFFERED);
+    for (const h of [H_IDENTITY, H_PROTOCOL, H_OFFERED, H_AUTHENTICATED, 'Authorization']) headers.delete(h);
     headers.set(H_IDENTITY, identity);
     headers.set(H_PROTOCOL, 'ocpp1.6');
     headers.set(H_OFFERED, offered);
+    headers.set(H_AUTHENTICATED, authn);
 
-    const stub = env.CHARGER.get(env.CHARGER.idFromName(identity));
     return stub.fetch(new Request(request.url, { method: 'GET', headers }));
   },
 } satisfies ExportedHandler<Env>;
