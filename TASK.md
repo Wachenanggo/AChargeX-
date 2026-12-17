@@ -15,7 +15,7 @@
   - [x] Fail closed: unauthenticated chargers refused outside dev mode; dev mode refused in production.
   - [x] Worker tests run in workerd (`npm run test:worker`) and in CI.
   - [x] Cloudflare Pages project `achargex` Git-connected to the repo; production branch `main`, production deployments off, previews on for all branches.
-  - [ ] First preview build verified.
+  - [x] First preview build on Cloudflare succeeded (77cfd65, environment preview): https://migration-cloudflare.achargex.pages.dev. Page rendering not yet checked by eye.
   - [x] Worker `achargex-ocpp` uploaded 2026-12-17 with no route, domain, workers.dev or previews (verified with the Cloudflare API).
   - [x] Worker secret `SUPABASE_URL` set.
   - [ ] Worker secret `SUPABASE_SERVICE_ROLE_KEY`: the maintainer enters it with `npx wrangler secret put`.
