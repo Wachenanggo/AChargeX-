@@ -1,6 +1,6 @@
 # AChargeX Cloudflare OCPP Migration
 
-Status: implementation plan; no production traffic is routed here. Phase 1 slice (connect, BootNotification, Heartbeat, StatusNotification) is implemented in `apps/ocpp-worker` on branch `migration/cloudflare`, together with Phase 2 charger authentication (Security Profile 1, scrypt parity with the Node service). Neither is deployed with authentication. Runbook: `docs/deployment/CLOUDFLARE_WORKERS.md`.
+Status: implementation plan; no production traffic is routed here. Phase 1 slice (connect, BootNotification, Heartbeat, StatusNotification) is implemented in `apps/ocpp-worker` on branch `migration/cloudflare`, together with Phase 2 charger authentication (Security Profile 1; credential hash shared with the Node service). Neither is deployed with authentication. Runbook: `docs/deployment/CLOUDFLARE_WORKERS.md`.
 
 ## Decision
 
@@ -15,7 +15,7 @@ Initial target: OCPP 1.6J vertical slice. OCPP 2.0.1 follows after 1.6J passes t
 - OCPP version adapters are apps/ocpp/src/ocpp/v16.ts and v201.ts.
 - Shared OCPP-J frame/RPC implementation is packages/shared/src/ocpp-rpc.ts and is runtime-neutral at the framing layer, but RpcEndpoint currently stores handlers and pending calls in process memory and uses timers.
 - CSMS orchestration is apps/ocpp/src/csms.ts; it holds connections, transaction indexes, remote-start indexes and transaction ID counters in Maps.
-- Runtime state is apps/ocpp/src/store.ts; it uses Maps and Node crypto (including scryptSync for charger credentials).
+- Runtime state is apps/ocpp/src/store.ts; it uses Maps and Node crypto (including scryptSync for charger credentials; replaced on 2026-12-17, see Phase 2).
 - HTTP API is apps/ocpp/src/api.ts and uses IncomingMessage/ServerResponse.
 - Supabase mirroring is apps/ocpp/src/supabase-mirror.ts and uses the service-role key. The service-role key must never be exposed to the browser or charger.
 - Payment adapter is demo-only. No live payment provider is implemented.
@@ -59,6 +59,7 @@ Initial target: OCPP 1.6J vertical slice. OCPP 2.0.1 follows after 1.6J passes t
 - Design atomic/idempotent session transitions and reconnect reconciliation.
 - Keep secrets server-side. Use least-privilege access; do not ship service-role credentials to the browser.
 - Replace Node-only password hashing with Web Crypto PBKDF2 or another reviewed Web Crypto-compatible credential scheme, including a migration plan for existing hashes. Do not silently change password verification.
+  - Done 2026-12-17 (maintainer decision): both servers use HMAC-SHA256 with a random salt (`packages/shared/src/charger-credential.ts`). PBKDF2 or scrypt would exceed the Workers Free 10 ms CPU limit, and a fast keyed hash is sound because charger passwords are server-generated 120-bit secrets. Migration: none needed (0 credentials in the live database); legacy scrypt hashes are refused with a rotate-password log line.
 
 ### Phase 3 — OCPP 2.0.1
 - Port and test the existing v201 adapter against the same Durable Object transport and persistence contracts.

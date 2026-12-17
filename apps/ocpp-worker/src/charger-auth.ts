@@ -2,18 +2,13 @@
  * Charger authentication: OCPP Security Profile 1 (HTTP Basic auth over TLS).
  *
  * Credentials live in Supabase `public.charger_credentials`, which has RLS on
- * with no policies, so only the service-role key can read it. The Node service
- * (apps/ocpp/src/store.ts) writes `password_hash` as `saltHex:hashHex`, scrypt
- * with Node's defaults (N=16384, r=8, p=1, 32-byte key). This verifier must
- * accept exactly those hashes while both servers share the table; changing the
- * scheme needs a coordinated migration of both, not a silent switch here.
+ * with no policies, so only the service-role key can read it. The hash format
+ * is defined once in packages/shared/src/charger-credential.ts and is shared
+ * with the Node service: HMAC-SHA256 with a random salt, which is sound because
+ * charger passwords are server-generated 120-bit random secrets.
  */
-import { scryptSync, timingSafeEqual } from 'node:crypto';
+import { parseChargerHash } from '@achargex/shared';
 import type { Env } from './env';
-
-/** Pinned to Node's scryptSync defaults so a change in either runtime cannot drift. */
-export const SCRYPT_PARAMS = { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 } as const;
-const HASH_RE = /^([0-9a-f]{32}):([0-9a-f]{64})$/;
 
 export interface BasicCredentials {
   user: string;
@@ -38,21 +33,16 @@ export function parseBasicAuth(header: string | null): BasicCredentials | null {
   return { user: decoded.slice(0, idx), pass: decoded.slice(idx + 1) };
 }
 
-export type HashCheck = 'match' | 'mismatch' | 'malformed';
+export type HashCheck = 'match' | 'mismatch' | 'malformed' | 'legacy';
 
-export function verifyPasswordHash(password: string, stored: string): HashCheck {
-  const m = HASH_RE.exec(stored);
-  if (!m) return 'malformed';
-  const salt = hexToBytes(m[1]);
-  const expected = hexToBytes(m[2]);
-  const actual = scryptSync(password, salt, expected.length, SCRYPT_PARAMS);
-  return timingSafeEqual(actual, expected) ? 'match' : 'mismatch';
-}
-
-function hexToBytes(hex: string): Uint8Array {
-  const out = new Uint8Array(hex.length / 2);
-  for (let i = 0; i < out.length; i++) out[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
-  return out;
+/** Web Crypto HMAC verify: constant-time comparison inside the runtime, no node:crypto needed. */
+export async function verifyPasswordHash(password: string, stored: string): Promise<HashCheck> {
+  const parsed = parseChargerHash(stored);
+  if (parsed.kind === 'legacy-scrypt') return 'legacy';
+  if (parsed.kind !== 'hmac-sha256') return 'malformed';
+  const key = await crypto.subtle.importKey('raw', parsed.salt, { name: 'HMAC', hash: 'SHA-256' }, false, ['verify']);
+  const ok = await crypto.subtle.verify('HMAC', key, parsed.mac, new TextEncoder().encode(password));
+  return ok ? 'match' : 'mismatch';
 }
 
 export type ChargerLookup =

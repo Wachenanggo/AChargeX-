@@ -95,9 +95,9 @@ export default {
       if (lockedUntil) return lockedResponse(lockedUntil);
 
       const creds = parseBasicAuth(request.headers.get('Authorization'));
-      const check = creds && creds.user === identity ? verifyPasswordHash(creds.pass, found.passwordHash) : 'mismatch';
-      if (check === 'malformed') {
-        console.error(`[auth] stored credential for ${identity} is not in the expected scrypt format`);
+      const check = creds && creds.user === identity ? await verifyPasswordHash(creds.pass, found.passwordHash) : 'mismatch';
+      if (check === 'malformed' || check === 'legacy') {
+        console.error(`[auth] stored credential for ${identity} is ${check}; rotate the charger password`);
         return text(401, 'Unauthorized');
       }
       if (check !== 'match') {

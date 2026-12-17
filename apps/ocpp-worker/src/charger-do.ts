@@ -32,7 +32,7 @@ const AUTH_KEY = 'auth';
 /**
  * Failed-login throttle, per charger identity. After AUTH_MAX_FAILURES failed
  * logins inside AUTH_WINDOW_MS, new handshakes for this identity are refused
- * (before any scrypt work) for AUTH_LOCK_MS. Sockets already open are not touched.
+ * (before any hashing) for AUTH_LOCK_MS. Sockets already open are not touched.
  * The lock is short on purpose: a lockout an attacker triggers also blocks the
  * real charger, which then reconnects with backoff.
  */

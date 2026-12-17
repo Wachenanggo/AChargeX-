@@ -20,8 +20,12 @@ import {
   type CommandResult,
   type Vehicle,
   type Role,
+  CHARGER_SALT_BYTES,
+  formatChargerHash,
+  generateChargerPassword,
+  parseChargerHash,
 } from '@achargex/shared';
-import { randomUUID, scryptSync, randomBytes, timingSafeEqual } from 'node:crypto';
+import { randomUUID, randomBytes, createHmac, timingSafeEqual } from 'node:crypto';
 
 export type BusEvent =
   | { type: 'station'; station: StationWithDetail }
@@ -48,7 +52,7 @@ export class Store {
   alerts: Alert[] = [];
   commands = new Map<string, CommandResult>();
   ocppLog = new Map<string, OcppLogEntry[]>();
-  /** charger identity → scrypt hash of its Basic-auth password */
+  /** charger identity → hash of its Basic-auth password (format: packages/shared/src/charger-credential.ts) */
   chargerSecrets = new Map<string, string>();
   /** identities that connected without being registered */
   unregistered = new Map<string, { firstSeen: string; lastSeen: string; version?: string; vendor?: string; model?: string }>();
@@ -182,20 +186,27 @@ export class Store {
   }
 
   // ---- charger credentials (OCPP Security Profile 1: Basic auth over TLS) ----
+  // Passwords are always server-generated 120-bit random values; that is what makes the
+  // fast HMAC-SHA256 hash safe. Never add a way to set a chosen password without changing the scheme.
   setChargerPassword(identity: string): string {
-    const password = randomBytes(15).toString('base64url');
-    const salt = randomBytes(16);
-    const hash = scryptSync(password, salt, 32);
-    this.chargerSecrets.set(identity, `${salt.toString('hex')}:${hash.toString('hex')}`);
+    const password = generateChargerPassword();
+    const salt = randomBytes(CHARGER_SALT_BYTES);
+    const mac = createHmac('sha256', salt).update(password, 'utf8').digest();
+    this.chargerSecrets.set(identity, formatChargerHash(salt, mac));
     return password;
   }
 
   verifyChargerPassword(identity: string, password: string): boolean {
     const stored = this.chargerSecrets.get(identity);
     if (!stored) return false;
-    const [saltHex, hashHex] = stored.split(':');
-    const hash = scryptSync(password, Buffer.from(saltHex, 'hex'), 32);
-    return timingSafeEqual(hash, Buffer.from(hashHex, 'hex'));
+    const parsed = parseChargerHash(stored);
+    if (parsed.kind !== 'hmac-sha256') {
+      // legacy scrypt or corrupt value: refuse; an operator must rotate the password.
+      console.error(`[auth] stored credential for ${identity} is ${parsed.kind}; rotate the charger password`);
+      return false;
+    }
+    const mac = createHmac('sha256', parsed.salt).update(password, 'utf8').digest();
+    return timingSafeEqual(mac, parsed.mac);
   }
 }
 

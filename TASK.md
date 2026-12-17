@@ -19,8 +19,8 @@
   - [x] Worker `achargex-ocpp` uploaded 2026-12-17 with no route, domain, workers.dev or previews (verified with the Cloudflare API).
   - [x] Worker secret `SUPABASE_URL` set.
   - [ ] Worker secret `SUPABASE_SERVICE_ROLE_KEY`: the maintainer enters it with `npx wrangler secret put`.
-  - [x] Charger authentication (Security Profile 1) against Supabase `charger_credentials`, scrypt parity with the Node service, fail closed, failed-login throttle in the charger DO. Tests: Worker 23/23, including a Node-generated hash fixture. A deliberate auth bypass makes the auth tests fail. Not deployed.
-  - [ ] Decide the CPU-limit risk: scrypt about 31 ms CPU vs the 10 ms Free-plan limit (Workers Paid, or a coordinated hash change in both servers).
+  - [x] Charger authentication (Security Profile 1) against Supabase `charger_credentials`, fail closed, failed-login throttle in the charger DO. Not deployed.
+  - [x] Credential hash switched in both servers from scrypt (about 31 ms CPU, over the 10 ms Free-plan limit) to HMAC-SHA256 with a random salt (about 0.006 ms), shared in `packages/shared/src/charger-credential.ts`. Live DB had 0 credentials. Tests: Node 65/65, including 6 new password tests and the existing Basic-auth WebSocket e2e; Worker 24/24; one fixture verified by both.
   - [ ] Verify the registry lookup against live Supabase once a charger is registered.
   - [ ] Sessions and outbound commands, Supabase status mirror, OCPP 2.0.1 (later phases).
 - **Evidence (2026-12-17, local):** baseline before changes: typecheck OK, `npm test` 59/59, `npm run build` OK. After changes: typecheck OK (all workspaces), `npm test` 59/59, `npm run test:worker` 12/12, `npm run build` OK, `wrangler deploy --dry-run` bundles 11.1 KiB with the DO binding. No existing dependency version changed in the lockfile.

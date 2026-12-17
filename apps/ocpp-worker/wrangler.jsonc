@@ -7,8 +7,6 @@
   "name": "achargex-ocpp",
   "main": "src/index.ts",
   "compatibility_date": "2025-09-01",
-  // node:crypto scryptSync, to verify the scrypt hashes the Node service writes.
-  "compatibility_flags": ["nodejs_compat"],
   "workers_dev": false,
   "preview_urls": false,
 
