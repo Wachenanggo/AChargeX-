@@ -4,6 +4,22 @@
 
 ## Active task
 
+### AX-CF-001 — Cloudflare migration: Pages frontend + OCPP 1.6J on Durable Objects
+- **Status:** In progress on `migration/cloudflare`. Nothing is deployed.
+- **Priority:** P1
+- **Scope:** Cloudflare Pages project (preview builds only); `apps/ocpp-worker` with one Durable Object per charger identity; OCPP 1.6J connect/boot/heartbeat/status; Supabase credentials as Worker secrets only. GitHub Pages stays live and the Node OCPP service stays the fallback.
+- **Acceptance criteria:**
+  - [x] Branch `migration/cloudflare` created from `claude/nice-meitner-26a3s1` (a085685).
+  - [x] Wrangler config + Worker + `ChargerDO` (Hibernation API, state in DO storage, socket epoch).
+  - [x] 1.6J BootNotification/Heartbeat/StatusNotification persisted; other actions answer NotImplemented.
+  - [x] Fail closed: unauthenticated chargers refused outside dev mode; dev mode refused in production.
+  - [x] Worker tests run in workerd (`npm run test:worker`) and in CI.
+  - [ ] Cloudflare Pages project created. Blocked: Cloudflare Pages GitHub App not installed (API error 8000011).
+  - [ ] Worker secrets `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` set by the maintainer (needs an approved first deploy).
+  - [ ] Charger auth, sessions and outbound commands (Phase 1b/2), OCPP 2.0.1 (Phase 3).
+- **Evidence (2026-12-17, local):** baseline before changes: typecheck OK, `npm test` 59/59, `npm run build` OK. After changes: typecheck OK (all workspaces), `npm test` 59/59, `npm run test:worker` 12/12, `npm run build` OK, `wrangler deploy --dry-run` bundles 11.1 KiB with the DO binding. No existing dependency version changed in the lockfile.
+- **Runbook:** `docs/deployment/CLOUDFLARE_WORKERS.md`; plan: `docs/cloudflare-ocpp-migration.md`.
+
 ### AX-ENG-001 — Establish engineering controls, CI and dual-host deployment configuration
 - **Status:** In review (this PR)
 - **Priority:** P0

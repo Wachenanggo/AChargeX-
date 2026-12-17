@@ -12,3 +12,5 @@ screenshots/
 apps/web/android/
 apps/web/ios/
 .DS_Store
+.dev.vars
+.wrangler/

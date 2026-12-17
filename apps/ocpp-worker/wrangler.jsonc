@@ -1,0 +1,32 @@
+{
+  // AChargeX OCPP on Cloudflare Workers — migration skeleton (OCPP 1.6J only).
+  // NOT routed to real chargers. No routes, no custom domain, no workers.dev URL:
+  // a deploy of this config is reachable by nobody until the maintainer approves
+  // a route/domain. See docs/deployment/CLOUDFLARE_WORKERS.md.
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "achargex-ocpp",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-09-01",
+  "workers_dev": false,
+  "preview_urls": false,
+
+  // One Durable Object instance per charger identity (idFromName(identity)).
+  // SQLite-backed class: required on the Workers Free plan.
+  "durable_objects": {
+    "bindings": [{ "name": "CHARGER", "class_name": "ChargerDO" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ChargerDO"] }],
+
+  // Non-secret settings only. Secrets (SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
+  // are set with `wrangler secret put` and never committed. Locally they go in
+  // .dev.vars (git-ignored); see .dev.vars.example.
+  "vars": {
+    "ENVIRONMENT": "production",
+    // "true" accepts chargers WITHOUT authentication and over plain ws://.
+    // Refused at runtime when ENVIRONMENT is "production".
+    "OCPP_DEV_MODE": "false",
+    "HEARTBEAT_INTERVAL_S": "60"
+  },
+
+  "observability": { "enabled": true }
+}

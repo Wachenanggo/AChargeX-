@@ -29,7 +29,7 @@ export function validateQr(qr: QrCode | undefined, now: Date = new Date()): QrVa
 /** Random URL-safe opaque token (works in browser and Node 20+). */
 export function newQrToken(bytes = 18): string {
   const arr = new Uint8Array(bytes);
-  globalThis.crypto.getRandomValues(arr);
+  crypto.getRandomValues(arr);
   let bin = '';
   for (const b of arr) bin += String.fromCharCode(b);
   return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');

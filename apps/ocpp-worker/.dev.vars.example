@@ -1,0 +1,7 @@
+# Copy to .dev.vars for `wrangler dev` (git-ignored). Never commit real values.
+ENVIRONMENT=development
+OCPP_DEV_MODE=true
+# Optional locally. In Cloudflare these are Worker SECRETS (wrangler secret put),
+# never [vars], never VITE_* and never in the browser bundle.
+SUPABASE_URL=
+SUPABASE_SERVICE_ROLE_KEY=
