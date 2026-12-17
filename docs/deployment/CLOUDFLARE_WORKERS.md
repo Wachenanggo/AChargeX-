@@ -32,9 +32,8 @@ Notes:
 - `VITE_API_URL`, `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are public build values. Set them as
   Pages environment variables if previews need a backend. **Never** put `SUPABASE_SERVICE_ROLE_KEY`
   in any `VITE_*` or Pages variable.
-- A Worker named `achargex` (created 2026-12-17 17:01 by the dashboard's "Import a repository" Workers
-  wizard, not by this migration) exists with no routes and workers.dev disabled. It is unrelated to Pages
-  and can be deleted by the maintainer.
+- A stray Worker named `achargex`, created by the dashboard's "Import a repository" Workers wizard
+  (no routes, domains, builds or triggers), was deleted on 2026-12-17.
 
 ## 2. OCPP Worker: `apps/ocpp-worker`
 
