@@ -22,7 +22,7 @@
   - [ ] Worker secret `SUPABASE_SERVICE_ROLE_KEY`: optional now (lookup-token mode is in use).
   - [x] Charger authentication (Security Profile 1) against Supabase `charger_credentials`, fail closed, failed-login throttle in the charger DO. Not deployed.
   - [x] Credential hash switched in both servers from scrypt (about 31 ms CPU, over the 10 ms Free-plan limit) to HMAC-SHA256 with a random salt (about 0.006 ms), shared in `packages/shared/src/charger-credential.ts`. Live DB had 0 credentials. Tests: Node 65/65, including 6 new password tests and the existing Basic-auth WebSocket e2e; Worker 24/24; one fixture verified by both.
-  - [ ] Verify the registry lookup against live Supabase: run `/test` as `CF-TEST-001` (charger registered 2026-12-18).
+  - [x] Registry lookup verified against live Supabase (2026-12-18 05:19:58 UTC): maintainer ran `/test` as `CF-TEST-001` on https://achargex-ocpp.achargex.workers.dev. PASSED: HTTP 101 (subprotocol ocpp1.6), BootNotification Accepted (interval 60), Heartbeat currentTime, StatusNotification `{}`.
   - [ ] Sessions and outbound commands, Supabase status mirror, OCPP 2.0.1 (later phases).
 - **Evidence (2026-12-17, local):** baseline before changes: typecheck OK, `npm test` 59/59, `npm run build` OK. After changes: typecheck OK (all workspaces), `npm test` 59/59, `npm run test:worker` 12/12, `npm run build` OK, `wrangler deploy --dry-run` bundles 11.1 KiB with the DO binding. No existing dependency version changed in the lockfile.
 - **Runbook:** `docs/deployment/CLOUDFLARE_WORKERS.md`; plan: `docs/cloudflare-ocpp-migration.md`.
