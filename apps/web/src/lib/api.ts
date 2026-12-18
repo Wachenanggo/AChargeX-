@@ -1,4 +1,4 @@
-import { API_URL, CHARGING_API_URL, OWNER_API_ON_WORKER } from './config';
+import { API_URL, CHARGING_API_URL, CONTROL_API_ON_WORKER, OWNER_API_ON_WORKER } from './config';
 import { supabase } from './supabase';
 import type { Role } from '@achargex/shared';
 
@@ -62,6 +62,10 @@ const OWNER_GET = /^\/api\/(owner\/[^?]+|network\/[^/?]+|stations\/[^/?]+\/qr|st
 const OWNER_POST =
   /^\/api\/(owner\/apply|stations|stations\/[^/?]+\/(status|qr)|stations\/[^/?]+\/chargers\/[^/?]+\/(rotate-password|commission)|qr\/[^/?]+\/revoke|admin\/owner-applications\/[^/?]+)$/;
 const OWNER_PATCH = /^\/api\/stations\/[^/?]+$/;
+/** Operator console calls the Worker serves when CONTROL_API_ON_WORKER (see apps/ocpp-worker/src/operator-api.ts). */
+const CONTROL = /^\/api\/control\/[^?]+$/;
+/** Staff station review and commissioning: owner-api.ts routes, called from the Control console. */
+const CONTROL_STATION_POST = /^\/api\/stations\/[^/?]+\/(status|chargers\/[^/?]+\/commission)$/;
 
 /** Which backend serves this call: the Worker when VITE_CHARGING_API_URL is set and it handles the path. */
 export function apiBase(path: string, method = 'GET'): string {
@@ -75,6 +79,11 @@ export function apiBase(path: string, method = 'GET'): string {
     if (m === 'GET' && (OWNER_GET.test(p) || (p === '/api/stations' && scope === 'mine'))) return CHARGING_API_URL;
     if (m === 'POST' && OWNER_POST.test(p)) return CHARGING_API_URL;
     if (m === 'PATCH' && OWNER_PATCH.test(p)) return CHARGING_API_URL;
+  }
+  if (CONTROL_API_ON_WORKER) {
+    if ((m === 'GET' || m === 'POST') && CONTROL.test(p)) return CHARGING_API_URL;
+    if (m === 'GET' && p === '/api/stations' && new URLSearchParams(qs).get('scope') === 'all') return CHARGING_API_URL;
+    if (m === 'POST' && CONTROL_STATION_POST.test(p)) return CHARGING_API_URL;
   }
   return API_URL;
 }

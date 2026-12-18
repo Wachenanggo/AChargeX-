@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, RotateCcw, Unlock, Settings2, Square, Download, ArrowDownLeft, ArrowUpRight, Loader2 } from 'lucide-react';
 import { can, CONNECTOR_LABEL, type Charger, type Connector, type ChargingSession, type OcppLogEntry, type CommandResult } from '@achargex/shared';
 import { useApi } from '../../lib/hooks';
 import { useLive } from '../../lib/live';
 import { api } from '../../lib/api';
+import { CONTROL_API_ON_WORKER } from '../../lib/config';
 import { useAuth } from '../../auth/AuthProvider';
 import { ConfirmDialog, Notice, Sheet, Input } from '../../ui';
 import { Panel, PageHead, CtlBadge, CtlButton, Dot, th, td } from '../ui';
@@ -16,7 +17,8 @@ interface Detail {
   station: { id: string; name: string; city: string; listingStatus: string };
   connectors: Connector[];
   sessions: ChargingSession[];
-  log: OcppLogEntry[];
+  /** Absent on the Worker backend, which does not record OCPP frames. */
+  log?: OcppLogEntry[];
   commands: CommandResult[];
 }
 
@@ -35,7 +37,7 @@ export default function ChargerDetail() {
 
   useLive(
     (e) => {
-      if (e.type === 'log' && e.entry.chargerIdentity === identity) q.setData((d) => d && { ...d, log: [...d.log, e.entry].slice(-200) });
+      if (e.type === 'log' && e.entry.chargerIdentity === identity) q.setData((d) => (d?.log ? { ...d, log: [...d.log, e.entry].slice(-200) } : d));
       if (e.type === 'command' && e.command.chargerIdentity === identity)
         q.setData((d) => d && { ...d, commands: d.commands.some((c) => c.id === e.command.id) ? d.commands.map((c) => (c.id === e.command.id ? e.command : c)) : [e.command, ...d.commands] });
       if (e.type === 'connector') q.setData((d) => d && { ...d, connectors: d.connectors.map((c) => (c.id === e.connector.id ? e.connector : c)) });
@@ -45,6 +47,31 @@ export default function ChargerDetail() {
     },
     { log: true },
   );
+
+  // The Worker backend has no event stream: poll pending commands every 2 s until the server
+  // records the charger's answer (or timeout/offline). The status shown is always the server's.
+  const pendingIds = CONTROL_API_ON_WORKER ? (q.data?.commands ?? []).filter((c) => c.status === 'pending').map((c) => c.id).join(',') : '';
+  const [pollTick, setPollTick] = useState(0);
+  useEffect(() => {
+    if (!pendingIds) return;
+    const t = setTimeout(async () => {
+      let settled = false;
+      for (const id of pendingIds.split(',')) {
+        try {
+          const c = await api<CommandResult>(`/api/control/commands/${encodeURIComponent(id)}`);
+          if (c.status === 'pending') continue;
+          settled = true;
+          q.setData((x) => x && { ...x, commands: x.commands.map((k) => (k.id === c.id ? c : k)) });
+        } catch {
+          /* still pending as far as we know; the next poll retries */
+        }
+      }
+      if (settled) q.reload(); // sessions and connectors may have changed with the result
+      else setPollTick((n) => n + 1);
+    }, 2000);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingIds, pollTick]);
 
   const d = q.data;
   if (!d) return q.error ? <Notice dark tone="error">{q.error.message}</Notice> : <p className="text-ctl-sub">Loading…</p>;
@@ -159,7 +186,8 @@ export default function ChargerDetail() {
                     {c.status === 'pending' && <Loader2 className="h-3 w-3 animate-spin" />} {c.status}
                   </CtlBadge>
                   <span className="text-ctl-sub">{timeAgo(c.issuedAt)}</span>
-                  {c.status === 'pending' && <span className="text-ctl-sub">· awaiting charger CALLRESULT</span>}
+                  {c.status === 'pending' && <span className="text-ctl-sub">· {c.command === 'stopSession' ? 'awaiting the charger to end the session' : 'awaiting charger CALLRESULT'}</span>}
+                  {c.status !== 'pending' && c.status !== 'Accepted' && detailMessage(c.detail) && <span className="text-ctl-sub">· {detailMessage(c.detail)}</span>}
                 </li>
               ))}
               {d.commands.length === 0 && <li className="text-[12px] text-ctl-sub">No commands sent yet.</li>}
@@ -227,7 +255,10 @@ export default function ChargerDetail() {
           </Panel>
         </div>
 
-        <Panel title="OCPP message log · live" pad={false} className="xl:sticky xl:top-6 xl:self-start">
+        <Panel title={d.log ? 'OCPP message log · live' : 'OCPP message log'} pad={false} className="xl:sticky xl:top-6 xl:self-start">
+          {!d.log ? (
+            <p className="p-3 text-[12px] text-ctl-sub">The OCPP frame log is not recorded on this backend.</p>
+          ) : (
           <ol className="max-h-[70dvh] overflow-y-auto font-mono text-[11px] leading-relaxed" aria-live="off">
             {[...d.log].reverse().map((l) => (
               <li key={l.id} className="flex gap-2 border-b border-ctl-line/60 px-3 py-1.5">
@@ -238,6 +269,7 @@ export default function ChargerDetail() {
             ))}
             {d.log.length === 0 && <li className="p-3 text-ctl-sub">No frames yet.</li>}
           </ol>
+          )}
         </Panel>
       </div>
 
@@ -266,4 +298,9 @@ export default function ChargerDetail() {
       </Sheet>
     </div>
   );
+}
+
+function detailMessage(detail: unknown): string | undefined {
+  const m = detail && typeof detail === 'object' && !Array.isArray(detail) ? (detail as { message?: unknown }).message : undefined;
+  return typeof m === 'string' ? m.slice(0, 160) : undefined;
 }

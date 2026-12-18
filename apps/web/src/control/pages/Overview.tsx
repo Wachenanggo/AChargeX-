@@ -13,7 +13,8 @@ interface OverviewData {
   connectors: { available: number; charging: number; faulted: number; offline: number };
   sessions: { active: number; completed: number; energyKwh: number };
   alerts: number;
-  unregistered: { identity: string; firstSeen: string; lastSeen: string; version?: string; vendor?: string; model?: string; connected: boolean }[];
+  /** Absent on the Worker backend, which refuses unknown identities without recording them. */
+  unregistered?: { identity: string; firstSeen: string; lastSeen: string; version?: string; vendor?: string; model?: string; connected: boolean }[];
 }
 
 export default function Overview() {
@@ -128,7 +129,7 @@ export default function Overview() {
         </Panel>
       </div>
 
-      {d && d.unregistered.length > 0 && (
+      {d?.unregistered && d.unregistered.length > 0 && (
         <Panel title="Unregistered chargers" pad={false}>
           <ul className="divide-y divide-ctl-line">
             {d.unregistered.map((u) => (

@@ -2,7 +2,7 @@
  * Helpers shared by the customer API (customer-api.ts) and the owner API (owner-api.ts):
  * the error type, the caller's JWT, the PostgREST call and the station mapping.
  */
-import type { Env } from './env';
+import { type Env, registryUrlAllowed } from './env';
 
 export type Json = Record<string, unknown>;
 
@@ -49,7 +49,8 @@ export function requireCaller(request: Request): Caller {
 /** PostgREST call with the customer's token (or anonymous). Never logs tokens or bodies. */
 export async function rest(env: Env, path: string, opts: { jwt?: string; method?: string; body?: unknown } = {}): Promise<unknown> {
   const key = env.SUPABASE_PUBLISHABLE_KEY;
-  if (!env.SUPABASE_URL || !/^https:\/\//.test(env.SUPABASE_URL) || !key) {
+  // https only, except the loopback test registry that registryUrlAllowed permits in local development.
+  if (!env.SUPABASE_URL || !registryUrlAllowed(env) || !key) {
     throw new ApiError(503, 'Charging service is not configured.', 'not_configured');
   }
   const headers: Record<string, string> = { apikey: key, Accept: 'application/json' };

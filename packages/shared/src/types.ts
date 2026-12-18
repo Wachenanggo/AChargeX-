@@ -233,7 +233,8 @@ export interface OcppLogEntry {
   frame: string;
 }
 
-export type CommandStatus = 'pending' | 'Accepted' | 'Rejected' | 'NotSupported' | 'timeout' | 'error' | 'offline';
+/** dispatch_failed: the Worker could not hand the command to the charger's connection (nothing was sent). */
+export type CommandStatus = 'pending' | 'Accepted' | 'Rejected' | 'NotSupported' | 'timeout' | 'error' | 'offline' | 'dispatch_failed';
 
 export interface CommandResult {
   id: string;

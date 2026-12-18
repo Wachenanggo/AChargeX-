@@ -13,6 +13,13 @@ export const CHARGING_API_URL: string = (env.VITE_CHARGING_API_URL as string | u
  * the Worker. Unset = owner calls stay on the Node service.
  */
 export const OWNER_API_ON_WORKER: boolean = !!CHARGING_API_URL && env.VITE_OWNER_API_ON_WORKER === 'true';
+/**
+ * Optional, with VITE_CHARGING_API_URL: "true" also sends the operator console (Control)
+ * calls to the Worker (apps/ocpp-worker/src/operator-api.ts). Needs migration 0009 and
+ * CONTROL_API on the Worker; station approval and commissioning also need OWNER_API.
+ * Unset = Control stays on the Node service.
+ */
+export const CONTROL_API_ON_WORKER: boolean = !!CHARGING_API_URL && env.VITE_CONTROL_API_ON_WORKER === 'true';
 export const SUPABASE_URL = (env.VITE_SUPABASE_URL as string | undefined) || '';
 export const SUPABASE_ANON_KEY = (env.VITE_SUPABASE_ANON_KEY as string | undefined) || '';
 export const SUPABASE_CONFIGURED = !!(SUPABASE_URL && SUPABASE_ANON_KEY);
