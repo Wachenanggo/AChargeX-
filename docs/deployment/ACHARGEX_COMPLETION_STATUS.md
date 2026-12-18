@@ -23,7 +23,7 @@ Branch: `migration/cloudflare`. CI: `.github/workflows/ci.yml`.
 | CI job: SAP station → `wrangler dev` → lifecycle and totals check | CI verified | first run failed on a checker rounding bug (run 50351145275); green on `d76f710`, run 50351863381 |
 | Worker test-only trigger API (tzi-OCTT, 1.6) | Tested | `apps/ocpp-worker/src/test-triggers.ts`, `test/triggers/triggers.test.ts` (10), off-by-default test in `test/ocpp16.test.ts` |
 | Node test-only trigger API and `SIM-OCTT-*` chargers | Tested | `apps/ocpp/src/octt.ts`, `apps/ocpp/src/octt.test.ts` (8) |
-| tzi-OCTT 1.6 run, Node and Worker | Run locally | Node 41/76, Worker 40/76 (dev mode); `docs/ocpp-conformance.md` |
+| tzi-OCTT 1.6 run, Node and Worker | Run locally | M1: Node 41/76, Worker 40/76 (dev mode). M8 re-run, Worker on the real local stack: **62/76** (RFID and create-token tests pass; the rest are n/a TLS profiles, TC_073 by design, TC_085 dev mode); `docs/ocpp-conformance.md` |
 | tzi-OCTT 2.0.1 run | Not started | Needs 2.0.1 trigger endpoints (Node) and M9 (Worker) |
 | Open-source audit | Implemented | `docs/research/OPEN_SOURCE_EV_PLATFORM_AUDIT.md` (no third-party code reused) |
 

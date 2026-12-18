@@ -62,6 +62,19 @@ update ocpp_private.payment_gateways set enabled = true where gateway = 'sandbox
 insert into ocpp_private.billing_settings (singleton, allow_demo_on_live, max_starts_per_min) values (true, true, 30) on conflict (singleton) do update set allow_demo_on_live = true, max_starts_per_min = 30;
 notify pgrst, 'reload schema';"
 
+# Optional (OCTT=1): tzi-OCTT 1.6 against this stack. Three CF-TEST-OCTT chargers at a draft station,
+# test mode for the driver account (test cards → local DEMO sessions), the trigger API on this local
+# Worker only. Nothing here exists outside this throwaway database.
+if [ "${OCTT:-}" = 1 ]; then
+  OCTT_TRIGGER_TOKEN=$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')
+  $P -c "insert into public.stations (id, name, address, city, lat, lng, listing_status) values ('stn-octt', 'OCTT bench', 'Local', 'Davao', 7.07, 125.6, 'draft');
+insert into public.chargers (id, station_id, ocpp_identity, connected, commissioned)
+select 'chg-octt-' || n, 'stn-octt', 'CF-TEST-OCTT-16-SP' || n, false, false from generate_series(1, 3) n;
+insert into public.connectors (id, charger_id, station_id, ocpp_connector_id, label, type, current_type, power_kw, status)
+select 'con-octt-' || n || '-' || c, 'chg-octt-' || n, 'stn-octt', c, 'O' || n || c, 'Type2', 'AC', 7.4, 'Offline' from generate_series(1, 3) n, generate_series(1, 2) c;
+insert into ocpp_private.test_settings (singleton, test_user_id, price_per_kwh) values (true, '0e2e0000-0000-4000-8000-00000000000d', 20);"
+fi
+
 cat > "$S/pgrst.conf" <<EOF
 db-uri = "postgres://authenticator@127.0.0.1:$PGPORT/postgres"
 db-schemas = "public"
@@ -92,6 +105,7 @@ PAYMENT_SANDBOX_SECRET=$SANDBOX_SECRET
 PAYMENT_JOBS=true
 EOF
 )
+if [ "${OCTT:-}" = 1 ]; then printf 'OCPP_TEST_TRIGGERS=true\nOCPP_TEST_TRIGGER_TOKEN=%s\n' "$OCTT_TRIGGER_TOKEN" >> "$S/worker.env"; fi
 cd "$ROOT/apps/ocpp-worker"
 WRANGLER_SEND_METRICS=false setsid npx wrangler dev --port $WPORT --ip 127.0.0.1 --persist-to "$S/wrangler" \
   --env-file "$S/worker.env" --test-scheduled > "$S/wrangler.log" 2>&1 & PIDS+=($!)
@@ -115,5 +129,15 @@ fi
 if [ $status -ne 0 ]; then
   echo "--- wrangler (tail)"; tail -n 40 "$S/wrangler.log" | grep -v -i "token\|secret\|authorization" || true
   echo "--- postgrest (tail)"; tail -n 20 "$S/pgrst.log" || true
+fi
+if [ $status -eq 0 ] && [ "${OCTT:-}" = 1 ]; then
+  TRIG="http://127.0.0.1:$WPORT/__octt/$OCTT_TRIGGER_TOKEN"
+  for t in "AABBCC01 Accepted" "BLOCKED01 Blocked" "EXPIRED01 Expired"; do
+    set -- $t
+    curl -fsS -X POST -H 'Content-Type: application/json' -d "{\"token_id\":\"$1\",\"status\":\"$2\"}" "$TRIG/api/octt/create-token" >/dev/null
+  done
+  VALID_ID_TOKEN=AABBCC01 INVALID_ID_TOKEN=FFFFFFFF BLOCKED_ID_TOKEN=BLOCKED01 EXPIRED_ID_TOKEN=EXPIRED01 \
+  OCTT_CHARGER_PASSWORD="${OCTT_CHARGER_PASSWORD:-local-octt-password-0001}" \
+    bash scripts/octt/run-octt.sh "ws://127.0.0.1:$WPORT/ocpp" "$TRIG" CF-TEST-OCTT ${OCTT_ARGS:-1.6} || status=$?
 fi
 exit $status
