@@ -146,9 +146,24 @@ describe('Worker upgrade validation', () => {
   const up = (path: string, protocol: string | null = 'ocpp1.6', base = 'https://ocpp.test') =>
     SELF.fetch(base + path, { headers: { Upgrade: 'websocket', ...(protocol ? { 'Sec-WebSocket-Protocol': protocol } : {}) } });
 
-  it('rejects OCPP 2.0.1-only offers and missing subprotocols for now', async () => {
-    expect((await up('/ocpp/CP-1', 'ocpp2.0.1')).status).toBe(400);
-    expect((await up('/ocpp/CP-1', null)).status).toBe(400);
+  it('completes the handshake without a subprotocol and closes at once when none is supported (OCPP-J 1.6 §3.2, tzi-OCTT TC_088)', async () => {
+    for (const offer of ['ocpp2.0.1', 'ocpp0.1', null]) {
+      const res = await up('/ocpp/CP-SUBPROTO-1', offer);
+      expect(res.status).toBe(101);
+      expect(res.headers.get('Sec-WebSocket-Protocol')).toBeNull();
+      const ws = res.webSocket!;
+      const closed = new Promise<number>((resolve) => ws.addEventListener('close', (e) => resolve(e.code)));
+      ws.accept();
+      expect(await closed).toBe(1002);
+    }
+    // Nothing reached the charger's Durable Object.
+    expect(await stateOf('CP-SUBPROTO-1')).toBeUndefined();
+    // A list with one supported entry still picks it.
+    const ok = await up('/ocpp/CP-SUBPROTO-2', 'ocpp0.1, ocpp1.6');
+    expect(ok.status).toBe(101);
+    expect(ok.headers.get('Sec-WebSocket-Protocol')).toBe('ocpp1.6');
+    ok.webSocket!.accept();
+    ok.webSocket!.close(1000);
   });
 
   it('rejects bad identities and non-upgrade requests', async () => {

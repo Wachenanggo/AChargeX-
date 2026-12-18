@@ -91,8 +91,6 @@ export function createOcppServer(o: OcppServerOptions) {
 
     const offered = String(req.headers['sec-websocket-protocol'] ?? '').split(',').map((s) => s.trim()).filter(Boolean);
     const proto = negotiateSubprotocol(offered);
-    if (!proto) return reject(400, 'Unsupported OCPP subprotocol (offer ocpp2.0.1 or ocpp1.6)');
-    const version: OcppVersion = proto === 'ocpp2.0.1' ? '2.0.1' : '1.6';
 
     // --- simulator isolation ---
     const simHeader = req.headers['x-achargex-simulator'];
@@ -118,6 +116,14 @@ export function createOcppServer(o: OcppServerOptions) {
         return reject(404, 'Unknown charger');
       }
     }
+
+    // OCPP-J §3.2: no agreeable subprotocol → complete the handshake without
+    // Sec-WebSocket-Protocol (handleProtocols returns false) and close at once.
+    if (!proto) {
+      wss.handleUpgrade(req, socket, head, (ws) => ws.close(1002, 'Unsupported OCPP subprotocol (offer ocpp2.0.1 or ocpp1.6)'));
+      return;
+    }
+    const version: OcppVersion = proto === 'ocpp2.0.1' ? '2.0.1' : '1.6';
 
     wss.handleUpgrade(req, socket, head, (ws) => {
       const conn = csms.attach(identity, version, isSim, (t) => ws.send(t), () => ws.terminate());

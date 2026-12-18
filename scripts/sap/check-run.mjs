@@ -35,7 +35,8 @@ for (const [tx, t] of Object.entries(state.transactions)) {
   let prev = t.meterStart;
   for (const m of t.meters) {
     if (m < prev) failures.push(`tx ${tx}: meter went backwards (${m} after ${prev})`);
-    if (m > t.meterStop) failures.push(`tx ${tx}: meter ${m} above meterStop ${t.meterStop}`);
+    // OCPP 1.6 meterStop is an integer (Wh) while sampled values may carry decimals: allow < 1 Wh of rounding.
+    if (m >= t.meterStop + 1) failures.push(`tx ${tx}: meter ${m} above meterStop ${t.meterStop}`);
     prev = m;
   }
   console.log(`✓ tx ${tx} ${t.identity}: ${t.meters.length} meter readings, ${energy} Wh (meterStart ${t.meterStart} → meterStop ${t.meterStop}), reason ${t.reason ?? '-'}`);

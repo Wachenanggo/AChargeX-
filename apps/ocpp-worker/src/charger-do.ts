@@ -22,6 +22,8 @@ export const H_OFFERED = 'x-achargex-offered-protocol';
 export const H_AUTHENTICATED = 'x-achargex-authenticated';
 
 export const CLOSE_REPLACED = 4001;
+/** "No supported OCPP subprotocol offered" (RFC 6455 1002 = protocol error); sent by the entry Worker. */
+export const CLOSE_UNSUPPORTED_SUBPROTOCOL = 1002;
 export const CLOSE_STALE = 4002;
 /** No frame from the charger for 3 heartbeat intervals. */
 export const CLOSE_NO_HEARTBEAT = 4003;

@@ -162,14 +162,30 @@ describe('CSMS end-to-end', () => {
     expect(code).toBe(403);
   });
 
-  it('rejects unsupported subprotocols', async () => {
-    const code = await new Promise<number>((resolve) => {
-      const ws = new WebSocket(`ws://127.0.0.1:${port}/ocpp/AX-TEST`, ['ocpp1.5']);
-      ws.on('unexpected-response', (_req, res) => resolve(res.statusCode ?? 0));
-      ws.on('open', () => resolve(101));
-      ws.on('error', () => {});
+  it('completes the handshake without a subprotocol and closes at once when none is supported (OCPP-J §3.2, tzi-OCTT TC_088)', async () => {
+    const { request } = await import('node:http');
+    const r = await new Promise<{ status: number; protocol?: string; closeCode: number }>((resolve, reject) => {
+      const req = request({
+        host: '127.0.0.1', port, path: '/ocpp/AX-TEST',
+        headers: { Connection: 'Upgrade', Upgrade: 'websocket', 'Sec-WebSocket-Version': '13', 'Sec-WebSocket-Key': 'dGhlIHNhbXBsZSBub25jZQ==', 'Sec-WebSocket-Protocol': 'ocpp1.5' },
+      });
+      req.on('upgrade', (res, socket, head: Buffer) => {
+        const done = (buf: Buffer) => {
+          // First server frame must be a close frame (opcode 0x8) carrying code 1002.
+          resolve({ status: res.statusCode ?? 0, protocol: res.headers['sec-websocket-protocol'] as string | undefined, closeCode: (buf[0] & 0x0f) === 8 ? buf.readUInt16BE(2) : -1 });
+          socket.destroy();
+        };
+        if (head.length) done(head);
+        else socket.once('data', done);
+      });
+      req.on('response', (res) => resolve({ status: res.statusCode ?? 0, closeCode: -1 }));
+      req.on('error', reject);
+      req.end();
     });
-    expect(code).toBe(400);
+    expect(r.status).toBe(101);
+    expect(r.protocol).toBeUndefined();
+    expect(r.closeCode).toBe(1002);
+    expect(app.csms.connections.has('AX-TEST')).toBe(false);
   });
 
   it('owner registers a station, gets charger credentials, and a real charger connects with Basic auth', async () => {

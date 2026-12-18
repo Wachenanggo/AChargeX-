@@ -64,6 +64,20 @@ describe('password hashing parity with the Node service', () => {
 });
 
 describe('charger authentication (Security Profile 1)', () => {
+  it('authenticates before answering an unsupported subprotocol (no 101 for a wrong password)', async () => {
+    registry('CP-AUTH-PROTO', charger('CP-AUTH-PROTO', FIXTURE_HASH), { times: 2 });
+    const noProto = (auth: string) =>
+      new Request('https://ocpp.test/ocpp/CP-AUTH-PROTO', { headers: { Upgrade: 'websocket', 'Sec-WebSocket-Protocol': 'ocpp0.1', Authorization: auth } }) as Request<
+        unknown,
+        IncomingRequestCfProperties
+      >;
+    expect((await worker.fetch(noProto(basic('CP-AUTH-PROTO', 'wrong-password')), prodEnv)).status).toBe(401);
+    const ok = await worker.fetch(noProto(basic('CP-AUTH-PROTO', FIXTURE_PASSWORD)), prodEnv);
+    expect(ok.status).toBe(101);
+    expect(ok.headers.get('Sec-WebSocket-Protocol')).toBeNull();
+    ok.webSocket!.accept();
+  });
+
   it('accepts a registered charger with the right password and opens the socket in its DO', async () => {
     registry('CP-AUTH-OK', charger('CP-AUTH-OK', FIXTURE_HASH));
     const res = await worker.fetch(upgrade('CP-AUTH-OK', basic('CP-AUTH-OK', FIXTURE_PASSWORD)), prodEnv);

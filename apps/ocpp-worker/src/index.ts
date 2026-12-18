@@ -9,7 +9,7 @@
  *   POST /__octt/<token>/api/octt/… test-only tzi-OCTT trigger API, off by default (test-triggers.ts)
  */
 import { type Env, checkConfig, registryMode } from './env';
-import { H_AUTHENTICATED, H_IDENTITY, H_OFFERED, H_PROTOCOL } from './charger-do';
+import { CLOSE_UNSUPPORTED_SUBPROTOCOL, H_AUTHENTICATED, H_IDENTITY, H_OFFERED, H_PROTOCOL } from './charger-do';
 import { lookupCharger, parseBasicAuth, verifyPasswordHash } from './charger-auth';
 import { runTestSession, testConsoleEnabled, testConsolePage } from './test-console';
 import { simBridge } from './sim-bridge';
@@ -36,6 +36,15 @@ const lockedResponse = (until: number) =>
     status: 429,
     headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Retry-After': String(Math.max(1, Math.ceil((until - Date.now()) / 1000))) },
   });
+
+
+function refuseSubprotocol(): Response {
+  const pair = new WebSocketPair();
+  const [client, server] = Object.values(pair);
+  server.accept();
+  server.close(CLOSE_UNSUPPORTED_SUBPROTOCOL, 'Unsupported OCPP subprotocol (this endpoint accepts ocpp1.6)');
+  return new Response(null, { status: 101, webSocket: client });
+}
 
 async function handle(request: Request, env: Env): Promise<Response> {
   const cfg = checkConfig(env);
@@ -96,7 +105,6 @@ async function handle(request: Request, env: Env): Promise<Response> {
   if (!IDENTITY_RE.test(identity)) return text(400, 'Bad Identity');
 
   const offered = pickV16Subprotocol(request.headers.get('Sec-WebSocket-Protocol'));
-  if (!offered) return text(400, 'Unsupported OCPP subprotocol (this endpoint accepts ocpp1.6 only)');
 
   const stub = env.CHARGER.get(env.CHARGER.idFromName(identity));
   let authn: 'basic' | 'dev';
@@ -137,6 +145,11 @@ async function handle(request: Request, env: Env): Promise<Response> {
     }
     authn = 'basic';
   }
+
+  // OCPP-J 1.6 §3.2: with no agreeable subprotocol, complete the handshake WITHOUT a
+  // Sec-WebSocket-Protocol header and close at once (after authentication, so this
+  // reveals nothing to an unauthenticated client). Nothing reaches the charger's DO.
+  if (!offered) return refuseSubprotocol();
 
   // Forward only headers the DO needs, set by us — never client copies, never the password.
   const headers = new Headers(request.headers);
