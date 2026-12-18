@@ -7,6 +7,8 @@ export interface Env {
   /** "true" = accept unauthenticated chargers and plain ws://. Never in production. */
   OCPP_DEV_MODE: string;
   HEARTBEAT_INTERVAL_S: string;
+  /** "true" enables the /test browser console (CF-TEST-* identities only). Turn off before production. */
+  OCPP_TEST_CONSOLE?: string;
   /** Worker secrets — set with `wrangler secret put`, never in code or VITE_* vars. */
   SUPABASE_URL?: string;
   SUPABASE_SERVICE_ROLE_KEY?: string;

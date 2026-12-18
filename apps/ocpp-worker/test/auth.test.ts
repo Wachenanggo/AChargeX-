@@ -141,3 +141,49 @@ describe('charger authentication (Security Profile 1)', () => {
     expect(res.status).toBe(401);
   });
 });
+
+describe('browser test console (/test)', () => {
+  const run = (identity: string, password: string, e: typeof prodEnv = prodEnv) =>
+    worker.fetch(
+      new Request('https://ocpp.test/test/run', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identity, password }),
+      }) as Request<unknown, IncomingRequestCfProperties>,
+      e,
+    );
+  const consoleEnv = { ...prodEnv, OCPP_TEST_CONSOLE: 'true' };
+
+  it('serves the page only when enabled, with a strict CSP', async () => {
+    const page = await worker.fetch(new Request('https://ocpp.test/test') as Request<unknown, IncomingRequestCfProperties>, consoleEnv);
+    expect(page.status).toBe(200);
+    expect(page.headers.get('Content-Security-Policy')).toContain("default-src 'none'");
+    expect(await page.text()).toContain('OCPP 1.6J test console');
+    const off = await worker.fetch(new Request('https://ocpp.test/test') as Request<unknown, IncomingRequestCfProperties>, { ...prodEnv, OCPP_TEST_CONSOLE: 'false' });
+    expect(off.status).toBe(404);
+  });
+
+  it('runs a full authenticated session through the real login path', async () => {
+    registry('CF-TEST-CONSOLE', charger('CF-TEST-CONSOLE', FIXTURE_HASH));
+    const res = await run('CF-TEST-CONSOLE', FIXTURE_PASSWORD, consoleEnv);
+    const body = (await res.json()) as { passed: boolean; steps: { step: string; ok: boolean }[] };
+    expect(body.passed).toBe(true);
+    expect(body.steps.map((s) => s.step)).toEqual(['Connect + log in', 'BootNotification', 'Heartbeat', 'StatusNotification']);
+    expect(JSON.stringify(body)).not.toContain(FIXTURE_PASSWORD);
+  });
+
+  it('reports a failed login (401) without leaking the password', async () => {
+    registry('CF-TEST-WRONG', charger('CF-TEST-WRONG', FIXTURE_HASH));
+    const res = await run('CF-TEST-WRONG', 'not-the-password', consoleEnv);
+    const body = (await res.json()) as { passed: boolean; steps: { status?: number }[] };
+    expect(body.passed).toBe(false);
+    expect(body.steps[0].status).toBe(401);
+    expect(JSON.stringify(body)).not.toContain('not-the-password');
+  });
+
+  it('refuses non-test identities before any registry lookup', async () => {
+    // No registry mock: an outbound call would fail disableNetConnect.
+    const res = await run('CP-REAL-001', 'x', consoleEnv);
+    expect(res.status).toBe(403);
+  });
+});

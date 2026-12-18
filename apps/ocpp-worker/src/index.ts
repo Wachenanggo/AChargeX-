@@ -4,10 +4,12 @@
  *
  *   wss://<host>/ocpp/<identity>   Sec-WebSocket-Protocol: ocpp1.6
  *   GET /health                    liveness (no secrets, no charger data)
+ *   GET /test, POST /test/run      browser test console (CF-TEST-* only; see test-console.ts)
  */
 import { type Env, checkConfig } from './env';
 import { H_AUTHENTICATED, H_IDENTITY, H_OFFERED, H_PROTOCOL } from './charger-do';
 import { lookupCharger, parseBasicAuth, verifyPasswordHash } from './charger-auth';
+import { runTestSession, testConsoleEnabled, testConsolePage } from './test-console';
 
 export { ChargerDO } from './charger-do';
 
@@ -29,93 +31,102 @@ const lockedResponse = (until: number) =>
     headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Retry-After': String(Math.max(1, Math.ceil((until - Date.now()) / 1000))) },
   });
 
+async function handle(request: Request, env: Env): Promise<Response> {
+  const cfg = checkConfig(env);
+  if (!cfg.ok) {
+    console.error(`[config] refusing to serve: ${cfg.reason}`);
+    return text(503, 'Service misconfigured');
+  }
+
+  const url = new URL(request.url);
+
+  if (url.pathname === '/health' && request.method === 'GET') {
+    return Response.json({
+      ok: true,
+      service: 'achargex-ocpp-worker',
+      environment: env.ENVIRONMENT,
+      ocpp: ['ocpp1.6'],
+      supabaseConfigured: Boolean(env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY),
+    });
+  }
+
+  if (url.pathname === '/test' || url.pathname === '/test/run') {
+    if (!testConsoleEnabled(env)) return text(404, 'Not Found');
+    if (url.pathname === '/test' && request.method === 'GET') return testConsolePage();
+    if (url.pathname === '/test/run' && request.method === 'POST') return runTestSession(request, env, handle);
+    return text(405, 'Method Not Allowed');
+  }
+
+  const m = url.pathname.match(/^\/ocpp\/([^/]+)\/?$/);
+  if (!m) return text(404, 'Not Found — chargers connect to /ocpp/<identity>');
+
+  if (request.method !== 'GET' || request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {
+    return text(426, 'Expected a WebSocket upgrade');
+  }
+  if (url.protocol !== 'https:' && !cfg.devMode) return text(400, 'WSS (TLS) required');
+
+  let identity: string;
+  try {
+    identity = decodeURIComponent(m[1]);
+  } catch {
+    return text(400, 'Bad Identity');
+  }
+  if (!IDENTITY_RE.test(identity)) return text(400, 'Bad Identity');
+
+  const offered = pickV16Subprotocol(request.headers.get('Sec-WebSocket-Protocol'));
+  if (!offered) return text(400, 'Unsupported OCPP subprotocol (this endpoint accepts ocpp1.6 only)');
+
+  const stub = env.CHARGER.get(env.CHARGER.idFromName(identity));
+  let authn: 'basic' | 'dev';
+
+  if (cfg.devMode) {
+    authn = 'dev'; // local/test only; checkConfig refuses dev mode in production
+  } else {
+    // Simulators never connect to this endpoint (the Node service keeps them behind its simulator secret).
+    if (identity.startsWith('SIM-')) return text(403, 'Forbidden');
+    if (!cfg.supabaseReady) {
+      console.error('[auth] SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY secrets are not set; refusing chargers');
+      return text(503, 'Charger registry unavailable');
+    }
+
+    const found = await lookupCharger(env, identity);
+    if (found.kind === 'unavailable') {
+      console.error(`[auth] registry lookup failed for ${identity}: ${found.detail}`);
+      return text(503, 'Charger registry unavailable');
+    }
+    if (found.kind === 'not_found') return text(404, 'Unknown charger');
+    if (found.isSimulated) return text(403, 'Forbidden');
+    // Stricter than the Node service: a registered charger with no credential is refused, never let in.
+    if (!found.passwordHash) return text(401, 'Unauthorized');
+
+    const lockedUntil = await stub.authLockedUntil();
+    if (lockedUntil) return lockedResponse(lockedUntil);
+
+    const creds = parseBasicAuth(request.headers.get('Authorization'));
+    const check = creds && creds.user === identity ? await verifyPasswordHash(creds.pass, found.passwordHash) : 'mismatch';
+    if (check === 'malformed' || check === 'legacy') {
+      console.error(`[auth] stored credential for ${identity} is ${check}; rotate the charger password`);
+      return text(401, 'Unauthorized');
+    }
+    if (check !== 'match') {
+      const locked = await stub.recordAuthFailure();
+      console.warn(`[auth] failed login for ${identity}${locked ? ' (now locked)' : ''}`);
+      return text(401, 'Unauthorized');
+    }
+    authn = 'basic';
+  }
+
+  // Forward only headers the DO needs, set by us — never client copies, never the password.
+  const headers = new Headers(request.headers);
+  for (const h of [H_IDENTITY, H_PROTOCOL, H_OFFERED, H_AUTHENTICATED, 'Authorization']) headers.delete(h);
+  headers.set(H_IDENTITY, identity);
+  headers.set(H_PROTOCOL, 'ocpp1.6');
+  headers.set(H_OFFERED, offered);
+  headers.set(H_AUTHENTICATED, authn);
+
+  return stub.fetch(new Request(request.url, { method: 'GET', headers }));
+}
+
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
-    const cfg = checkConfig(env);
-    if (!cfg.ok) {
-      console.error(`[config] refusing to serve: ${cfg.reason}`);
-      return text(503, 'Service misconfigured');
-    }
-
-    const url = new URL(request.url);
-
-    if (url.pathname === '/health' && request.method === 'GET') {
-      return Response.json({
-        ok: true,
-        service: 'achargex-ocpp-worker',
-        environment: env.ENVIRONMENT,
-        ocpp: ['ocpp1.6'],
-        supabaseConfigured: Boolean(env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY),
-      });
-    }
-
-    const m = url.pathname.match(/^\/ocpp\/([^/]+)\/?$/);
-    if (!m) return text(404, 'Not Found — chargers connect to /ocpp/<identity>');
-
-    if (request.method !== 'GET' || request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {
-      return text(426, 'Expected a WebSocket upgrade');
-    }
-    if (url.protocol !== 'https:' && !cfg.devMode) return text(400, 'WSS (TLS) required');
-
-    let identity: string;
-    try {
-      identity = decodeURIComponent(m[1]);
-    } catch {
-      return text(400, 'Bad Identity');
-    }
-    if (!IDENTITY_RE.test(identity)) return text(400, 'Bad Identity');
-
-    const offered = pickV16Subprotocol(request.headers.get('Sec-WebSocket-Protocol'));
-    if (!offered) return text(400, 'Unsupported OCPP subprotocol (this endpoint accepts ocpp1.6 only)');
-
-    const stub = env.CHARGER.get(env.CHARGER.idFromName(identity));
-    let authn: 'basic' | 'dev';
-
-    if (cfg.devMode) {
-      authn = 'dev'; // local/test only; checkConfig refuses dev mode in production
-    } else {
-      // Simulators never connect to this endpoint (the Node service keeps them behind its simulator secret).
-      if (identity.startsWith('SIM-')) return text(403, 'Forbidden');
-      if (!cfg.supabaseReady) {
-        console.error('[auth] SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY secrets are not set; refusing chargers');
-        return text(503, 'Charger registry unavailable');
-      }
-
-      const found = await lookupCharger(env, identity);
-      if (found.kind === 'unavailable') {
-        console.error(`[auth] registry lookup failed for ${identity}: ${found.detail}`);
-        return text(503, 'Charger registry unavailable');
-      }
-      if (found.kind === 'not_found') return text(404, 'Unknown charger');
-      if (found.isSimulated) return text(403, 'Forbidden');
-      // Stricter than the Node service: a registered charger with no credential is refused, never let in.
-      if (!found.passwordHash) return text(401, 'Unauthorized');
-
-      const lockedUntil = await stub.authLockedUntil();
-      if (lockedUntil) return lockedResponse(lockedUntil);
-
-      const creds = parseBasicAuth(request.headers.get('Authorization'));
-      const check = creds && creds.user === identity ? await verifyPasswordHash(creds.pass, found.passwordHash) : 'mismatch';
-      if (check === 'malformed' || check === 'legacy') {
-        console.error(`[auth] stored credential for ${identity} is ${check}; rotate the charger password`);
-        return text(401, 'Unauthorized');
-      }
-      if (check !== 'match') {
-        const locked = await stub.recordAuthFailure();
-        console.warn(`[auth] failed login for ${identity}${locked ? ' (now locked)' : ''}`);
-        return text(401, 'Unauthorized');
-      }
-      authn = 'basic';
-    }
-
-    // Forward only headers the DO needs, set by us — never client copies, never the password.
-    const headers = new Headers(request.headers);
-    for (const h of [H_IDENTITY, H_PROTOCOL, H_OFFERED, H_AUTHENTICATED, 'Authorization']) headers.delete(h);
-    headers.set(H_IDENTITY, identity);
-    headers.set(H_PROTOCOL, 'ocpp1.6');
-    headers.set(H_OFFERED, offered);
-    headers.set(H_AUTHENTICATED, authn);
-
-    return stub.fetch(new Request(request.url, { method: 'GET', headers }));
-  },
+  fetch: (request: Request, env: Env) => handle(request, env),
 } satisfies ExportedHandler<Env>;

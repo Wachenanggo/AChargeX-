@@ -100,6 +100,16 @@ Each upgrade to `/ocpp/<identity>` (outside dev mode):
   headers were tested against a mock only. The live database has no chargers yet.
 
 
+### Browser test console (phone or tablet)
+
+`https://achargex-ocpp.achargex.workers.dev/test`: enter a `CF-TEST-…` identity and its password and
+press **Run test**. The Worker runs a real session through the normal charger path (registry lookup,
+throttle, password check, Durable Object), then sends BootNotification, Heartbeat and
+StatusNotification, and shows every frame and reply. Guardrails: it runs only for `CF-TEST-`
+identities (a run replaces that charger's live socket), and the password is used once and not stored
+or echoed. Failed logins count toward the normal throttle. Controlled by `OCPP_TEST_CONSOLE`; set it
+to `"false"` before any production use.
+
 ### Testing the deployed endpoint
 
 ```bash

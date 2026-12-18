@@ -26,7 +26,9 @@
     // "true" accepts chargers WITHOUT authentication and over plain ws://.
     // Refused at runtime when ENVIRONMENT is "production".
     "OCPP_DEV_MODE": "false",
-    "HEARTBEAT_INTERVAL_S": "60"
+    "HEARTBEAT_INTERVAL_S": "60",
+    // Browser test console at /test (CF-TEST-* identities only). Set "false" before production.
+    "OCPP_TEST_CONSOLE": "true"
   },
 
   "observability": { "enabled": true }
