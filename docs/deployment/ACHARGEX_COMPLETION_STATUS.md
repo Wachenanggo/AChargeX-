@@ -39,11 +39,25 @@ Branch: `migration/cloudflare`. CI: `.github/workflows/ci.yml`.
 | Idempotent Start/Stop, meter persistence, budget stop | Tested (earlier, SQL) | `supabase/migrations/0003` duplicate paths; `test/registry/transactions.test.ts` |
 | CI: SAP station lifecycle against `wrangler dev` | CI verified | run 50351863381 job `sap-simulator-worker` |
 
-## M3–M10
+## M3 Owner portal (Network) on the Worker
+
+| Feature | Status | Evidence |
+|---|---|---|
+| Owner registration, admin approval → owner role | Tested (SQL), not deployed | `0008`, `owner_api_test.sql`; Worker routes `/api/owner/*`, `/api/admin/owner-applications` |
+| Station onboarding (transactional, idempotent, verifier-only credentials) | Tested (SQL + Worker + browser E2E), not deployed | `0008`; `test/registry/owner-api.test.ts`; E2E owner phase |
+| Listing transitions, suspension decommissions, review records | Tested (SQL) | `owner_api_test.sql` |
+| Charger credentials: generated in the Worker, shown once, rotation closes the socket | Tested | `owner-api.test.ts` (verify against the stored verifier; close code 4004) |
+| QR labels: hashed token, shown once, reprint, revoke, public read-only resolution | Tested (SQL + Worker + E2E) | as above |
+| Owner sessions (no driver identity), revenue/energy/availability summary | Tested (SQL) | `owner_api_test.sql` |
+| Commissioning needs a BootNotification on the open socket | Tested | `owner-api.test.ts` with a real DO |
+| Owner isolation | Tested (SQL, 8 wrong-owner paths → not found) | `owner_api_test.sql` |
+| Network web app on the Worker behind `VITE_OWNER_API_ON_WORKER` | Integration-tested (mocked Worker) | E2E 49/49; screenshots 390/1440 by eye |
+| Migration 0008 on live Supabase; `OWNER_API` on the test Worker | Awaiting approval | §11 |
+
+## M4–M10
 
 | Milestone | Status | Notes |
 |---|---|---|
-| M3 Owner portal (Network) on the Worker | Not started | Spec: `docs/cloudflare-owner-operator-api.md` |
 | M4 Operator console (Control) on the Worker | Not started | |
 | M5 Live updates (ADR) | Not started | |
 | M6 Driver app completion | Partly done (earlier work) | Customer charging API on the Worker exists; receipts, wallet history etc. not audited yet |
