@@ -24,14 +24,19 @@ export default function ChargeSetup() {
   const demoOk = !!charger?.isSimulated || !!station?.testOnly || !!config?.demoOnLive;
   const usable = providers.filter((p) => (demoOk ? true : !p.isDemo));
 
-  const [limitId, setLimitId] = useState<(typeof LIMIT_OPTIONS)[number]['id']>('p500');
+  const [limitId, setLimitId] = useState<(typeof LIMIT_OPTIONS)[number]['id'] | 'custom'>('p500');
+  const [customAmount, setCustomAmount] = useState('750');
   const [provider, setProvider] = useState<string | undefined>(usable[0]?.id);
   const [agree, setAgree] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string>();
   const key = useRef(idempotencyKey());
 
-  const limit = LIMIT_OPTIONS.find((l) => l.id === limitId)!;
+  const presetLimit = LIMIT_OPTIONS.find((l) => l.id === limitId);
+  const customValue = Number(customAmount);
+  const limitAmount = limitId === 'custom' ? customValue : presetLimit!.amountPhp;
+  const validLimit = Number.isFinite(limitAmount) && limitAmount >= 1 && limitAmount <= FULL_CHARGE_CAP_PHP;
+  const limit = { amountPhp: limitAmount };
   const chosen = usable.find((p) => p.id === (provider ?? usable[0]?.id));
   const elig = useMemo(() => (station && connector ? canStartCharging(station, charger, connector) : { ok: false as const, reason: 'Connector not found' }), [station, charger, connector]);
 
@@ -100,7 +105,7 @@ export default function ChargeSetup() {
         )}
 
         <h3 className="eyebrow mt-6">Charging limit</h3>
-        <div className="mt-3 grid grid-cols-3 gap-2" role="radiogroup" aria-label="Charging limit">
+        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4" role="radiogroup" aria-label="Charging limit">
           {LIMIT_OPTIONS.map((l) => (
             <button
               key={l.id}
@@ -116,7 +121,41 @@ export default function ChargeSetup() {
               </span>
             </button>
           ))}
+          <button
+            type="button"
+            role="radio"
+            aria-checked={limitId === 'custom'}
+            onClick={() => setLimitId('custom')}
+            className={cx('flex flex-col items-center justify-center gap-1 rounded-[16px] border p-3.5 transition-colors', limitId === 'custom' ? 'border-ax-navy bg-ax-navy text-white' : 'border-ax-border bg-white hover:border-ax-green')}
+          >
+            <span className="text-[18px] font-bold">Custom</span>
+            <span className={cx('text-[11px]', limitId === 'custom' ? 'text-ax-navy-sub' : 'text-ax-muted')}>₱1–₱1,500</span>
+          </button>
         </div>
+        {limitId === 'custom' && (
+          <div className="mt-3 rounded-[16px] border border-ax-border bg-white p-4">
+            <label htmlFor="custom-charge-amount" className="eyebrow">Enter amount (PHP)</label>
+            <div className="mt-2 flex items-center gap-2">
+              <span className="text-[22px] font-bold text-ax-muted">₱</span>
+              <input
+                id="custom-charge-amount"
+                type="number"
+                inputMode="decimal"
+                min="1"
+                max={FULL_CHARGE_CAP_PHP}
+                step="0.01"
+                value={customAmount}
+                onChange={(e) => setCustomAmount(e.target.value)}
+                className="num min-w-0 flex-1 rounded-xl border border-ax-border px-3 py-3 text-[20px] font-bold text-ax-navy outline-none focus:border-ax-green focus:ring-2 focus:ring-ax-green/20"
+                aria-describedby="custom-charge-help"
+              />
+            </div>
+            <p id="custom-charge-help" className="mt-2 text-[12px] text-ax-muted">
+              Enter ₱1 to ₱{FULL_CHARGE_CAP_PHP.toLocaleString('en-PH')}. Estimated energy: {validLimit ? `~${kwhForLimit(limitAmount, tariff.pricePerKwh).toFixed(2)} kWh` : 'Enter a valid amount'}.
+            </p>
+            {!validLimit && <p className="mt-1 text-[12px] font-semibold text-ax-busy" role="alert">Amount must be between ₱1 and ₱{FULL_CHARGE_CAP_PHP.toLocaleString('en-PH')}.</p>}
+          </div>
+        )}
 
         <h3 className="eyebrow mt-6">Pay with</h3>
         <div className="mt-3 flex flex-col gap-2" role="radiogroup" aria-label="Payment method">
@@ -173,7 +212,7 @@ export default function ChargeSetup() {
 
       <div className="fixed inset-x-0 bottom-[calc(var(--nav-h)+var(--safe-bottom))] z-[800] border-t border-ax-border bg-white/95 px-4 pb-7 pt-3 backdrop-blur lg:bottom-0 lg:left-[248px] lg:pb-3">
         <div className="mx-auto max-w-[680px]">
-          <Button variant="charge" size="lg" block loading={busy} disabled={!elig.ok || !chosen || !agree || offline} onClick={start} icon={<ShieldCheck className="h-5 w-5" aria-hidden />}>
+          <Button variant="charge" size="lg" block loading={busy} disabled={!elig.ok || !chosen || !agree || offline || !validLimit} onClick={start} icon={<ShieldCheck className="h-5 w-5" aria-hidden />}>
             Authorize {formatPhp(limit.amountPhp).replace('.00', '')} & start
           </Button>
         </div>
