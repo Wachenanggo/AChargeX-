@@ -54,11 +54,26 @@ Branch: `migration/cloudflare`. CI: `.github/workflows/ci.yml`.
 | Network web app on the Worker behind `VITE_OWNER_API_ON_WORKER` | Integration-tested (mocked Worker) | E2E 49/49; screenshots 390/1440 by eye |
 | Migration 0008 on live Supabase; `OWNER_API` on the test Worker | Awaiting approval | §11 |
 
-## M4–M10
+## M4 Operator console (Control) on the Worker
+
+| Feature | Status | Evidence |
+|---|---|---|
+| Durable command rows; pending until the charger answers; timeout/offline/dispatch_failed distinct | Tested (SQL + Worker + real-stack E2E) | `0009`, `control_test.sql`, `operator-api.test.ts`, `control-integration.sh` |
+| Remote stop settled from the session, never from the request | Tested (SQL) | `control_test.sql` |
+| Operator vs admin (reset/unlock/setConfig admin-only; payments, audit, reconciliation admin-only) | Tested (SQL + real-stack E2E) | as above |
+| Fleet, sessions (no id tags), payments (no provider refs), alerts with acknowledgement, audit | Tested (SQL), Worker routes tested with mocked Supabase | `control_test.sql`, `operator-api.test.ts` |
+| Reconciliation report (5 mismatch kinds) | Tested (SQL) | `control_test.sql` |
+| Station approval and suspension by staff | Tested (SQL + real-stack E2E) | `0008` transitions; `control-integration.sh` |
+| Onboarding → approval → Find, reset confirmed by the charger | Tested end to end on local services (not deployed, no hardware) | `control-integration.sh` 41/41, CI job |
+| Control web app on the Worker behind `VITE_CONTROL_API_ON_WORKER` | Integration-tested (mocked Worker) | E2E 56/56; screenshots 1440 by eye |
+| Live push to the console on the Worker | Not started (polling meanwhile) | M5 |
+| OCPP frame log, unregistered chargers on the Worker | Not available on this backend; the UI says so | |
+| Migration 0009 on live Supabase; `CONTROL_API` on the test Worker | Awaiting approval | §11 |
+
+## M5–M10
 
 | Milestone | Status | Notes |
 |---|---|---|
-| M4 Operator console (Control) on the Worker | Not started | |
 | M5 Live updates (ADR) | Not started | |
 | M6 Driver app completion | Partly done (earlier work) | Customer charging API on the Worker exists; receipts, wallet history etc. not audited yet |
 | M7 Payments provider abstraction | Awaiting credentials | Provider choice is the maintainer's; demo adapter only |

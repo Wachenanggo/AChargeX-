@@ -1,6 +1,18 @@
+# End-to-end scripts
+
+## `control-integration.sh`: M4 on real local services (CI job `control-integration`)
+
+Postgres 16 with every migration, PostgREST 12.2.3 (pinned, SHA-256 checked), the
+Worker under `wrangler dev`, and a scripted OCPP 1.6J charger (`control-integration.mjs`).
+Owner onboarding → admin approval → station in Find → commissioning → reset confirmed
+only by the charger's CALLRESULT, plus role refusals, Rejected/offline paths and the
+audit trail. Stand-ins: a stub `auth.users`/`auth.uid()` instead of GoTrue, JWTs signed
+with a per-run secret, and Worker dev mode (charger Basic auth is covered by the Worker
+tests). Needs root and the Postgres 16 binaries: `sudo env "PATH=$PATH" bash scripts/e2e/control-integration.sh`.
+
 # Browser E2E scripts (Playwright, run by hand)
 
-Both use mocks only: no real Supabase, Worker or charger is contacted.
+These use mocks only: no real Supabase, Worker or charger is contacted.
 
 ## `web-cloudflare-mode.ts` — customer app on the Cloudflare API
 

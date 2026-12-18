@@ -6,6 +6,10 @@
  * Owner phase (VITE_OWNER_API_ON_WORKER=true): onboarding with an idempotency key and
  * no secrets in the request, submit for review, QR shown once then only as a hint,
  * reprint and revoke, password rotation shown once, and no owner call to Node.
+ * Control phase (VITE_CONTROL_API_ON_WORKER=true): console reads from the Worker, a reset
+ * shows pending until the (mocked) server reports the charger's answer, the frame log is
+ * honestly absent, and no Control call goes to Node. The real-stack version of this flow
+ * is scripts/e2e/control-integration.sh.
  */
 import { chromium, type Page, type Route } from 'playwright';
 import { mkdirSync } from 'node:fs';
@@ -21,6 +25,8 @@ const USER = '11111111-2222-4333-8444-555555555555';
 const b64url = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const JWT = `${b64url({ alg: 'HS256' })}.${b64url({ sub: USER, role: 'authenticated', exp: Math.floor(Date.now() / 1000) + 3600 })}.sig`;
 const OWNER = '22222222-3333-4444-8555-666666666666';
+const ADMIN = '33333333-4444-4555-8666-777777777777';
+const ADMIN_JWT = `${b64url({ alg: 'HS256' })}.${b64url({ sub: ADMIN, role: 'authenticated', exp: Math.floor(Date.now() / 1000) + 3600 })}.sig`;
 const OWNER_JWT = `${b64url({ alg: 'HS256' })}.${b64url({ sub: OWNER, role: 'authenticated', exp: Math.floor(Date.now() / 1000) + 3600 })}.sig`;
 
 const results: string[] = [];
@@ -65,6 +71,7 @@ async function cfRoute(route: Route) {
   if (p === '/api/stations' && method === 'GET' && url.searchParams.get('scope') !== 'mine') return send(200, [testStation, offlineStation]);
   if (/^\/api\/stations\/[^/]+$/.test(p) && method === 'GET') return send(200, [testStation, offlineStation, ...ownerStations()].find((s) => p.endsWith(s.id)) ?? null);
   if (auth === `Bearer ${OWNER_JWT}`) return ownerRoute(p, method, url, body, send);
+  if (auth === `Bearer ${ADMIN_JWT}`) return controlRoute(p, method, url, body, send);
   if (auth !== `Bearer ${JWT}`) return send(401, { error: 'Sign in to continue.', code: 'unauthenticated' });
   if (p === '/api/sessions' && method === 'POST') {
     payment = { id: 'pay-1', userId: USER, sessionId: 'sess-1', provider: 'demo', state: 'authorized', holdAmount: body.limitPhp, idempotencyKey: 'u:x', isDemo: true, createdAt: now, updatedAt: now };
@@ -150,7 +157,38 @@ function ownerRoute(p: string, method: string, url: URL, body: any, send: (s: nu
   return send(404, { error: 'Not found.', code: 'not_found' });
 }
 
-async function setup(page: Page, as: 'driver' | 'owner' = 'driver') {
+// --- fake Worker: operator console (Control) routes ---
+const CTL_ID = 'AX-E2ECTL01';
+let ctlCommand: any = null;
+let ctlPolls = 0;
+const ctlCharger = { id: 'chg-ctl', stationId: 'stn-e2e-live', ocppIdentity: CTL_ID, vendor: 'E2E', model: 'Scripted-1', ocppVersion: '1.6', isSimulated: false, connected: true, commissioned: true };
+function controlRoute(p: string, method: string, url: URL, body: any, send: (s: number, d: unknown) => Promise<void>) {
+  if (p === '/api/control/overview') return send(200, { stations: { total: 1, approved: 1, pending: 0 }, chargers: { total: 1, online: 1, simulated: 0 }, connectors: { available: 1, charging: 0, faulted: 0, offline: 0 }, sessions: { active: 0, completed: 0, energyKwh: 0 }, alerts: 0 });
+  if (p === '/api/control/alerts' || p === '/api/control/sessions') return send(200, []);
+  if (p === '/api/control/chargers') return send(200, [{ ...ctlCharger, live: { connected: true, version: '1.6' }, station: { id: 'stn-e2e-live', name: 'Owner live station', city: 'Davao City', listingStatus: 'approved' }, connectors: [] }]);
+  if (p === `/api/control/chargers/${CTL_ID}` && method === 'GET') {
+    return send(200, {
+      charger: ctlCharger,
+      live: { connected: true, version: '1.6', since: now, bootedThisConnection: true },
+      station: { id: 'stn-e2e-live', name: 'Owner live station', city: 'Davao City', listingStatus: 'approved' },
+      connectors: [{ id: 'con-ctl-1', chargerId: 'chg-ctl', ocppConnectorId: 1, type: 'Type2', current: 'AC', powerKw: 22, status: 'Available', statusUpdatedAt: now }],
+      sessions: [],
+      commands: ctlCommand ? [ctlCommand] : [],
+    });
+  }
+  if (p === `/api/control/chargers/${CTL_ID}/commands` && method === 'POST') {
+    ctlCommand = { id: '0c0c0c0c-0000-4000-8000-000000000001', chargerIdentity: CTL_ID, command: body.command, status: 'pending', issuedAt: new Date().toISOString() };
+    return send(200, ctlCommand);
+  }
+  if (p === `/api/control/commands/${ctlCommand?.id}` && method === 'GET') {
+    // The charger "answers" on the third poll; until then the server says pending.
+    if (++ctlPolls >= 3) Object.assign(ctlCommand, { status: 'Accepted', completedAt: new Date().toISOString() });
+    return send(200, ctlCommand);
+  }
+  return send(404, { error: 'Not found.', code: 'not_found' });
+}
+
+async function setup(page: Page, as: 'driver' | 'owner' | 'admin' = 'driver') {
   await page.route(`${CF}/**`, cfRoute);
   await page.route(`${NODE}/**`, (r) => {
     nodeHits.push(new URL(r.request().url()).pathname);
@@ -163,7 +201,7 @@ async function setup(page: Page, as: 'driver' | 'owner' = 'driver') {
       access_token: jwt, token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: 'r',
       user: { id: user, aud: 'authenticated', role: 'authenticated', email: `${role}@example.test`, app_metadata: { role }, user_metadata: { full_name: `Test ${role}` } },
     }));
-  }, as === 'owner' ? [OWNER_JWT, OWNER, 'owner'] : [JWT, USER, 'driver']);
+  }, as === 'owner' ? [OWNER_JWT, OWNER, 'owner'] : as === 'admin' ? [ADMIN_JWT, ADMIN, 'admin'] : [JWT, USER, 'driver']);
 }
 
 (async () => {
@@ -301,6 +339,32 @@ async function setup(page: Page, as: 'driver' | 'owner' = 'driver') {
   const ownerOnNode = nodeHits.filter((p) => /^\/api\/(stations|network|qr|owner)/.test(p));
   check(ownerOnNode.length === 0, `no owner call went to Node (node hits: ${[...new Set(nodeHits)].join(', ') || 'none'})`);
   check(errors.length === 0, `no page errors in the owner phase ${errors.join(' | ')}`);
+
+  // ---------------- operator console (Control) on the Worker ----------------
+  const cctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const cp = await cctx.newPage();
+  cp.on('pageerror', (e) => errors.push(e.message));
+  await setup(cp, 'admin');
+  const adminCalls = () => cfCalls.filter((c) => c.auth === `Bearer ${ADMIN_JWT}`);
+  await cp.goto(`${APP}/control`);
+  await cp.getByText('Network overview').first().waitFor({ timeout: 15000 });
+  await cp.waitForTimeout(500);
+  check(adminCalls().some((c) => c.path === '/api/control/overview'), 'control overview read from the Worker with the admin token');
+  await cp.goto(`${APP}/control/chargers/${CTL_ID}`);
+  await cp.getByRole('heading', { name: CTL_ID }).waitFor({ timeout: 10000 });
+  check(await cp.getByText('The OCPP frame log is not recorded on this backend.').isVisible(), 'charger detail says the frame log is not recorded (no empty "live" log)');
+  await cp.getByRole('button', { name: 'Soft reset' }).click();
+  await cp.getByRole('button', { name: 'Send to charger' }).click();
+  await cp.getByText('awaiting charger CALLRESULT').waitFor({ timeout: 5000 });
+  check(adminCalls().some((c) => c.method === 'POST' && c.path === `/api/control/chargers/${CTL_ID}/commands` && c.body.command === 'reset'), 'reset sent to the Worker');
+  check(!(await cp.locator('li', { hasText: 'reset' }).getByText('Accepted').isVisible()), 'reset shown as pending, not Accepted, before the server has the charger answer');
+  await cp.screenshot({ path: `${OUT}/control-reset-pending-1440.png` });
+  await cp.locator('li', { hasText: 'reset' }).getByText('Accepted').waitFor({ timeout: 15000 });
+  check(ctlPolls >= 3, `Accepted shown only after polling the command (${ctlPolls} polls)`);
+  await cp.screenshot({ path: `${OUT}/control-reset-accepted-1440.png` });
+  const controlOnNode = nodeHits.filter((p) => /^\/api\/(control|stations)/.test(p));
+  check(controlOnNode.length === 0, `no Control call went to Node (node hits: ${[...new Set(nodeHits)].join(', ') || 'none'})`);
+  check(errors.length === 0, `no page errors in the control phase ${errors.join(' | ')}`);
 
   await browser.close();
   console.log(results.map((r) => `PASS ${r}`).join('\n'));

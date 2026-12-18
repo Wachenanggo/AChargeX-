@@ -32,6 +32,20 @@ jobs:
       - name: RLS checks (0001)
         run: sudo bash supabase/tests/rls_check.sh
 
+  control-integration:
+    name: M4 end to end (Postgres 16 + PostgREST + Worker + scripted OCPP 1.6J charger)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Onboarding → approval → Find → commissioning → reset confirmed by the charger
+        run: sudo env "PATH=$PATH" bash scripts/e2e/control-integration.sh
+
   deployment-build:
     name: Docker image and Vercel frontend config
     runs-on: ubuntu-latest
