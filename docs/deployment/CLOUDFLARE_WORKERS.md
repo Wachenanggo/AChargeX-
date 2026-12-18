@@ -110,6 +110,33 @@ identities (a run replaces that charger's live socket), and the password is used
 or echoed. Failed logins count toward the normal throttle. Controlled by `OCPP_TEST_CONSOLE`; set it
 to `"false"` before any production use.
 
+### Browser charger simulator (`/sim`)
+
+`https://achargex-ocpp.achargex.workers.dev/sim` turns a browser tab into OCPP 1.6J charger firmware,
+for testing without hardware. It is labelled **SIMULATOR** on the page. Browsers cannot set an
+`Authorization` header on a WebSocket, so the page connects to `/sim/ws` and sends
+`{identity, password}` as its first message. The bridge then makes the **same** upgrade a physical
+charger makes (Basic auth → registry → password → throttle → charger DO) and relays frames unchanged.
+It has no shortcut and can only do what a real charger with that password could do.
+
+- **Firmware it simulates:** BootNotification, heartbeats, StatusNotification (connectors 0 and 1),
+  plug in and unplug, Authorize → StartTransaction (a refused start is ended at once with reason
+  DeAuthorized), MeterValues every 10 s (energy register in Wh, power, SoC; time speed ×1/×10/×60),
+  StopTransaction, and a fault toggle (GroundFailure). It answers RemoteStart, RemoteStop, Reset,
+  UnlockConnector, Get/ChangeConfiguration, TriggerMessage, ChangeAvailability and ClearCache; any
+  other command gets a NotImplemented CALLERROR. The meter register persists in `localStorage`.
+- **Guardrails:** `CF-TEST-*` identities only (anything else gets 403 before any registry call);
+  same-origin `Origin` only (CSWSH guard); 64 KiB frames; login within 10 s; CSP
+  `connect-src 'self' wss://<host>`; `no-store`. Same switch as `/test`: `OCPP_TEST_CONSOLE`.
+  `SIM-` identities stay refused by the Worker because the registry marks them simulated.
+- **Current limit:** a charge cannot be started yet. Sessions are created by the web API (still
+  Node), so for a CF-TEST charger Authorize and StartTransaction come back `Invalid` from Supabase.
+  Remote start from the web API on the Worker is the next phase.
+- **Tests:** `test/sim.test.ts` covers the page, the switch, upgrade and Origin checks, non-test
+  identity, wrong password and a relayed Boot/Heartbeat. The page's firmware logic was also run in
+  Chromium against a mock CSMS: 18 checks (boot, plug, invalid tag, start, rising meter, RemoteStop
+  reason Remote, RemoteStart, GetConfiguration, NotImplemented, fault), with no page errors.
+
 ### Testing the deployed endpoint
 
 ```bash

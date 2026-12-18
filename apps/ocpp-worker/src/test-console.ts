@@ -35,7 +35,7 @@ const json = (body: unknown, status = 200) =>
     headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
   });
 
-function basicHeader(user: string, pass: string): string {
+export function basicHeader(user: string, pass: string): string {
   const bytes = new TextEncoder().encode(`${user}:${pass}`);
   let bin = '';
   for (const b of bytes) bin += String.fromCharCode(b);

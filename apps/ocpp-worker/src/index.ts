@@ -10,6 +10,8 @@ import { type Env, checkConfig, registryMode } from './env';
 import { H_AUTHENTICATED, H_IDENTITY, H_OFFERED, H_PROTOCOL } from './charger-do';
 import { lookupCharger, parseBasicAuth, verifyPasswordHash } from './charger-auth';
 import { runTestSession, testConsoleEnabled, testConsolePage } from './test-console';
+import { simBridge } from './sim-bridge';
+import { simPage } from './sim-page';
 
 export { ChargerDO } from './charger-do';
 
@@ -49,6 +51,13 @@ async function handle(request: Request, env: Env): Promise<Response> {
       supabaseConfigured: cfg.supabaseReady,
       registry: registryMode(env) ?? 'none',
     });
+  }
+
+  if (url.pathname === '/sim' || url.pathname === '/sim/ws') {
+    if (!testConsoleEnabled(env)) return text(404, 'Not Found');
+    if (url.pathname === '/sim' && request.method === 'GET') return simPage(url);
+    if (url.pathname === '/sim/ws' && request.method === 'GET') return simBridge(request, env, handle);
+    return text(405, 'Method Not Allowed');
   }
 
   if (url.pathname === '/test' || url.pathname === '/test/run') {
