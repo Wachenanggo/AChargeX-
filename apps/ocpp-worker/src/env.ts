@@ -20,6 +20,10 @@ export interface Env {
    */
   SUPABASE_PUBLISHABLE_KEY?: string;
   OCPP_LOOKUP_TOKEN?: string;
+  /** "true" serves the customer charging API under /api (customer-api.ts). */
+  CUSTOMER_API?: string;
+  /** Comma-separated browser origins allowed to call /api (exact scheme://host[:port]). */
+  ALLOWED_ORIGINS?: string;
 }
 
 export type RegistryMode = 'service_key' | 'lookup_token' | null;

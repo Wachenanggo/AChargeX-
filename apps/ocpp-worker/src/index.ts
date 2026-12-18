@@ -5,6 +5,7 @@
  *   wss://<host>/ocpp/<identity>   Sec-WebSocket-Protocol: ocpp1.6
  *   GET /health                    liveness (no secrets, no charger data)
  *   GET /test, POST /test/run      browser test console (CF-TEST-* only; see test-console.ts)
+ *   /api/*                         customer charging API when CUSTOMER_API = "true" (customer-api.ts)
  */
 import { type Env, checkConfig, registryMode } from './env';
 import { H_AUTHENTICATED, H_IDENTITY, H_OFFERED, H_PROTOCOL } from './charger-do';
@@ -12,6 +13,7 @@ import { lookupCharger, parseBasicAuth, verifyPasswordHash } from './charger-aut
 import { runTestSession, testConsoleEnabled, testConsolePage } from './test-console';
 import { simBridge } from './sim-bridge';
 import { simPage } from './sim-page';
+import { customerApi, customerApiEnabled } from './customer-api';
 
 export { ChargerDO } from './charger-do';
 
@@ -50,7 +52,13 @@ async function handle(request: Request, env: Env): Promise<Response> {
       ocpp: ['ocpp1.6'],
       supabaseConfigured: cfg.supabaseReady,
       registry: registryMode(env) ?? 'none',
+      customerApi: customerApiEnabled(env),
     });
+  }
+
+  if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {
+    if (!customerApiEnabled(env)) return text(404, 'Not Found');
+    return customerApi(request, env);
   }
 
   if (url.pathname === '/sim' || url.pathname === '/sim/ws') {

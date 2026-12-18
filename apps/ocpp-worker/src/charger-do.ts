@@ -31,6 +31,16 @@ const CALL_PREFIX = 'call:';
 /** After an accepted RemoteStart, the charger has this long to send StartTransaction. */
 export const START_WAIT_MS = 90_000;
 const AWAIT_PREFIX = 'await:';
+/** RemoteStops asked for while the charger was offline; sent on its next frame. */
+const STOPQ_PREFIX = 'stopq:';
+/** A queued stop older than this is dropped (the charger reports the transaction itself on reconnect). */
+export const STOP_QUEUE_MAX_AGE_MS = 24 * 60 * 60_000;
+
+/** A RemoteStop waiting for the charger to come back online. */
+export interface QueuedStop {
+  transactionId: number;
+  queuedAt: number;
+}
 
 /** An outbound CALL awaiting its reply. Stored before sending, so it survives hibernation. */
 export type PendingCall =
@@ -104,11 +114,18 @@ export class ChargerDO extends DurableObject<Env> {
   }
 
   /** Outbound CALLs awaiting a reply, used by tests via RPC. */
-  async pendingCalls(): Promise<Record<string, PendingCall | AwaitStart>> {
+  async pendingCalls(): Promise<Record<string, PendingCall | AwaitStart | QueuedStop>> {
     return Object.fromEntries([
       ...(await this.ctx.storage.list<PendingCall>({ prefix: CALL_PREFIX })),
       ...(await this.ctx.storage.list<AwaitStart>({ prefix: AWAIT_PREFIX })),
+      ...(await this.ctx.storage.list<QueuedStop>({ prefix: STOPQ_PREFIX })),
     ]);
+  }
+
+  /** The socket of the current connection epoch, if the charger is connected. */
+  private currentSocket(state: ChargerState | undefined): WebSocket | undefined {
+    if (!state?.connected) return undefined;
+    return this.ctx.getWebSockets().find((w) => (w.deserializeAttachment() as Attachment | null)?.epoch === state.epoch);
   }
 
   private staleAfterMs(): number {
@@ -148,7 +165,12 @@ export class ChargerDO extends DurableObject<Env> {
     const pending: PendingCall = { action: 'RemoteStopTransaction', transactionId, sentAt: now, expiresAt: now + CALL_TIMEOUT_MS };
     await this.ctx.storage.put(CALL_PREFIX + id, pending);
     await this.ensureAlarm(pending.expiresAt);
-    ws.send(JSON.stringify([CALL, id, 'RemoteStopTransaction', { transactionId }]));
+    try {
+      ws.send(JSON.stringify([CALL, id, 'RemoteStopTransaction', { transactionId }]));
+    } catch (e) {
+      await this.ctx.storage.delete(CALL_PREFIX + id); // never sent: no reply to wait for
+      throw e;
+    }
   }
 
   /**
@@ -177,9 +199,7 @@ export class ChargerDO extends DurableObject<Env> {
    */
   async remoteStart(sessionId: string, idTag: string, connectorId: number): Promise<{ ok: boolean; detail?: string }> {
     const state = await this.ctx.storage.get<ChargerState>(STATE_KEY);
-    const ws = state?.connected
-      ? this.ctx.getWebSockets().find((w) => (w.deserializeAttachment() as Attachment | null)?.epoch === state.epoch)
-      : undefined;
+    const ws = this.currentSocket(state);
     if (!state || !ws) return { ok: false, detail: 'Charger is offline' };
 
     const id = crypto.randomUUID();
@@ -194,6 +214,46 @@ export class ChargerDO extends DurableObject<Env> {
       return { ok: false, detail: 'Charger connection lost' };
     }
     return { ok: true };
+  }
+
+  /**
+   * Ask the charger to stop a transaction the registry put in 'stopping'.
+   * If the charger is offline the stop is queued in DO storage and sent on the
+   * charger's next frame; a reply that is not Accepted (or no reply) reverts
+   * the session to charging through the registry (stop_failed).
+   */
+  async remoteStop(transactionId: number): Promise<{ ok: boolean; queued?: boolean; detail?: string }> {
+    if (!Number.isInteger(transactionId) || transactionId < 0) return { ok: false, detail: 'Bad transaction id' };
+    const ws = this.currentSocket(await this.ctx.storage.get<ChargerState>(STATE_KEY));
+    if (ws) {
+      try {
+        await this.sendRemoteStop(ws, transactionId);
+        return { ok: true };
+      } catch {
+        /* socket died between lookup and send: queue below */
+      }
+    }
+    await this.ctx.storage.put<QueuedStop>(STOPQ_PREFIX + transactionId, { transactionId, queuedAt: Date.now() });
+    return { ok: true, queued: true };
+  }
+
+  /** Send RemoteStops queued while the charger was offline, on its current socket. */
+  private async flushQueuedStops(ws: WebSocket): Promise<void> {
+    const queued = await this.ctx.storage.list<QueuedStop>({ prefix: STOPQ_PREFIX });
+    if (queued.size === 0) return;
+    const state = await this.ctx.storage.get<ChargerState>(STATE_KEY);
+    const att = ws.deserializeAttachment() as Attachment | null;
+    if (!state?.connected || att?.epoch !== state.epoch) return;
+    for (const [key, q] of queued) {
+      await this.ctx.storage.delete(key);
+      if (Date.now() - q.queuedAt > STOP_QUEUE_MAX_AGE_MS) continue;
+      try {
+        await this.sendRemoteStop(ws, q.transactionId);
+      } catch {
+        await this.ctx.storage.put(key, q); // socket gone again; keep for the next connection
+        return;
+      }
+    }
   }
 
   async fetch(request: Request): Promise<Response> {
@@ -245,7 +305,7 @@ export class ChargerDO extends DurableObject<Env> {
   }
 
   async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
-    const run = this.chain.then(() => this.processMessage(ws, message));
+    const run = this.chain.then(() => this.processMessage(ws, message)).then(() => this.flushQueuedStops(ws));
     this.chain = run.catch(() => undefined);
     return run;
   }

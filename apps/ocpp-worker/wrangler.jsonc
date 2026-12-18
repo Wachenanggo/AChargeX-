@@ -29,7 +29,11 @@
     "OCPP_DEV_MODE": "false",
     "HEARTBEAT_INTERVAL_S": "60",
     // Browser test console at /test (CF-TEST-* identities only). Set "false" before production.
-    "OCPP_TEST_CONSOLE": "true"
+    "OCPP_TEST_CONSOLE": "true",
+    // Customer charging API under /api (sessions, stop, payments, stations).
+    "CUSTOMER_API": "true",
+    // Browser origins allowed to call /api. Exact origins only, comma-separated.
+    "ALLOWED_ORIGINS": "https://wachenanggo.github.io,https://migration-cloudflare.achargex.pages.dev,http://localhost:5173"
   },
 
   "observability": { "enabled": true }
