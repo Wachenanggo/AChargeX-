@@ -17,6 +17,7 @@ import {
   limitReached,
   can,
   FULL_CHARGE_CAP_PHP,
+  normalizeChargeLimit,
   type ChargingSession,
   type CommandResult,
   type ConnectorStatus,
@@ -284,8 +285,8 @@ export class Csms {
       if (s.userId === p.userId && pay?.idempotencyKey === body.idempotencyKey) return s;
     }
 
-    const limit = Number(body.limitPhp);
-    if (!Number.isFinite(limit) || limit <= 0 || limit > FULL_CHARGE_CAP_PHP) {
+    const limit = normalizeChargeLimit(body.limitPhp);
+    if (limit === null) {
       throw new HttpError(400, `Charging limit must be between ₱1 and ₱${FULL_CHARGE_CAP_PHP}.`);
     }
 

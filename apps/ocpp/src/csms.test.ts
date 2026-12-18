@@ -127,6 +127,8 @@ describe('CSMS end-to-end', () => {
     expect(guest.status).toBe(401);
     const unbounded = await api('/api/sessions', 'driver', { method: 'POST', body: JSON.stringify({ connectorId: 'con-mtn-b131-1', limitPhp: 99999, provider: 'demo', idempotencyKey: 'k-big-1' }) });
     expect(unbounded.status).toBe(400);
+    const subPeso = await api('/api/sessions', 'driver', { method: 'POST', body: JSON.stringify({ connectorId: 'con-mtn-b131-1', limitPhp: 0.5, provider: 'demo', idempotencyKey: 'k-small-1' }) });
+    expect(subPeso.status).toBe(400);
   });
 
   it('reports command status only after the charger CALLRESULT', async () => {

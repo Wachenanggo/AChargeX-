@@ -23,6 +23,8 @@ const ROUTES = [
   { name: 'find-list', path: '/find?view=list', user: 'driver' },
   { name: 'station', path: '/station/stn-matina', user: 'driver' },
   { name: 'charge-setup', path: '/charge/con-mtn-b131-1', user: 'driver' },
+  // Battery budget estimate panel open, with the custom amount it fills in.
+  { name: 'charge-estimate', path: '/charge/con-mtn-b131-1', user: 'driver', click: ['button[aria-expanded="false"]', 'text=Use estimated budget'], scroll: 'text=Battery budget estimate' },
   { name: 'garage', path: '/garage', user: 'driver' },
   { name: 'wallet', path: '/wallet', user: 'driver' },
   { name: 'scan', path: '/scan', user: 'driver' },
@@ -75,6 +77,11 @@ for (const [w, h] of VIEWPORTS) {
     }, [r.user, IDS[r.user] ?? '', STAFF.includes(r.user) ? staffToken : null]);
     await page.goto(base + r.path, { waitUntil: 'networkidle' }).catch(() => {});
     await page.waitForTimeout(r.wait ?? 700);
+    for (const sel of r.click ?? []) {
+      await page.locator(sel).first().click({ timeout: 3000 }).catch((e) => errors.push(`click ${sel}: ${e.message.split('\n')[0]}`));
+      await page.waitForTimeout(200);
+    }
+    if (r.scroll) await page.locator(r.scroll).first().scrollIntoViewIfNeeded().catch(() => {});
     const m = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth }));
     const overflow = m.sw > m.iw + 1;
     // offenders: elements wider than viewport

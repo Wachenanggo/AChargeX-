@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Info, ShieldCheck, Check, Calculator } from 'lucide-react';
-import { LIMIT_OPTIONS, kwhForLimit, canStartCharging, CONNECTOR_LABEL, FULL_CHARGE_CAP_PHP, type ChargingSession } from '@achargex/shared';
+import { LIMIT_OPTIONS, kwhForLimit, canStartCharging, CONNECTOR_LABEL, FULL_CHARGE_CAP_PHP, ESTIMATE_CHARGING_EFFICIENCY, normalizeChargeLimit, estimateBatteryBudget, type ChargingSession } from '@achargex/shared';
 import { Button, Card, DemoBadge, Notice, EmptyState } from '../../ui';
 import { EmptyArt } from '../../assets/illustrations';
 import { useGo } from '../data';
@@ -36,16 +36,11 @@ export default function ChargeSetup() {
   const key = useRef(idempotencyKey());
 
   const presetLimit = LIMIT_OPTIONS.find((l) => l.id === limitId);
-  const customValue = Number(customAmount);
-  const limitAmount = limitId === 'custom' ? customValue : presetLimit!.amountPhp;
-  const validLimit = Number.isFinite(limitAmount) && limitAmount >= 1 && limitAmount <= FULL_CHARGE_CAP_PHP;
-  const currentPct = Number(currentSoc);
-  const targetPct = Number(targetSoc);
+  const normalizedLimit = normalizeChargeLimit(limitId === 'custom' ? customAmount : presetLimit!.amountPhp);
+  const validLimit = normalizedLimit !== null;
+  const limitAmount = normalizedLimit ?? 0;
   const batteryKwh = selectedVehicle?.batteryKwh ?? 0;
-  const plannerValid = batteryKwh > 0 && Number.isFinite(currentPct) && Number.isFinite(targetPct) && currentPct >= 0 && targetPct <= 100 && targetPct > currentPct;
-  const plannerKwh = plannerValid ? batteryKwh * (targetPct - currentPct) / 100 / 0.9 : 0;
-  const plannerCost = plannerKwh * (tariff?.pricePerKwh ?? 0);
-  const limit = { amountPhp: limitAmount };
+  const estimate = estimateBatteryBudget(batteryKwh, Number(currentSoc), Number(targetSoc), tariff?.pricePerKwh ?? 0);
   const chosen = usable.find((p) => p.id === (provider ?? usable[0]?.id));
   const elig = useMemo(() => (station && connector ? canStartCharging(station, charger, connector) : { ok: false as const, reason: 'Connector not found' }), [station, charger, connector]);
 
@@ -64,7 +59,7 @@ export default function ChargeSetup() {
     try {
       const s = await api<ChargingSession>('/api/sessions', {
         method: 'POST',
-        body: { connectorId, limitPhp: limit.amountPhp, provider: chosen?.id, idempotencyKey: key.current },
+        body: { connectorId, limitPhp: limitAmount, provider: chosen?.id, idempotencyKey: key.current },
       });
       nav(`/session/${s.id}`, { replace: true });
     } catch (x) {
@@ -138,7 +133,7 @@ export default function ChargeSetup() {
             className={cx('flex flex-col items-center justify-center gap-1 rounded-[16px] border p-3.5 transition-colors', limitId === 'custom' ? 'border-ax-navy bg-ax-navy text-white' : 'border-ax-border bg-white hover:border-ax-green')}
           >
             <span className="text-[18px] font-bold">Custom</span>
-            <span className={cx('text-[11px]', limitId === 'custom' ? 'text-ax-navy-sub' : 'text-ax-muted')}>₱1–₱1,500</span>
+            <span className={cx('text-[11px]', limitId === 'custom' ? 'text-ax-navy-sub' : 'text-ax-muted')}>₱1 to ₱1,500</span>
           </button>
         </div>
         {limitId === 'custom' && (
@@ -170,16 +165,16 @@ export default function ChargeSetup() {
           <button type="button" aria-expanded={plannerOpen} onClick={() => setPlannerOpen((v) => !v)} className="flex w-full items-center gap-3 p-4 text-left">
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-ax-mint text-ax-green-text"><Calculator className="h-5 w-5" /></span>
             <span className="min-w-0 flex-1">
-              <span className="block text-[14px] font-bold">MyCharge Planner</span>
-              <span className="block text-[12px] text-ax-muted">Estimate your budget from your battery level</span>
+              <span className="block text-[14px] font-bold">Battery budget estimate</span>
+              <span className="block text-[12px] text-ax-muted">Work out a budget from your battery level</span>
             </span>
-            <span className="text-[13px] font-semibold text-ax-green-text">{plannerOpen ? 'Close' : 'Plan'}</span>
+            <span className="text-[13px] font-semibold text-ax-green-text">{plannerOpen ? 'Close' : 'Estimate'}</span>
           </button>
           {plannerOpen && (
             <div className="border-t border-ax-border p-4">
               {batteryKwh > 0 ? (
                 <>
-                  <p className="text-[12px] text-ax-muted">Using {selectedVehicle?.make} {selectedVehicle?.model} · {batteryKwh} kWh battery. Estimate assumes 90% charging efficiency.</p>
+                  <p className="text-[12px] text-ax-muted">Using {selectedVehicle?.make} {selectedVehicle?.model} · {batteryKwh} kWh battery. Estimate assumes {Math.round(ESTIMATE_CHARGING_EFFICIENCY * 100)}% charging efficiency; the final cost comes from the charger's meter.</p>
                   <div className="mt-3 grid grid-cols-2 gap-3">
                     <label className="text-[12px] font-semibold text-ax-muted">Current battery (%)
                       <input type="number" min="0" max="99" value={currentSoc} onChange={(e) => setCurrentSoc(e.target.value)} className="mt-1 block w-full rounded-xl border border-ax-border p-3 text-[16px] font-bold text-ax-navy" />
@@ -188,19 +183,19 @@ export default function ChargeSetup() {
                       <input type="number" min="1" max="100" value={targetSoc} onChange={(e) => setTargetSoc(e.target.value)} className="mt-1 block w-full rounded-xl border border-ax-border p-3 text-[16px] font-bold text-ax-navy" />
                     </label>
                   </div>
-                  {plannerValid ? (
+                  {estimate ? (
                     <div className="mt-3 rounded-xl bg-ax-surface p-3">
-                      <div className="flex justify-between text-[13px]"><span>Estimated energy</span><strong>{plannerKwh.toFixed(2)} kWh</strong></div>
-                      <div className="mt-1 flex justify-between text-[13px]"><span>Estimated budget</span><strong>{formatPhp(plannerCost)}</strong></div>
-                      {plannerCost > FULL_CHARGE_CAP_PHP && <p className="mt-2 text-[12px] font-semibold text-ax-busy">This estimate exceeds the current maximum charging limit of {formatPhp(FULL_CHARGE_CAP_PHP)}.</p>}
-                      <Button block className="mt-3" disabled={plannerCost < 1 || plannerCost > FULL_CHARGE_CAP_PHP} onClick={() => { setCustomAmount(plannerCost.toFixed(2)); setLimitId('custom'); }}>
+                      <div className="flex justify-between text-[13px]"><span>Estimated energy</span><strong>{estimate.energyKwh.toFixed(2)} kWh</strong></div>
+                      <div className="mt-1 flex justify-between text-[13px]"><span>Estimated budget</span><strong>{formatPhp(estimate.costPhp)}</strong></div>
+                      {estimate.costPhp > FULL_CHARGE_CAP_PHP && <p className="mt-2 text-[12px] font-semibold text-ax-busy">This estimate exceeds the current maximum charging limit of {formatPhp(FULL_CHARGE_CAP_PHP)}.</p>}
+                      <Button block className="mt-3" disabled={!estimate.fitsLimit} onClick={() => { setCustomAmount(estimate.costPhp.toFixed(2)); setLimitId('custom'); }}>
                         Use estimated budget
                       </Button>
                     </div>
                   ) : <p className="mt-2 text-[12px] text-ax-busy">Enter a target battery percentage greater than the current percentage, within 0–100%.</p>}
                 </>
               ) : (
-                <Notice tone="info">Add your vehicle's battery capacity in Garage to use the planner.</Notice>
+                <Notice tone="info">Add your vehicle's battery capacity in Garage to use the estimate.</Notice>
               )}
             </div>
           )}
@@ -240,7 +235,7 @@ export default function ChargeSetup() {
         <div className="mt-5 flex gap-2.5 rounded-[16px] bg-ax-surface p-3.5 text-[13px] leading-relaxed text-ax-muted">
           <Info className="mt-0.5 h-4 w-4 shrink-0 text-ax-navy" aria-hidden />
           <span>
-            We place a <strong className="text-ax-navy">{formatPhp(limit.amountPhp)}</strong> hold. You're only charged for energy delivered, measured by the charger's meter; the unused amount is released after the session ends.
+            We place a <strong className="text-ax-navy">{formatPhp(limitAmount)}</strong> hold. You're only charged for energy delivered, measured by the charger's meter; the unused amount is released after the session ends.
           </span>
         </div>
         <label className="mt-3 flex items-start gap-3 text-[13px] text-ax-muted">
@@ -262,7 +257,7 @@ export default function ChargeSetup() {
       <div className="fixed inset-x-0 bottom-[calc(var(--nav-h)+var(--safe-bottom))] z-[800] border-t border-ax-border bg-white/95 px-4 pb-7 pt-3 backdrop-blur lg:bottom-0 lg:left-[248px] lg:pb-3">
         <div className="mx-auto max-w-[680px]">
           <Button variant="charge" size="lg" block loading={busy} disabled={!elig.ok || !chosen || !agree || offline || !validLimit} onClick={start} icon={<ShieldCheck className="h-5 w-5" aria-hidden />}>
-            Authorize {formatPhp(limit.amountPhp).replace('.00', '')} & start
+            Authorize {formatPhp(limitAmount).replace('.00', '')} & start
           </Button>
         </div>
       </div>

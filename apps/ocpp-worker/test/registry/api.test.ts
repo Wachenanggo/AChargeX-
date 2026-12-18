@@ -272,7 +272,7 @@ describe('customer API: charging lifecycle', () => {
   });
 
   it('validates input before calling the database', async () => {
-    for (const body of [{ limitPhp: 100, idempotencyKey: 'ik_test_0005' }, { connectorId: 'co-1', limitPhp: 'x', idempotencyKey: 'ik_test_0005' }, { connectorId: 'co-1', limitPhp: 100 }]) {
+    for (const body of [{ limitPhp: 100, idempotencyKey: 'ik_test_0005' }, { connectorId: 'co-1', limitPhp: 'x', idempotencyKey: 'ik_test_0005' }, { connectorId: 'co-1', limitPhp: 0.5, idempotencyKey: 'ik_test_0005' }, { connectorId: 'co-1', limitPhp: 1500.01, idempotencyKey: 'ik_test_0005' }, { connectorId: 'co-1', limitPhp: 100 }]) {
       expect((await api('/api/sessions', { method: 'POST', body })).status).toBe(400);
     }
     expect((await api('/api/sessions/not-a-uuid')).status).toBe(404);

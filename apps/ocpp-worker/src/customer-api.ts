@@ -23,6 +23,7 @@
  */
 import type { Env } from './env';
 import { registryStartFailed, registryWritable } from './registry';
+import { normalizeChargeLimit } from '@achargex/shared';
 
 type Json = Record<string, unknown>;
 
@@ -300,11 +301,11 @@ async function startSession(env: Env, request: Request, caller: Caller): Promise
     throw new ApiError(400, 'Invalid JSON body.', 'invalid');
   }
   const connectorId = typeof body.connectorId === 'string' && SAFE_ID.test(body.connectorId) ? body.connectorId : null;
-  const limitPhp = Number(body.limitPhp);
+  const limitPhp = normalizeChargeLimit(body.limitPhp);
   const provider = typeof body.provider === 'string' ? body.provider.slice(0, 20) : '';
   const key = typeof body.idempotencyKey === 'string' ? body.idempotencyKey : '';
   if (!connectorId) throw new ApiError(400, 'connectorId is required.', 'invalid');
-  if (!Number.isFinite(limitPhp)) throw new ApiError(400, 'limitPhp must be a number.', 'invalid');
+  if (limitPhp === null) throw new ApiError(400, 'Charging limit must be between PHP 1 and PHP 1500.', 'invalid');
   if (!/^[A-Za-z0-9_-]{8,64}$/.test(key)) throw new ApiError(400, 'idempotencyKey is required.', 'invalid');
 
   const r = (await rest(env, 'rpc/cf_session_create', {

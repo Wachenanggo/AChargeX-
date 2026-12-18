@@ -44,3 +44,49 @@ export function finalCharge(costPhp: number, holdPhp: number): number {
 export function formatPhp(n: number): string {
   return '₱' + n.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
+
+/** Smallest charging limit the platform accepts. Matches `cf_session_create` (migration 0005). */
+export const MIN_CHARGE_LIMIT_PHP = 1;
+
+/**
+ * Normalise a requested charging limit: rounded to centavos, then accepted only
+ * within ₱1 – ₱1,500. Returns null for anything else (NaN, ≤ 0, above the cap).
+ * Every server path (Node CSMS, Worker, SQL) applies the same rule.
+ */
+export function normalizeChargeLimit(value: unknown): number | null {
+  const n = typeof value === 'string' && value.trim() === '' ? NaN : Number(value);
+  if (!Number.isFinite(n)) return null;
+  const r = Math.round(n * 100) / 100;
+  return r >= MIN_CHARGE_LIMIT_PHP && r <= FULL_CHARGE_CAP_PHP ? r : null;
+}
+
+/** Assumed charger-to-battery efficiency used by the battery budget estimate (not measured). */
+export const ESTIMATE_CHARGING_EFFICIENCY = 0.9;
+
+export interface BatteryBudgetEstimate {
+  /** Energy the charger must deliver, kWh (includes the efficiency assumption). */
+  energyKwh: number;
+  /** Cost at the connector's tariff, PHP, rounded to centavos. */
+  costPhp: number;
+  /** True when the cost fits within a valid charging limit (₱1 – ₱1,500). */
+  fitsLimit: boolean;
+}
+
+/**
+ * "Battery budget estimate": energy and cost to move a battery from one state of
+ * charge to another. An estimate only — the real total comes from meter readings.
+ * Returns null for invalid input (no battery size, target ≤ current, outside 0–100 %).
+ */
+export function estimateBatteryBudget(
+  batteryKwh: number,
+  currentPct: number,
+  targetPct: number,
+  pricePerKwh: number,
+): BatteryBudgetEstimate | null {
+  if (![batteryKwh, currentPct, targetPct, pricePerKwh].every(Number.isFinite)) return null;
+  if (batteryKwh <= 0 || pricePerKwh < 0) return null;
+  if (currentPct < 0 || targetPct > 100 || targetPct <= currentPct) return null;
+  const energyKwh = (batteryKwh * (targetPct - currentPct)) / 100 / ESTIMATE_CHARGING_EFFICIENCY;
+  const costPhp = Math.round(energyKwh * pricePerKwh * 100) / 100;
+  return { energyKwh, costPhp, fitsLimit: normalizeChargeLimit(costPhp) !== null };
+}
