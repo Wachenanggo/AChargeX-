@@ -1,7 +1,7 @@
 import { SELF, env, runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import type { ChargerDO } from '../src/charger-do';
-import { buildCall16, resultStatus16 } from '../src/commands16';
+import { buildCall16, resultStatus16, type CommandRecord } from '../src/commands16';
 
 type Frame = unknown[];
 const stub = (id: string) => env.CHARGER.get(env.CHARGER.idFromName(id));
@@ -36,6 +36,8 @@ async function connect(identity: string) {
 }
 
 const settle = () => new Promise((r) => setTimeout(r, 30));
+const statusOf = async (id: string, cid: string): Promise<string | undefined> =>
+  ((await stub(id).getCommand(cid)) as unknown as CommandRecord | null)?.status;
 
 describe('operator commands on the charger DO (durable correlation)', () => {
   it('is pending until the charger answers, then Accepted', async () => {
@@ -45,7 +47,7 @@ describe('operator commands on the charger DO (durable correlation)', () => {
     expect(await stub(id).command(cid, 'reset', { kind: 'hard' })).toMatchObject({ id: cid, status: 'pending' });
     const call = await c.next();
     expect(call).toEqual([2, cid, 'Reset', { type: 'Hard' }]);
-    expect((await stub(id).getCommand(cid))!.status).toBe('pending');
+    expect((await statusOf(id, cid))).toBe('pending');
     c.ws.send(JSON.stringify([3, cid, { status: 'Accepted' }]));
     await settle();
     expect(await stub(id).getCommand(cid)).toMatchObject({ status: 'Accepted', detail: { charger: 'Accepted' } });
@@ -64,8 +66,8 @@ describe('operator commands on the charger DO (durable correlation)', () => {
     await stub(id).command(e, 'getConfig', {});
     c.ws.send(JSON.stringify([4, (await c.next())[1], 'InternalError', 'boom', {}]));
     await settle();
-    expect((await stub(id).getCommand(a))!.status).toBe('Rejected');
-    expect((await stub(id).getCommand(b))!.status).toBe('NotSupported');
+    expect((await statusOf(id, a))).toBe('Rejected');
+    expect((await statusOf(id, b))).toBe('NotSupported');
     expect(await stub(id).getCommand(e)).toMatchObject({ status: 'error', detail: { code: 'InternalError' } });
     c.ws.close(1000);
   });
@@ -83,7 +85,7 @@ describe('operator commands on the charger DO (durable correlation)', () => {
     c.ws.send(JSON.stringify([3, first[1], { status: 'Rejected' }]));
     c.ws.send(JSON.stringify([2, 'h', 'Heartbeat', {}]));
     expect((await c.next())[1]).toBe('h');
-    expect((await stub(id).getCommand(cid))!.status).toBe('Accepted');
+    expect((await statusOf(id, cid))).toBe('Accepted');
     c.ws.close(1000);
   });
 
@@ -105,10 +107,10 @@ describe('operator commands on the charger DO (durable correlation)', () => {
       await state.storage.put(`call:${cid}`, { ...p, expiresAt: Date.now() - 1 });
     });
     await runDurableObjectAlarm(stub(id));
-    expect((await stub(id).getCommand(cid))!.status).toBe('timeout');
+    expect((await statusOf(id, cid))).toBe('timeout');
     c.ws.send(JSON.stringify([3, cid, { configurationKey: [] }]));
     await settle();
-    expect((await stub(id).getCommand(cid))!.status).toBe('timeout');
+    expect((await statusOf(id, cid))).toBe('timeout');
     c.ws.close(1000);
   });
 
