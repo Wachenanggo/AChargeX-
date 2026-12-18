@@ -11,7 +11,25 @@ export interface Env {
   OCPP_TEST_CONSOLE?: string;
   /** Worker secrets — set with `wrangler secret put`, never in code or VITE_* vars. */
   SUPABASE_URL?: string;
+  /** Option A: full service-role key (reads chargers via PostgREST directly). */
   SUPABASE_SERVICE_ROLE_KEY?: string;
+  /**
+   * Option B (no service key): the project's publishable key plus a Worker token
+   * whose SHA-256 is in ocpp_private.worker_tokens (supabase/migrations/0002).
+   * Lookups go through public.ocpp_worker_charger_lookup.
+   */
+  SUPABASE_PUBLISHABLE_KEY?: string;
+  OCPP_LOOKUP_TOKEN?: string;
+}
+
+export type RegistryMode = 'service_key' | 'lookup_token' | null;
+
+/** Which way the Worker can read the charger registry, preferring the service key. */
+export function registryMode(env: Env): RegistryMode {
+  if (!env.SUPABASE_URL || !/^https:\/\//.test(env.SUPABASE_URL)) return null;
+  if (env.SUPABASE_SERVICE_ROLE_KEY) return 'service_key';
+  if (env.SUPABASE_PUBLISHABLE_KEY && env.OCPP_LOOKUP_TOKEN && env.OCPP_LOOKUP_TOKEN.length >= 32) return 'lookup_token';
+  return null;
 }
 
 export type ConfigCheck = { ok: true; devMode: boolean; supabaseReady: boolean } | { ok: false; reason: string };
@@ -26,7 +44,7 @@ export function checkConfig(env: Env): ConfigCheck {
   if (devMode && isProduction) {
     return { ok: false, reason: 'OCPP_DEV_MODE=true is not allowed when ENVIRONMENT is production' };
   }
-  const supabaseReady = Boolean(env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY && /^https:\/\//.test(env.SUPABASE_URL));
+  const supabaseReady = registryMode(env) !== null;
   return { ok: true, devMode, supabaseReady };
 }
 

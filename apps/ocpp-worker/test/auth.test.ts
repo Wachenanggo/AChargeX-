@@ -187,3 +187,67 @@ describe('browser test console (/test)', () => {
     expect(res.status).toBe(403);
   });
 });
+
+describe('registry via lookup token (no service-role key)', () => {
+  const PUB = 'sb_publishable_test_only';
+  const TOKEN = 'test-only-lookup-token-0123456789abcdef';
+  const tokenEnv = {
+    ...env, ENVIRONMENT: 'production', OCPP_DEV_MODE: 'false',
+    SUPABASE_URL: SUPABASE, SUPABASE_SERVICE_ROLE_KEY: undefined, SUPABASE_PUBLISHABLE_KEY: PUB, OCPP_LOOKUP_TOKEN: TOKEN,
+  };
+
+  /** RPC answer. Requires the publishable key as apikey, no Bearer, and the token + identity in the body. */
+  function rpc(identity: string, reply: unknown, status = 200) {
+    fetchMock
+      .get(SUPABASE)
+      .intercept({
+        method: 'POST',
+        path: '/rest/v1/rpc/ocpp_worker_charger_lookup',
+        headers: (h) => h.apikey === PUB && !('authorization' in h),
+        body: (b) => {
+          const j = JSON.parse(b) as { p_identity?: string; p_token?: string };
+          return j.p_identity === identity && j.p_token === TOKEN;
+        },
+      })
+      .reply(status, JSON.stringify(reply), { headers: { 'content-type': 'application/json' } });
+  }
+
+  it('accepts the right password', async () => {
+    rpc('CP-TOK-OK', { ocpp_identity: 'CP-TOK-OK', is_simulated: false, password_hash: FIXTURE_HASH });
+    const res = await worker.fetch(upgrade('CP-TOK-OK', basic('CP-TOK-OK', FIXTURE_PASSWORD)), tokenEnv);
+    expect(res.status).toBe(101);
+    res.webSocket?.accept();
+    res.webSocket?.close(1000);
+  });
+
+  it('rejects a wrong password with 401', async () => {
+    rpc('CP-TOK-BAD', { ocpp_identity: 'CP-TOK-BAD', is_simulated: false, password_hash: FIXTURE_HASH });
+    const res = await worker.fetch(upgrade('CP-TOK-BAD', basic('CP-TOK-BAD', 'wrong')), tokenEnv);
+    expect(res.status).toBe(401);
+  });
+
+  it('maps a null reply to 404 unknown charger', async () => {
+    rpc('CP-TOK-NONE', null);
+    const res = await worker.fetch(upgrade('CP-TOK-NONE', basic('CP-TOK-NONE', 'x')), tokenEnv);
+    expect(res.status).toBe(404);
+  });
+
+  it('fails closed with 503 when the database rejects the token', async () => {
+    rpc('CP-TOK-DENIED', { code: '42501', message: 'forbidden' }, 401);
+    const res = await worker.fetch(upgrade('CP-TOK-DENIED', basic('CP-TOK-DENIED', FIXTURE_PASSWORD)), tokenEnv);
+    expect(res.status).toBe(503);
+  });
+
+  it('treats a short token as not configured (503, no lookup)', async () => {
+    const res = await worker.fetch(upgrade('CP-TOK-SHORT', basic('CP-TOK-SHORT', 'x')), { ...tokenEnv, OCPP_LOOKUP_TOKEN: 'short' });
+    expect(res.status).toBe(503);
+  });
+
+  it('health reports the registry mode without secrets', async () => {
+    const res = await worker.fetch(new Request('https://ocpp.test/health') as Request<unknown, IncomingRequestCfProperties>, tokenEnv);
+    const body = await res.text();
+    expect(JSON.parse(body)).toMatchObject({ supabaseConfigured: true, registry: 'lookup_token' });
+    expect(body).not.toContain(TOKEN);
+    expect(body).not.toContain(PUB);
+  });
+});

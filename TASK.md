@@ -5,7 +5,7 @@
 ## Active task
 
 ### AX-CF-001 — Cloudflare migration: Pages frontend + OCPP 1.6J on Durable Objects
-- **Status:** In progress on `migration/cloudflare`. Worker uploaded but unreachable (no route/domain/workers.dev). Pages project `achargex` Git-connected, previews on, production off.
+- **Status:** In progress on `migration/cloudflare`. Worker deployed as a test endpoint on workers.dev (no route, domain or DNS). Pages project `achargex` Git-connected, previews on, production off.
 - **Priority:** P1
 - **Scope:** Cloudflare Pages project (preview builds only); `apps/ocpp-worker` with one Durable Object per charger identity; OCPP 1.6J connect/boot/heartbeat/status; Supabase credentials as Worker secrets only. GitHub Pages stays live and the Node OCPP service stays the fallback.
 - **Acceptance criteria:**
@@ -18,10 +18,11 @@
   - [x] First preview build on Cloudflare succeeded (77cfd65, environment preview): https://migration-cloudflare.achargex.pages.dev. Page rendering not yet checked by eye.
   - [x] Worker `achargex-ocpp` uploaded 2026-12-17 with no route, domain, workers.dev or previews (verified with the Cloudflare API).
   - [x] Worker secret `SUPABASE_URL` set.
-  - [ ] Worker secret `SUPABASE_SERVICE_ROLE_KEY`: the maintainer enters it with `npx wrangler secret put`.
+  - [x] Registry access without the service key (2026-12-18): migration `0002_ocpp_worker_lookup.sql` applied (token-gated `ocpp_worker_charger_lookup`, RLS unchanged); Worker secrets `SUPABASE_PUBLISHABLE_KEY` and `OCPP_LOOKUP_TOKEN` (generated inside Cloudflare, only its SHA-256 stored in Supabase). SQL check as `anon`: wrong/null token refused. Worker tests 34/34.
+  - [ ] Worker secret `SUPABASE_SERVICE_ROLE_KEY`: optional now (lookup-token mode is in use).
   - [x] Charger authentication (Security Profile 1) against Supabase `charger_credentials`, fail closed, failed-login throttle in the charger DO. Not deployed.
   - [x] Credential hash switched in both servers from scrypt (about 31 ms CPU, over the 10 ms Free-plan limit) to HMAC-SHA256 with a random salt (about 0.006 ms), shared in `packages/shared/src/charger-credential.ts`. Live DB had 0 credentials. Tests: Node 65/65, including 6 new password tests and the existing Basic-auth WebSocket e2e; Worker 24/24; one fixture verified by both.
-  - [ ] Verify the registry lookup against live Supabase once a charger is registered.
+  - [ ] Verify the registry lookup against live Supabase: run `/test` as `CF-TEST-001` (charger registered 2026-12-18).
   - [ ] Sessions and outbound commands, Supabase status mirror, OCPP 2.0.1 (later phases).
 - **Evidence (2026-12-17, local):** baseline before changes: typecheck OK, `npm test` 59/59, `npm run build` OK. After changes: typecheck OK (all workspaces), `npm test` 59/59, `npm run test:worker` 12/12, `npm run build` OK, `wrangler deploy --dry-run` bundles 11.1 KiB with the DO binding. No existing dependency version changed in the lockfile.
 - **Runbook:** `docs/deployment/CLOUDFLARE_WORKERS.md`; plan: `docs/cloudflare-ocpp-migration.md`.

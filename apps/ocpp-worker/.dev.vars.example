@@ -5,3 +5,6 @@ OCPP_DEV_MODE=true
 # never [vars], never VITE_* and never in the browser bundle.
 SUPABASE_URL=
 SUPABASE_SERVICE_ROLE_KEY=
+# Or, instead of the service key (see supabase/migrations/0002_ocpp_worker_lookup.sql):
+SUPABASE_PUBLISHABLE_KEY=
+OCPP_LOOKUP_TOKEN=

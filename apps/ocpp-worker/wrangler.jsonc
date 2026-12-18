@@ -18,7 +18,8 @@
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ChargerDO"] }],
 
-  // Non-secret settings only. Secrets (SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
+  // Non-secret settings only. Secrets (SUPABASE_URL, and SUPABASE_SERVICE_ROLE_KEY or
+  // SUPABASE_PUBLISHABLE_KEY + OCPP_LOOKUP_TOKEN)
   // are set with `wrangler secret put` and never committed. Locally they go in
   // .dev.vars (git-ignored); see .dev.vars.example.
   "vars": {

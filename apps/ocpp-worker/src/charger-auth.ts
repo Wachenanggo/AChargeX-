@@ -8,7 +8,7 @@
  * charger passwords are server-generated 120-bit random secrets.
  */
 import { parseChargerHash } from '@achargex/shared';
-import type { Env } from './env';
+import { registryMode, type Env } from './env';
 
 export interface BasicCredentials {
   user: string;
@@ -55,6 +55,9 @@ export type ChargerLookup =
  * Never logs the key or the hash. Any failure is "unavailable" so the caller fails closed.
  */
 export async function lookupCharger(env: Env, identity: string, timeoutMs = 5000): Promise<ChargerLookup> {
+  const mode = registryMode(env);
+  if (mode === 'lookup_token') return lookupViaToken(env, identity, timeoutMs);
+  if (mode !== 'service_key') return { kind: 'unavailable', detail: 'registry not configured' };
   const base = env.SUPABASE_URL!.replace(/\/+$/, '');
   const key = env.SUPABASE_SERVICE_ROLE_KEY!;
   const url =
@@ -90,4 +93,47 @@ export async function lookupCharger(env: Env, identity: string, timeoutMs = 5000
     ? (cred as { password_hash: string }).password_hash
     : null;
   return { kind: 'found', isSimulated: row.is_simulated === true, passwordHash: hash };
+}
+
+/**
+ * Option B: POST /rest/v1/rpc/ocpp_worker_charger_lookup with the publishable key
+ * and the Worker token (supabase/migrations/0002_ocpp_worker_lookup.sql). The
+ * function returns one JSON object, or null for an unknown charger, and rejects
+ * a wrong token with 42501. Never logs the token or the hash.
+ */
+async function lookupViaToken(env: Env, identity: string, timeoutMs: number): Promise<ChargerLookup> {
+  const base = env.SUPABASE_URL!.replace(/\/+$/, '');
+  const key = env.SUPABASE_PUBLISHABLE_KEY!;
+  const headers: Record<string, string> = { apikey: key, Accept: 'application/json', 'Content-Type': 'application/json' };
+  // Legacy anon keys are JWTs; new sb_publishable_ keys go as apikey only.
+  if (key.startsWith('eyJ')) headers.Authorization = `Bearer ${key}`;
+
+  let res: Response;
+  try {
+    res = await fetch(`${base}/rest/v1/rpc/ocpp_worker_charger_lookup`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ p_identity: identity, p_token: env.OCPP_LOOKUP_TOKEN }),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+  } catch (e) {
+    return { kind: 'unavailable', detail: (e as Error).name };
+  }
+  if (!res.ok) return { kind: 'unavailable', detail: `HTTP ${res.status}` };
+
+  let row: unknown;
+  try {
+    row = await res.json();
+  } catch {
+    return { kind: 'unavailable', detail: 'invalid JSON' };
+  }
+  if (row === null) return { kind: 'not_found' };
+  if (typeof row !== 'object' || Array.isArray(row)) return { kind: 'unavailable', detail: 'unexpected shape' };
+  const r = row as { ocpp_identity?: unknown; is_simulated?: unknown; password_hash?: unknown };
+  if (r.ocpp_identity !== identity) return { kind: 'unavailable', detail: 'identity mismatch' };
+  return {
+    kind: 'found',
+    isSimulated: r.is_simulated === true,
+    passwordHash: typeof r.password_hash === 'string' ? r.password_hash : null,
+  };
 }

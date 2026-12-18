@@ -1,10 +1,10 @@
 # Cloudflare: Pages frontend and OCPP Worker (migration branch)
 
-Status (2026-12-18): the Worker `achargex-ocpp` (with charger authentication and HMAC-SHA256
-credentials, commit 4b0f71b) is deployed as a **test endpoint** at
+Status (2026-12-18): the Worker `achargex-ocpp` (charger authentication, HMAC-SHA256 credentials,
+`/test` console, lookup-token registry access) is deployed as a **test endpoint** at
 `https://achargex-ocpp.achargex.workers.dev`: no route, no custom domain, preview links off.
-Chargers connect at `wss://achargex-ocpp.achargex.workers.dev/ocpp/<identity>` and are refused (503)
-until `SUPABASE_SERVICE_ROLE_KEY` is set. The Pages preview of the web app is at
+Chargers connect at `wss://achargex-ocpp.achargex.workers.dev/ocpp/<identity>`. The registry is read
+through the lookup token (section 3); no service-role key is stored in Cloudflare. The Pages preview of the web app is at
 `https://migration-cloudflare.achargex.pages.dev`. GitHub Pages remains the live frontend.
 
 Account: `ede2f3bdf403a1a3e87fdc5b5e667079`. Production deploys, routes, custom
@@ -64,15 +64,15 @@ cp .dev.vars.example .dev.vars && npx wrangler dev    # local; ws://localhost:87
 
 ### Charger authentication (OCPP Security Profile 1)
 
-Implemented in `src/charger-auth.ts` and `src/index.ts`; tested in `test/auth.test.ts`. Not deployed.
+Implemented in `src/charger-auth.ts` and `src/index.ts`; tested in `test/auth.test.ts`. Deployed to the test endpoint.
 
 Each upgrade to `/ocpp/<identity>` (outside dev mode):
 
 | Step | Result on failure |
 |---|---|
 | `SIM-` identities are never accepted here (simulators stay on the Node service) | 403 |
-| `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` secrets present | 503 |
-| One PostgREST call: `chargers` row + embedded `charger_credentials.password_hash` | 503 if Supabase errors or times out (5 s) |
+| Registry configured: `SUPABASE_URL` plus either the service key or publishable key + `OCPP_LOOKUP_TOKEN` | 503 |
+| One PostgREST call: `chargers` row + `charger_credentials.password_hash` (embedded select, or the `ocpp_worker_charger_lookup` RPC) | 503 if Supabase errors or times out (5 s) |
 | Identity registered | 404 |
 | `is_simulated = false` | 403 |
 | A credential row exists (**stricter than Node**, which lets a registered charger without a password in) | 401 |
@@ -113,11 +113,10 @@ to `"false"` before any production use.
 ### Testing the deployed endpoint
 
 ```bash
-# Liveness: {"ok":true,...,"supabaseConfigured":false} until the service-role key is set
+# Liveness: {"ok":true,...,"supabaseConfigured":true,"registry":"lookup_token"}
 curl https://achargex-ocpp.achargex.workers.dev/health
 
-# Charger handshake (OCPP 1.6J). Expected: 503 until SUPABASE_SERVICE_ROLE_KEY is set,
-# then 404 for an unregistered identity, 401 for a wrong password, 101 for a registered
+# Charger handshake (OCPP 1.6J). Expected: 404 for an unregistered identity, 401 for a wrong password, 101 for a registered
 # charger with its generated password.
 npx wscat -s ocpp1.6 -c wss://achargex-ocpp.achargex.workers.dev/ocpp/<identity> \
   -H "Authorization: Basic $(printf '%s' '<identity>:<password>' | base64)"
@@ -142,23 +141,44 @@ Never approve this station. Remove it after testing (cascades to the charger and
 delete from public.stations where id = 'st-cf-test-001';
 ```
 
-## 3. Secrets: Supabase URL and service-role key
+## 3. Secrets: how the Worker reads the charger registry
 
-These are Worker **secrets** only: never in code, `wrangler.jsonc` `vars`, `VITE_*`,
-Pages variables, logs or chat. The Worker reads `env.SUPABASE_URL` and
-`env.SUPABASE_SERVICE_ROLE_KEY`, and `/health` reports only whether both are set.
+All of these are Worker **secrets**: never in code, `wrangler.jsonc` `vars`, `VITE_*`, Pages
+variables, logs or chat. `/health` reports only `supabaseConfigured` and the mode name.
 
-State on 2026-12-17: `SUPABASE_URL` is set as a secret (project `kxdoqropsbecmzjygwef`, the only
-project in the org). `SUPABASE_SERVICE_ROLE_KEY` is **not set**; the maintainer enters it:
+The Worker supports two modes (`registryMode` in `src/env.ts`; the service key wins if both are set):
 
-```bash
-cd apps/ocpp-worker
-npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY   # paste at the prompt; never echo it
-npx wrangler secret list                            # shows names only
+| Mode | Secrets | Reads through |
+|---|---|---|
+| `lookup_token` (**in use**) | `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `OCPP_LOOKUP_TOKEN` | `POST /rest/v1/rpc/ocpp_worker_charger_lookup` |
+| `service_key` | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | `GET /rest/v1/chargers?select=…,charger_credentials(password_hash)` |
+
+`lookup_token` exists because the service-role key could not be entered (2026-12-18). It keeps the
+service key out of Cloudflare entirely:
+
+- `supabase/migrations/0002_ocpp_worker_lookup.sql` adds schema `ocpp_private` (no grants to
+  `anon`/`authenticated`), table `ocpp_private.worker_tokens` (SHA-256 of each token only) and the
+  `SECURITY DEFINER` function `public.ocpp_worker_charger_lookup(p_identity, p_token)`. Only `anon`
+  may execute it, and it raises 42501 unless SHA-256(`p_token`) matches a stored hash. It returns one
+  charger's identity, `is_simulated` and password hash, nothing else. Existing tables and RLS are unchanged.
+- The token (32 random bytes, base64url, 43 chars) was generated **inside the Cloudflare API session**
+  and written straight to the Worker secret; only its SHA-256 left that session and was inserted as
+  `worker_tokens.name = 'cloudflare-ocpp'`. Nobody has seen the token.
+- Verified in SQL as role `anon`: a wrong or null token is refused; `anon` has no usage on
+  `ocpp_private`; `charger_credentials` still has 0 policies.
+
+Rotate the token (Cloudflare API session): generate a new token, `PUT …/workers/scripts/achargex-ocpp/secrets`
+with `OCPP_LOOKUP_TOKEN`, then
+
+```sql
+update ocpp_private.worker_tokens set token_sha256 = decode('<new sha256 hex>', 'hex'), created_at = now()
+ where name = 'cloudflare-ocpp';
 ```
 
-The Worker code does not use Supabase yet (Phase 2: charger registry and auth, sessions).
-RLS is unchanged.
+Revoke immediately: `delete from ocpp_private.worker_tokens where name = 'cloudflare-ocpp';`
+(the Worker then fails closed with 503).
+
+To use the service key instead: `npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY` (paste at the prompt).
 
 ## What is NOT done (by design, or blocked)
 

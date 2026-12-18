@@ -6,7 +6,7 @@
  *   GET /health                    liveness (no secrets, no charger data)
  *   GET /test, POST /test/run      browser test console (CF-TEST-* only; see test-console.ts)
  */
-import { type Env, checkConfig } from './env';
+import { type Env, checkConfig, registryMode } from './env';
 import { H_AUTHENTICATED, H_IDENTITY, H_OFFERED, H_PROTOCOL } from './charger-do';
 import { lookupCharger, parseBasicAuth, verifyPasswordHash } from './charger-auth';
 import { runTestSession, testConsoleEnabled, testConsolePage } from './test-console';
@@ -46,7 +46,8 @@ async function handle(request: Request, env: Env): Promise<Response> {
       service: 'achargex-ocpp-worker',
       environment: env.ENVIRONMENT,
       ocpp: ['ocpp1.6'],
-      supabaseConfigured: Boolean(env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY),
+      supabaseConfigured: cfg.supabaseReady,
+      registry: registryMode(env) ?? 'none',
     });
   }
 
@@ -85,7 +86,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
     // Simulators never connect to this endpoint (the Node service keeps them behind its simulator secret).
     if (identity.startsWith('SIM-')) return text(403, 'Forbidden');
     if (!cfg.supabaseReady) {
-      console.error('[auth] SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY secrets are not set; refusing chargers');
+      console.error('[auth] charger registry secrets are not set (SUPABASE_URL plus a service key, or publishable key + OCPP_LOOKUP_TOKEN); refusing chargers');
       return text(503, 'Charger registry unavailable');
     }
 
