@@ -76,7 +76,7 @@ Branch: `migration/cloudflare`. CI: `.github/workflows/ci.yml`.
 |---|---|---|
 | M5 Live updates (ADR) | Implemented, awaiting 0010 on live Supabase | ADR-003: Supabase Realtime as change signals → reload through the Worker. `0010_cf_realtime.sql` (`realtime_test.sql` 5/5); browser E2E with a scripted Realtime socket (61/61 total). Real Realtime service not exercised. |
 | M6 Driver app completion | Done on the Cloudflare backend (not deployed) | Garage on the Worker (`0011`, SQL 22/22, real-stack E2E); downloadable DEMO-marked receipt; no driver call goes to Node in Cloudflare mode; no overflow at 320–1440 for 8 driver pages (browser E2E 92/92). Awaiting 0011 on live Supabase. |
-| M7 Payments provider abstraction | Awaiting credentials | Provider choice is the maintainer's; demo adapter only |
+| M7 Payments (gateway-neutral) | Done with a sandbox gateway (not deployed); real gateway awaiting the owner's choice and credentials | `0012_cf_payments.sql` (SQL 117/117); webhook → RemoteStart only after a signed payment; settlement/refund jobs; admin refund; 6 new reconciliation kinds. Real stack: API 74/74, browser pay → charge → stop → settled → receipt 16/16 (CI run 50411091789 for `27ec5fd`). `docs/payments/GATEWAY_ADAPTERS.md`. Awaiting 0012 on live Supabase; no gateway enabled live. |
 | M8 RFID, reservations, vouchers, loyalty | Not started | RFID is the main tzi-OCTT failure group |
 | M9 OCPP 2.0.1 on the Worker | Not started | |
 | M10 Release readiness | Not started | Physical pilot: Awaiting hardware |
