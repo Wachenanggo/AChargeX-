@@ -22,6 +22,16 @@ jobs:
           WRANGLER_SEND_METRICS: 'false'
       - run: npm run build
 
+  sql-migrations:
+    name: SQL migrations and owner API (local Postgres 16, rolled back)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply 0001…latest + seed, run owner API checks as anon/authenticated
+        run: sudo bash supabase/tests/owner_api_check.sh
+      - name: RLS checks (0001)
+        run: sudo bash supabase/tests/rls_check.sh
+
   deployment-build:
     name: Docker image and Vercel frontend config
     runs-on: ubuntu-latest
