@@ -28,7 +28,7 @@
  * the database) and reads live connection state from the charger's Durable Object.
  */
 import { CHARGER_SALT_BYTES, formatChargerHash, generateChargerPassword, parseQrPayload } from '@achargex/shared';
-import { ApiError, type Caller, type Json, mapStation, requireCaller, rest } from './api-common';
+import { ApiError, type Caller, type Json, mapStation, readJsonBody, requireCaller, rest } from './api-common';
 import type { Env } from './env';
 import { registryWritable } from './registry';
 import type { ConnectionInfo } from './charger-do';
@@ -51,20 +51,7 @@ export async function newChargerCredential(): Promise<{ password: string; verifi
   return { password, verifier: formatChargerHash(salt, mac) };
 }
 
-async function readBody(request: Request): Promise<Json> {
-  const len = Number(request.headers.get('Content-Length') ?? '0');
-  if (len > MAX_BODY_BYTES) throw new ApiError(413, 'Request too large.', 'too_large');
-  const text = await request.text();
-  if (text.length > MAX_BODY_BYTES) throw new ApiError(413, 'Request too large.', 'too_large');
-  if (!text) return {};
-  try {
-    const v = JSON.parse(text) as unknown;
-    if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('not an object');
-    return v as Json;
-  } catch {
-    throw new ApiError(400, 'Invalid JSON body.', 'invalid');
-  }
-}
+const readBody = (request: Request) => readJsonBody(request, MAX_BODY_BYTES);
 
 function needRegistry(env: Env): void {
   if (!registryWritable(env)) throw new ApiError(503, 'Owner service is not configured.', 'not_configured');

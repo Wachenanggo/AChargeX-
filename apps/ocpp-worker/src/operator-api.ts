@@ -21,7 +21,7 @@
  * Not available on this backend: the per-charger OCPP frame log and the list of
  * unregistered chargers (the Worker refuses unknown identities without recording them).
  */
-import { ApiError, type Caller, type Json, mapConnector, mapPayment, mapSession, mapStation, opt, requireCaller, rest } from './api-common';
+import { ApiError, type Caller, type Json, mapConnector, mapPayment, mapSession, mapStation, opt, readJsonBody, requireCaller, rest } from './api-common';
 import type { ConnectionInfo } from './charger-do';
 import type { CommandRecord } from './commands16';
 import type { Env } from './env';
@@ -43,18 +43,7 @@ function chargerStub(env: Env, identity: string) {
   return env.CHARGER.get(env.CHARGER.idFromName(identity));
 }
 
-async function readBody(request: Request): Promise<Json> {
-  const text = await request.text();
-  if (text.length > MAX_BODY_BYTES) throw new ApiError(413, 'Request too large.', 'too_large');
-  if (!text) return {};
-  try {
-    const v = JSON.parse(text) as unknown;
-    if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('not an object');
-    return v as Json;
-  } catch {
-    throw new ApiError(400, 'Invalid JSON body.', 'invalid');
-  }
-}
+const readBody = (request: Request) => readJsonBody(request, MAX_BODY_BYTES);
 
 function identityFrom(raw: string): string {
   const id = decodeURIComponent(raw);

@@ -218,5 +218,22 @@ const actions = (r.data ?? []).map((a) => a.action);
 check(r.status === 200 && ['owner.approve', 'station.approved', 'charger.commission'].every((a) => actions.some((x) => x.includes(a.split('.')[1]))), `audit has owner approval, station approval and commissioning (${[...new Set(actions)].join(', ')})`);
 check(actions.filter((a) => /command/.test(a)).length >= 3, 'audit has the remote commands');
 
+// 8. Garage (migration 0011) through PostgREST with real JWTs: RLS is the only access rule.
+r = await call('driver', 'POST', '/api/vehicles', { make: 'BYD', model: 'Dolphin', connectors: ['CCS2', 'Type2'], batteryKwh: 44.9, userId: ids.owner });
+check(r.status === 200 && r.data.userId === ids.driver && r.data.isSelected === true, `driver adds a vehicle; the owner id in the body is ignored (${r.status})`);
+const vehicleId = r.data?.id;
+r = await call('driver', 'POST', '/api/vehicles', { make: 'Tesla', model: 'Model 3', connectors: ['CCS2'] });
+const second = r.data?.id;
+r = await call('driver', 'PATCH', `/api/vehicles/${second}`, { isSelected: true });
+r = await call('driver', 'GET', '/api/vehicles');
+check(r.status === 200 && r.data.length === 2 && r.data.filter((v) => v.isSelected).map((v) => v.id).join() === second, 'exactly one selected vehicle after switching');
+r = await call('owner', 'GET', '/api/vehicles');
+check(r.status === 200 && r.data.length === 0, 'another user sees none of the driver\'s vehicles');
+r = await call('owner', 'DELETE', `/api/vehicles/${vehicleId}`);
+check(r.status === 404, `another user cannot delete the driver's vehicle (${r.status})`);
+r = await call('driver', 'DELETE', `/api/vehicles/${second}`);
+r = await call('driver', 'GET', '/api/vehicles');
+check(r.data?.length === 1 && r.data[0].id === vehicleId && r.data[0].isSelected === true, 'deleting the selected vehicle selects the remaining one');
+
 console.log(`RESULT ${passed.length} passed, ${failed.length} failed`);
 process.exit(failed.length ? 1 : 0);

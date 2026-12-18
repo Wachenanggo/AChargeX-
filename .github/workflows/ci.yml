@@ -33,7 +33,7 @@ jobs:
         run: sudo bash supabase/tests/rls_check.sh
 
   control-integration:
-    name: M4 end to end (Postgres 16 + PostgREST + Worker + scripted OCPP 1.6J charger)
+    name: End to end on real services (Postgres 16 + PostgREST + Worker + scripted OCPP 1.6J charger)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:

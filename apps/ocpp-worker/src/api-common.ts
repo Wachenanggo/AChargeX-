@@ -39,6 +39,22 @@ export interface Caller {
   userId: string;
 }
 
+/** Reads a JSON object body of at most maxBytes (413 above, 400 if not a JSON object; empty = {}). */
+export async function readJsonBody(request: Request, maxBytes: number): Promise<Json> {
+  const len = Number(request.headers.get('Content-Length') ?? '0');
+  if (len > maxBytes) throw new ApiError(413, 'Request too large.', 'too_large');
+  const text = await request.text();
+  if (text.length > maxBytes) throw new ApiError(413, 'Request too large.', 'too_large');
+  if (!text) return {};
+  try {
+    const v = JSON.parse(text) as unknown;
+    if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('not an object');
+    return v as Json;
+  } catch {
+    throw new ApiError(400, 'Invalid JSON body.', 'invalid');
+  }
+}
+
 export function requireCaller(request: Request): Caller {
   const jwt = bearer(request);
   const userId = jwt ? jwtSubject(jwt) : null;

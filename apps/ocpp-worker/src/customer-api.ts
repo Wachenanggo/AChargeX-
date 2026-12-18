@@ -30,7 +30,7 @@ import { normalizeChargeLimit } from '@achargex/shared';
 import { ownerApiEnabled, ownerRoute } from './owner-api';
 import { controlApiEnabled, operatorRoute } from './operator-api';
 
-import { ApiError, type Caller, type Json, bearer, mapConnector, mapPayment, mapSession, mapStation, opt, requireCaller, rest } from './api-common';
+import { ApiError, type Caller, type Json, bearer, mapConnector, mapPayment, mapSession, mapStation, opt, readJsonBody, requireCaller, rest } from './api-common';
 
 export { ApiError, jwtSubject, mapPayment, mapSession, mapStation } from './api-common';
 
@@ -50,7 +50,7 @@ function corsHeaders(request: Request, env: Env): Record<string, string> {
   if (!origin || !allowedOrigins(env).includes(origin)) return { Vary: 'Origin' };
   return {
     'Access-Control-Allow-Origin': origin,
-    'Access-Control-Allow-Methods': 'GET, POST, PATCH, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
     'Access-Control-Allow-Headers': 'Authorization, Content-Type, Idempotency-Key, X-Demo-Role, X-Demo-Token',
     'Access-Control-Max-Age': '600',
     Vary: 'Origin',
@@ -208,6 +208,19 @@ async function route(request: Request, env: Env, path: string): Promise<unknown>
   if (p && m === 'GET') return getSessionDetail(env, requireCaller(request), p[1]);
   p = path.match(/^\/api\/sessions\/([^/]+)\/stop$/);
   if (p && m === 'POST') return stopSession(env, requireCaller(request), p[1]);
+  // Garage (migration 0011): SECURITY INVOKER functions, so RLS on vehicles is the only rule.
+  if (path === '/api/vehicles' && m === 'GET') return rest(env, 'rpc/cf_vehicles', { jwt: requireCaller(request).jwt, method: 'POST', body: {} });
+  if (path === '/api/vehicles' && m === 'POST') {
+    const c = requireCaller(request);
+    return rest(env, 'rpc/cf_vehicle_add', { jwt: c.jwt, method: 'POST', body: { p_vehicle: await readJsonBody(request, 4096) } });
+  }
+  p = path.match(/^\/api\/vehicles\/([^/]+)$/);
+  if (p && (m === 'PATCH' || m === 'DELETE')) {
+    const c = requireCaller(request);
+    if (!UUID.test(p[1])) throw new ApiError(404, 'Vehicle not found.', 'not_found');
+    if (m === 'DELETE') return rest(env, 'rpc/cf_vehicle_delete', { jwt: c.jwt, method: 'POST', body: { p_vehicle_id: p[1] } });
+    return rest(env, 'rpc/cf_vehicle_update', { jwt: c.jwt, method: 'POST', body: { p_vehicle_id: p[1], p_patch: await readJsonBody(request, 4096) } });
+  }
   if (path === '/api/payments' && m === 'GET') {
     const c = requireCaller(request);
     const rows = (await rest(env, `payment_transactions?user_id=eq.${c.userId}&order=created_at.desc&limit=100`, { jwt: c.jwt })) as Json[];

@@ -1,20 +1,16 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
-import { ChevronDown, Headset, Info, X, Zap, CheckCircle2, AlertTriangle, Printer, Loader2, BatteryMedium } from 'lucide-react';
-import { CONNECTOR_LABEL, type ChargingSession, type Connector, type PaymentTransaction } from '@achargex/shared';
+import { ChevronDown, Headset, Info, X, Zap, CheckCircle2, AlertTriangle, Printer, Download, Loader2, BatteryMedium } from 'lucide-react';
+import { CONNECTOR_LABEL, type ChargingSession } from '@achargex/shared';
 import { Logo, Button, DemoBadge, ConfirmDialog, Notice } from '../../ui';
 import { api } from '../../lib/api';
 import { useLive, useRefreshOn } from '../../lib/live';
+import { receiptFigures, receiptFileName, receiptText, type ReceiptData } from '../receipt';
 import { useNow } from '../../lib/hooks';
 import { duration, formatPhp, kwh, kw, dateTime, cx } from '../../lib/format';
 import { ProgressRing } from '../components/ProgressRing';
 
-interface Detail {
-  session: ChargingSession;
-  payment?: PaymentTransaction;
-  station?: { id: string; name: string; address: string; city: string };
-  connector?: Connector;
-}
+type Detail = ReceiptData;
 
 export default function LiveSession() {
   const { id = '' } = useParams();
@@ -258,9 +254,15 @@ function Shell({ children }: { children: React.ReactNode }) {
 function Receipt({ d }: { d: Detail }) {
   const s = d.session;
   const nav = useNavigate();
-  const ms = s.startedAt && s.stoppedAt ? new Date(s.stoppedAt).getTime() - new Date(s.startedAt).getTime() : 0;
-  const charged = d.payment?.capturedAmount ?? s.costPhp;
-  const released = d.payment ? Math.max(0, d.payment.holdAmount - charged) : 0;
+  const { ms, charged, released, isDemo, stopReason } = receiptFigures(d);
+  const download = () => {
+    const url = URL.createObjectURL(new Blob([receiptText(d)], { type: 'text/plain;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = receiptFileName(d);
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
   return (
     <div className="flex min-h-dvh justify-center bg-ax-bg">
       <div className="flex w-full max-w-[520px] flex-col px-4 pb-8 pt-safe">
@@ -276,7 +278,7 @@ function Receipt({ d }: { d: Detail }) {
         </div>
 
         <section className="relative mt-6 overflow-hidden rounded-[22px] border border-ax-border bg-white" aria-label="Receipt">
-          {(s.isSimulated || s.isDemoPayment || d.payment?.isDemo) && (
+          {isDemo && (
             <div className="bg-ax-navy px-4 py-2 text-center text-[11px] font-bold tracking-[1.2px] text-white">DEMO RECEIPT · NO REAL PAYMENT WAS MADE</div>
           )}
           <div className="p-5">
@@ -306,12 +308,12 @@ function Receipt({ d }: { d: Detail }) {
               <dt className="text-ax-muted">Ended</dt>
               <dd className="text-right">{dateTime(s.stoppedAt)}</dd>
               <dt className="text-ax-muted">Stop reason</dt>
-              <dd className="text-right">{s.stopReason === 'LimitReached' ? 'Limit reached' : s.stopReason === 'Remote' ? 'Stopped in app' : s.stopReason ?? '—'}</dd>
+              <dd className="text-right">{stopReason}</dd>
               <dt className="text-ax-muted">Battery at stop</dt>
               <dd className="num text-right">{s.socPercent !== undefined ? `${Math.round(s.socPercent)}%${s.isSimulated ? ' (simulated)' : ' (from charger)'}` : 'Not reported'}</dd>
               <dt className="text-ax-muted">Meter</dt>
               <dd className="num text-right text-[12px]">
-                {s.meterStartWh?.toLocaleString()} → {s.meterStopWh?.toLocaleString()} Wh
+                {s.meterStartWh !== undefined && s.meterStopWh !== undefined ? `${s.meterStartWh.toLocaleString()} → ${s.meterStopWh.toLocaleString()} Wh` : 'Not reported'}
               </dd>
               <dt className="text-ax-muted">Hold</dt>
               <dd className="num text-right">{d.payment ? formatPhp(d.payment.holdAmount) : '—'}</dd>
@@ -326,11 +328,14 @@ function Receipt({ d }: { d: Detail }) {
             </dl>
           </div>
         </section>
-        <div className="mt-6 flex gap-2 print:hidden">
+        <div className="mt-6 grid grid-cols-2 gap-2 print:hidden">
           <Button variant="secondary" size="lg" block onClick={() => window.print()} icon={<Printer className="h-4 w-4" aria-hidden />}>
             Print / PDF
           </Button>
-          <Button size="lg" block onClick={() => nav('/')}>
+          <Button variant="secondary" size="lg" block onClick={download} icon={<Download className="h-4 w-4" aria-hidden />}>
+            Download
+          </Button>
+          <Button size="lg" block className="col-span-2" onClick={() => nav('/')}>
             Done
           </Button>
         </div>

@@ -51,6 +51,7 @@ const offlineStation = {
 
 // --- fake Worker state ---
 let session: any = null;
+let vehicles: any[] = [];
 let payment: any = null;
 let gets = 0;
 const nodeHits: string[] = [];
@@ -63,7 +64,7 @@ async function cfRoute(route: Route) {
   const auth = req.headers()['authorization'] ?? null;
   const body = req.postData() ? JSON.parse(req.postData()!) : undefined;
   cfCalls.push({ method, path: url.pathname + url.search, auth, body, at: Date.now() });
-  const cors = { 'access-control-allow-origin': new URL(APP).origin, 'access-control-allow-headers': 'Authorization, Content-Type, X-Demo-Role, X-Demo-Token', 'access-control-allow-methods': 'GET, POST, PATCH, OPTIONS' };
+  const cors = { 'access-control-allow-origin': new URL(APP).origin, 'access-control-allow-headers': 'Authorization, Content-Type, X-Demo-Role, X-Demo-Token', 'access-control-allow-methods': 'GET, POST, PATCH, DELETE, OPTIONS' };
   const send = (status: number, data: unknown) => route.fulfill({ status, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify(data) });
   if (method === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
   const p = url.pathname;
@@ -94,6 +95,17 @@ async function cfRoute(route: Route) {
   }
   if (p === '/api/sessions' && method === 'GET') return send(200, session ? [{ ...session, isDemoPayment: true }] : []);
   if (p === '/api/payments') return send(200, payment ? [payment] : []);
+  if (p === '/api/vehicles' && method === 'GET') return send(200, vehicles);
+  if (p === '/api/vehicles' && method === 'POST') {
+    const v = { id: `veh-${vehicles.length + 1}`, userId: USER, make: body.make, model: body.model, connectors: body.connectors, bodyType: body.bodyType, batteryKwh: body.batteryKwh, isSelected: vehicles.length === 0 };
+    vehicles.push(v);
+    return send(200, v);
+  }
+  const vm = p.match(/^\/api\/vehicles\/([^/]+)$/);
+  if (vm && method === 'DELETE') {
+    vehicles = vehicles.filter((v) => v.id !== vm[1]);
+    return send(200, { ok: true });
+  }
   return send(404, { error: 'Not found.', code: 'not_found' });
 }
 
@@ -299,6 +311,17 @@ async function setup(page: Page, as: 'driver' | 'owner' | 'admin' = 'driver') {
   const receiptText = await page.textContent('body');
   check(/1\.5/.test(receiptText ?? '') && /30\.00/.test(receiptText ?? ''), 'receipt shows 1.5 kWh and ₱30.00 from the server');
   await page.screenshot({ path: `${OUT}/receipt-390.png`, fullPage: true });
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download' }).click()]);
+  const dlText = await new Promise<string>((res, rej) => {
+    dl.createReadStream().then((st) => {
+      const parts: Buffer[] = [];
+      st.on('data', (c: Buffer) => parts.push(c));
+      st.on('end', () => res(Buffer.concat(parts).toString('utf8')));
+      st.on('error', rej);
+    }, rej);
+  });
+  check(/^achargex-receipt-\d{4}-\d{2}-\d{2}-sess-1-DEMO\.txt$/.test(dl.suggestedFilename()), `receipt downloads as a DEMO-marked file (${dl.suggestedFilename()})`);
+  check(dlText.startsWith('DEMO RECEIPT · NO REAL PAYMENT WAS MADE') && /Total charged\s+₱30\.00/.test(dlText) && /Energy\s+1\.50 kWh/.test(dlText), 'downloaded receipt has the DEMO line and the server totals');
 
   await page.goto(`${APP}/sessions`);
   await page.getByText(/30\.00/).first().waitFor({ timeout: 10000 });
@@ -311,6 +334,20 @@ async function setup(page: Page, as: 'driver' | 'owner' | 'admin' = 'driver') {
   const wallet = (await page.textContent('main')) ?? '';
   check(/30\.00/.test(wallet) && !/Hold active/.test(wallet), 'wallet shows the captured ₱30.00, no active hold');
 
+  // garage on the Worker (migration 0011)
+  await page.goto(`${APP}/garage`);
+  await page.getByRole('button', { name: 'Add your first vehicle' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Add vehicle' }).click();
+  await page.getByRole('button', { name: /^Select / }).first().waitFor({ timeout: 10000 }).catch(() => undefined);
+  await page.getByText('All vehicles').waitFor({ timeout: 10000 });
+  const add = cfCalls.find((c) => c.method === 'POST' && c.path === '/api/vehicles');
+  check(!!add && add.auth === `Bearer ${JWT}` && !('userId' in add.body) && Array.isArray(add.body.connectors), 'add vehicle sent to the Worker with the driver token and no user id');
+  check(cfCalls.filter((c) => c.method === 'GET' && c.path === '/api/vehicles').length >= 2, 'garage reloaded from the Worker after adding');
+  await page.getByRole('button', { name: /^Remove / }).first().click();
+  await page.getByRole('button', { name: 'Remove', exact: true }).click();
+  await page.getByText('No vehicles yet').waitFor({ timeout: 10000 });
+  check(cfCalls.some((c) => c.method === 'DELETE' && c.path === '/api/vehicles/veh-1' && c.auth === `Bearer ${JWT}`), 'remove vehicle sent to the Worker');
+
   // honest offline status for a real station
   await page.goto(`${APP}/station/st-real-1?connector=co-r1`);
   await page.getByText('Real station (charger offline)').first().waitFor({ timeout: 10000 });
@@ -318,6 +355,7 @@ async function setup(page: Page, as: 'driver' | 'owner' | 'admin' = 'driver') {
   check(/offline/i.test(body), 'offline real charger shown as offline');
   check(await page.getByRole('button', { name: /Charge on/ }).isDisabled(), 'start disabled for the offline charger');
 
+  check(!nodeHits.some((p) => p.startsWith('/api/vehicles')), `garage never called the Node service (node hits: ${[...new Set(nodeHits)].join(', ') || 'none'})`);
   const customerOnNode = nodeHits.filter((p) => /^\/api\/(sessions|payments|stations$|config)/.test(p));
   check(customerOnNode.length === 0, `no customer charging call went to Node (node hits: ${[...new Set(nodeHits)].join(', ') || 'none'})`);
   check(errors.length === 0, `no page errors ${errors.join(' | ')}`);
@@ -325,7 +363,7 @@ async function setup(page: Page, as: 'driver' | 'owner' | 'admin' = 'driver') {
   // responsive screenshots
   for (const w of [320, 390, 768, 1024, 1440]) {
     await page.setViewportSize({ width: w, height: w < 768 ? 800 : 900 });
-    for (const [name, path] of [['station', '/station/st-cf-test-001'], ['setup', '/charge/co-cf-test-001-1'], ['find', '/find']] as const) {
+    for (const [name, path] of [['home', '/'], ['station', '/station/st-cf-test-001'], ['setup', '/charge/co-cf-test-001-1'], ['find', '/find'], ['sessions', '/sessions'], ['receipt', '/session/sess-1'], ['wallet', '/wallet'], ['garage', '/garage']] as const) {
       await page.goto(`${APP}${path}`);
       await page.waitForTimeout(800);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

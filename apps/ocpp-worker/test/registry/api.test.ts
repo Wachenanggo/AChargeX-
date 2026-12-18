@@ -212,3 +212,40 @@ describe('customer API: charging lifecycle', () => {
     await settle();
   });
 });
+
+describe('customer API: garage (migration 0011)', () => {
+  const VEHICLE = '66666666-7777-4888-8999-aaaaaaaaaaaa';
+
+  it('needs a signed-in driver and allows DELETE from the app origin', async () => {
+    expect((await api('/api/vehicles', { auth: false })).status).toBe(401);
+    const pre = await SELF.fetch('https://ocpp.test/api/vehicles/x', { method: 'OPTIONS', headers: { Origin: ORIGIN, 'Access-Control-Request-Method': 'DELETE' } });
+    expect(pre.status).toBe(204);
+    expect(pre.headers.get('Access-Control-Allow-Methods')).toContain('DELETE');
+  });
+
+  it('lists, adds, selects and deletes through the invoker functions with the driver token only', async () => {
+    const list = [{ id: VEHICLE, userId: USER, make: 'BYD', model: 'Dolphin', connectors: ['CCS2'], bodyType: 'hatch', isSelected: true }];
+    sb('POST', '/rest/v1/rpc/cf_vehicles', list, { headers: asUser, body: (b) => Object.keys(b).length === 0 });
+    expect(await (await api('/api/vehicles')).json()).toEqual(list);
+
+    const input = { make: 'BYD', model: 'Dolphin', connectors: ['CCS2'], userId: 'someone-else', isSelected: false };
+    sb('POST', '/rest/v1/rpc/cf_vehicle_add', list[0], { headers: asUser, body: (b) => JSON.stringify(b.p_vehicle) === JSON.stringify(input) && !('p_token' in b) });
+    expect((await api('/api/vehicles', { method: 'POST', body: input })).status).toBe(200);
+
+    sb('POST', '/rest/v1/rpc/cf_vehicle_update', list[0], { headers: asUser, body: (b) => b.p_vehicle_id === VEHICLE && (b.p_patch as { isSelected?: boolean }).isSelected === true });
+    expect((await api(`/api/vehicles/${VEHICLE}`, { method: 'PATCH', body: { isSelected: true } })).status).toBe(200);
+
+    sb('POST', '/rest/v1/rpc/cf_vehicle_delete', { ok: true }, { headers: asUser, body: (b) => b.p_vehicle_id === VEHICLE });
+    expect(await (await api(`/api/vehicles/${VEHICLE}`, { method: 'DELETE' })).json()).toEqual({ ok: true });
+  });
+
+  it('maps SQL refusals and rejects bad ids and oversized bodies before the database', async () => {
+    sb('POST', '/rest/v1/rpc/cf_vehicle_add', { code: '55000', message: 'Vehicle limit reached' }, { status: 400, headers: asUser });
+    const full = await api('/api/vehicles', { method: 'POST', body: { make: 'X', model: 'Y', connectors: ['CCS2'] } });
+    expect(full.status).toBe(409);
+    sb('POST', '/rest/v1/rpc/cf_vehicle_delete', { code: 'P0002', message: 'Vehicle not found' }, { status: 400, headers: asUser });
+    expect((await api(`/api/vehicles/${VEHICLE}`, { method: 'DELETE' })).status).toBe(404);
+    expect((await api('/api/vehicles/not-a-uuid', { method: 'DELETE' })).status).toBe(404);
+    expect((await api('/api/vehicles', { method: 'POST', body: { make: 'x'.repeat(5000) } })).status).toBe(413);
+  });
+});
