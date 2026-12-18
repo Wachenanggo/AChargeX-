@@ -118,6 +118,20 @@ A charger and its credential are created by registering a station through the No
 (`POST /api/stations`), which returns the generated password once. Both servers write and read the
 same `charger_credentials` table.
 
+### Test charger in the live database (2026-12-18)
+
+| Row | Value |
+|---|---|
+| Station | `st-cf-test-001`, "TEST Cloudflare OCPP (do not approve)", `listing_status = draft`, no owner (hidden from drivers by RLS) |
+| Charger | `ch-cf-test-001`, identity **`CF-TEST-001`**, `is_simulated = false`, `commissioned = false` |
+| Credential | HMAC-SHA256 hash in `charger_credentials`. The password was given to the maintainer once and is not in the repository. |
+
+Never approve this station. Remove it after testing (cascades to the charger and credential):
+
+```sql
+delete from public.stations where id = 'st-cf-test-001';
+```
+
 ## 3. Secrets: Supabase URL and service-role key
 
 These are Worker **secrets** only: never in code, `wrangler.jsonc` `vars`, `VITE_*`,
