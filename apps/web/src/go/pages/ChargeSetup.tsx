@@ -7,6 +7,7 @@ import { EmptyArt } from '../../assets/illustrations';
 import { useGo } from '../data';
 import { api, idempotencyKey } from '../../lib/api';
 import { formatPhp, cx } from '../../lib/format';
+import { APP_URL } from '../../lib/config';
 import { Page } from '../GoLayout';
 import { Header } from './StationDetails';
 
@@ -57,10 +58,17 @@ export default function ChargeSetup() {
     setErr(undefined);
     setBusy(true);
     try {
-      const s = await api<ChargingSession>('/api/sessions', {
+      const s = await api<ChargingSession & { checkoutUrl?: string }>('/api/sessions', {
         method: 'POST',
-        body: { connectorId, limitPhp: limitAmount, provider: chosen?.id, idempotencyKey: key.current },
+        // Gateway methods: the checkout sends the customer back to this session ({sessionId} is filled in by the server).
+        body: { connectorId, limitPhp: limitAmount, provider: chosen?.id, idempotencyKey: key.current, returnUrl: `${APP_URL}/session/{sessionId}` },
       });
+      if (s.state === 'authorizing' && s.checkoutUrl) {
+        // Leave for the gateway's checkout. Coming back (or Back) lands on the live session, which shows the payment state.
+        nav(`/session/${s.id}`, { replace: true });
+        window.location.assign(s.checkoutUrl);
+        return;
+      }
       nav(`/session/${s.id}`, { replace: true });
     } catch (x) {
       setErr((x as Error).message);
@@ -222,7 +230,9 @@ export default function ChargeSetup() {
                 <span className="flex items-center gap-2 text-[15px] font-semibold">
                   {p.name} {p.isDemo && <DemoBadge />}
                 </span>
-                <span className="text-[12px] text-ax-muted">{p.isDemo ? 'Simulated hold — no real money moves' : 'Secure provider checkout'}</span>
+                <span className="text-[12px] text-ax-muted">
+                  {p.id === 'demo' ? 'Simulated hold — no real money moves' : p.isDemo ? 'Sandbox checkout — no real money moves' : 'Secure provider checkout'}
+                </span>
               </span>
               <span className={cx('flex h-5 w-5 items-center justify-center rounded-full border-2', chosen?.id === p.id ? "border-ax-green bg-ax-green" : "border-ax-border")}>
                 {chosen?.id === p.id && <Check className="h-3 w-3 text-ax-navy" strokeWidth={3} />}
@@ -235,7 +245,15 @@ export default function ChargeSetup() {
         <div className="mt-5 flex gap-2.5 rounded-[16px] bg-ax-surface p-3.5 text-[13px] leading-relaxed text-ax-muted">
           <Info className="mt-0.5 h-4 w-4 shrink-0 text-ax-navy" aria-hidden />
           <span>
-            We place a <strong className="text-ax-navy">{formatPhp(limitAmount)}</strong> hold. You're only charged for energy delivered, measured by the charger's meter; the unused amount is released after the session ends.
+            {chosen && chosen.id !== 'demo' && chosen.supportsHold === false ? (
+              <>
+                You pay <strong className="text-ax-navy">{formatPhp(limitAmount)}</strong> up front at checkout ({chosen.name.split(' (')[0]} can't hold money). You're only charged for energy delivered, measured by the charger's meter; the unused amount is refunded to the same account after the session ends.
+              </>
+            ) : (
+              <>
+                We place a <strong className="text-ax-navy">{formatPhp(limitAmount)}</strong> hold. You're only charged for energy delivered, measured by the charger's meter; the unused amount is released after the session ends.
+              </>
+            )}
           </span>
         </div>
         <label className="mt-3 flex items-start gap-3 text-[13px] text-ax-muted">
@@ -257,7 +275,7 @@ export default function ChargeSetup() {
       <div className="fixed inset-x-0 bottom-[calc(var(--nav-h)+var(--safe-bottom))] z-[800] border-t border-ax-border bg-white/95 px-4 pb-7 pt-3 backdrop-blur lg:bottom-0 lg:left-[248px] lg:pb-3">
         <div className="mx-auto max-w-[680px]">
           <Button variant="charge" size="lg" block loading={busy} disabled={!elig.ok || !chosen || !agree || offline || !validLimit} onClick={start} icon={<ShieldCheck className="h-5 w-5" aria-hidden />}>
-            Authorize {formatPhp(limitAmount).replace('.00', '')} & start
+            {chosen && chosen.id !== 'demo' ? `Pay ${formatPhp(limitAmount).replace('.00', '')} & start` : `Authorize ${formatPhp(limitAmount).replace('.00', '')} & start`}
           </Button>
         </div>
       </div>

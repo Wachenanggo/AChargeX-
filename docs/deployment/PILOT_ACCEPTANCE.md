@@ -63,7 +63,7 @@ Do these with one charger, the owner on site, and the DEMO payment provider. Rec
 - `OCPP_TEST_CONSOLE=false`. Remove `http://localhost:5173` and the preview origin from `ALLOWED_ORIGINS`.
 - `delete from public.stations where id = 'st-cf-test-001';` and `delete from ocpp_private.test_settings;`
 - Enable leaked-password protection in Supabase Auth.
-- Real payment provider: checkout, webhook signature verification, idempotency, reconciliation and refunds (AX-PAY-001). Until then real providers are refused, not faked.
+- Real payment provider (AX-PAY-001): the gateway-neutral backbone (checkout, signed webhooks, idempotency, settlement, refunds, reconciliation) is built and tested with a sandbox gateway only (M7, `docs/payments/GATEWAY_ADAPTERS.md`). Still open: the owner's choice of gateway, its adapter and credentials, applying 0012 live and enabling the gateway. Until then real providers are refused, not faked.
 - Custom domain and route (DNS change): owner approval.
 
 ## Cost and free-tier estimate (Cloudflare docs, 2026-12-18)

@@ -49,4 +49,29 @@ describe('receipt', () => {
     expect(t).toMatch(/Total charged\s+₱30\.00/);
     expect(receiptFileName({ session, payment: real })).not.toContain('DEMO');
   });
+
+  it('gateway payments: settlement pending, prepayment refund and admin refunds are shown', () => {
+    const gw = { ...payment, provider: 'gcash', gateway: 'sandbox', isDemo: true, state: 'authorized', capturedAmount: undefined, settleAmount: 30 } as unknown as PaymentTransaction;
+    const pending = receiptFigures({ session, payment: gw });
+    expect(pending).toMatchObject({ settling: true, charged: 30, released: 270, prepaid: false });
+    expect(receiptText({ session, payment: gw })).toMatch(/Released\s+₱270\.00 \(settling with the payment provider\)/);
+    const done = {
+      ...gw,
+      state: 'partially_refunded',
+      capturedAmount: 30,
+      refunds: [
+        { id: 'r1', amount: 270, state: 'succeeded', kind: 'unused_prepayment', createdAt: 'x' },
+        { id: 'r2', amount: 10, state: 'succeeded', kind: 'refund', createdAt: 'x' },
+        { id: 'r3', amount: 5, state: 'requested', kind: 'refund', createdAt: 'x' },
+      ],
+    } as unknown as PaymentTransaction;
+    const t = receiptText({ session, payment: done });
+    expect(t).toMatch(/Prepaid\s+₱300\.00/);
+    expect(t).toMatch(/Unused\s+₱270\.00\n/);
+    expect(t).toMatch(/Refund\s+Unused prepayment ₱270\.00 · refunded/);
+    expect(t).toMatch(/Refund\s+Refund ₱10\.00 · refunded/);
+    expect(t).toMatch(/Refund\s+Refund ₱5\.00 · in progress/);
+    expect(t).toMatch(/Refunded total\s+₱10\.00/);
+    expect(t).toMatch(/Payment\s+GCash \(sandbox\) · partially_refunded/);
+  });
 });

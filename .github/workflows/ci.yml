@@ -35,7 +35,7 @@ jobs:
   control-integration:
     name: End to end on real services (Postgres 16 + PostgREST + Worker + scripted OCPP 1.6J charger)
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -43,8 +43,22 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - name: Onboarding → approval → Find → commissioning → reset confirmed by the charger
-        run: sudo env "PATH=$PATH" bash scripts/e2e/control-integration.sh
+      - name: Install Playwright Chromium (outside the repo)
+        run: |
+          mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw"
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund playwright@1.49.1
+          npx playwright install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/pw/node_modules" >> "$GITHUB_ENV"
+      - name: Onboarding → approval → Find → commissioning → reset → sandbox payments (API and browser)
+        run: sudo env "PATH=$PATH" "NODE_PATH=$NODE_PATH" "PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright" WEB_E2E=1 SHOTS="$PWD/e2e-shots" bash scripts/e2e/control-integration.sh
+      - name: Payment flow screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-payment-shots
+          path: e2e-shots/
+          if-no-files-found: ignore
 
   deployment-build:
     name: Docker image and Vercel frontend config

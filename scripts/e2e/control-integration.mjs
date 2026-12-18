@@ -235,5 +235,99 @@ r = await call('driver', 'DELETE', `/api/vehicles/${second}`);
 r = await call('driver', 'GET', '/api/vehicles');
 check(r.data?.length === 1 && r.data[0].id === vehicleId && r.data[0].isSelected === true, 'deleting the selected vehicle selects the remaining one');
 
+// 9. Payments (migration 0012) with the sandbox gateway: checkout → signed webhook → RemoteStart →
+//    charge → stop → settlement job → unused prepayment refunded → admin refund queued → refunded.
+const RETURN = 'http://localhost:5173/session/{sessionId}';
+const runJobs = async () => (await fetch(`${W}/__scheduled?cron=*/5+*+*+*+*`)).status;
+const detailOf = async (id) => (await call('driver', 'GET', `/api/sessions/${id}`)).data;
+// scheduled() runs the jobs in ctx.waitUntil, so /__scheduled answers before they finish: poll.
+const detailWhen = async (id, ok, ms = 8000) => {
+  let d;
+  for (const end = Date.now() + ms; Date.now() < end; await sleep(200)) { d = await detailOf(id); if (ok(d)) break; }
+  return d;
+};
+const cp2 = charger(identity);
+await cp2.open;
+await cp2.send('BootNotification', { chargePointVendor: 'E2E', chargePointModel: 'Scripted-1' });
+await cp2.send('StatusNotification', { connectorId: 1, errorCode: 'NoError', status: 'Available', timestamp: new Date().toISOString() });
+await sleep(300);
+const connectorId = (await inFind())?.connectors?.[0]?.id;
+r = await call(null, 'GET', '/api/config');
+check(r.data?.paymentProviders?.some((p) => p.id === 'gcash' && p.isDemo && p.mode === 'sandbox'), 'config offers GCash as a DEMO sandbox method');
+r = await call('driver', 'POST', '/api/sessions', { connectorId, limitPhp: 100, provider: 'gcash', idempotencyKey: 'e2e-pay-0001', returnUrl: RETURN });
+const sess = r.data;
+check(r.status === 200 && sess.state === 'authorizing' && /\/pay\/sandbox\/sbx_/.test(sess.checkoutUrl ?? ''), `gateway start: authorizing with a sandbox checkout (${r.status} ${sess?.state})`);
+check(!(await cp2.nextCall('RemoteStartTransaction', 800)), 'no RemoteStart before payment');
+r = await call('driver', 'POST', '/api/sessions', { connectorId, limitPhp: 100, provider: 'gcash', idempotencyKey: 'e2e-pay-0001', returnUrl: RETURN });
+check(r.data?.id === sess.id && r.data?.checkoutUrl === sess.checkoutUrl, 'replay returns the same session and checkout');
+const page = await fetch(sess.checkoutUrl);
+const html = await page.text();
+check(page.status === 200 && html.includes('DEMO') && html.includes('₱100.00'), 'sandbox checkout page shows DEMO and ₱100.00');
+const forged = await fetch(`${W}/api/payments/webhook/sandbox`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-AChargeX-Sandbox-Signature': `t=${Math.floor(Date.now() / 1000)},v1=${'0'.repeat(64)}` },
+  body: JSON.stringify({ id: 'sbx_ev_forged', type: 'payment.paid', data: { reference: new URL(sess.checkoutUrl).pathname.split('/').pop(), amount: 10000, currency: 'PHP' } }) });
+check(forged.status === 401, `forged webhook refused (${forged.status})`);
+check((await detailOf(sess.id))?.session?.state === 'authorizing', 'forged webhook changed nothing');
+const pay = await fetch(sess.checkoutUrl, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'outcome=paid', redirect: 'manual' });
+check(pay.status === 303 && pay.headers.get('location') === `http://localhost:5173/session/${sess.id}`, `Pay → 303 back to the app session (${pay.status})`);
+const rs = await cp2.nextCall('RemoteStartTransaction');
+check(!!rs && rs[3].connectorId === 1 && typeof rs[3].idTag === 'string', 'paid webhook → charger receives RemoteStartTransaction');
+cp2.reply(rs, { status: 'Accepted' });
+const again = await fetch(sess.checkoutUrl, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'outcome=paid', redirect: 'manual' });
+check(again.status === 303 && !(await cp2.nextCall('RemoteStartTransaction', 800)), 'paying again sends no second RemoteStart');
+const stx = await cp2.send('StartTransaction', { connectorId: 1, idTag: rs[3].idTag, meterStart: 1000, timestamp: new Date().toISOString() });
+const tx = stx[2]?.transactionId;
+check(stx[2]?.idTagInfo?.status === 'Accepted', 'StartTransaction accepted for the paid session');
+await cp2.send('MeterValues', { connectorId: 1, transactionId: tx, meterValue: [{ timestamp: new Date().toISOString(), sampledValue: [{ value: '2000', measurand: 'Energy.Active.Import.Register', unit: 'Wh' }] }] });
+let d = await detailOf(sess.id);
+check(d?.session?.state === 'charging' && d.session.costPhp === 24 && d.payment?.state === 'authorized', `charging at ₱24.00 with the payment authorized (${d?.session?.state}, ${d?.session?.costPhp})`);
+await cp2.send('StopTransaction', { transactionId: tx, meterStop: 3000, timestamp: new Date().toISOString(), reason: 'Local' });
+d = await detailOf(sess.id);
+check(d?.session?.state === 'completed' && d.session.costPhp === 48 && d.payment?.state === 'authorized' && d.payment.settleAmount === 48, `stopped at ₱48.00; settlement of ₱48.00 queued (${d?.payment?.state})`);
+r = await call('admin', 'GET', '/api/control/reconciliation');
+check(r.status === 200 && !r.data.some((x) => x.paymentId === d.payment.id), 'a settlement queued < 1 h is not flagged');
+check((await runJobs()) === 200, 'scheduled payment jobs ran');
+d = await detailWhen(sess.id, (x) => x?.payment?.state === 'captured' && x.payment.refunds?.length);
+check(d?.payment?.state === 'captured' && d.payment.capturedAmount === 48, `captured ₱48.00 (${d?.payment?.state} ${d?.payment?.capturedAmount})`);
+check(d?.payment?.refunds?.length === 1 && d.payment.refunds[0].kind === 'unused_prepayment' && d.payment.refunds[0].amount === 52 && d.payment.refunds[0].state === 'succeeded', 'unused ₱52.00 prepayment refunded by the job');
+r = await call('operator', 'POST', `/api/control/payments/${d.payment.id}/refund`, { amount: 5, reason: 'E2E goodwill', idempotencyKey: 'e2e-refund-0001' });
+check(r.status === 403, `operator cannot refund (${r.status})`);
+r = await call('admin', 'POST', `/api/control/payments/${d.payment.id}/refund`, { amount: 48.01, reason: 'E2E goodwill', idempotencyKey: 'e2e-refund-0001' });
+check(r.status === 400, `refund above the captured amount refused (${r.status})`);
+r = await call('admin', 'POST', `/api/control/payments/${d.payment.id}/refund`, { amount: 5, reason: 'E2E goodwill', idempotencyKey: 'e2e-refund-0002' });
+check(r.status === 200 && r.data.state === 'requested', `admin refund ₱5.00 queued for the gateway (${r.data?.state})`);
+r = await call('admin', 'POST', `/api/control/payments/${d.payment.id}/refund`, { amount: 5, reason: 'E2E goodwill', idempotencyKey: 'e2e-refund-0002' });
+check(r.status === 200 && r.data.created === false, 'the same refund key does not refund twice');
+await runJobs();
+d = await detailWhen(sess.id, (x) => x?.payment?.state === 'partially_refunded');
+check(d?.payment?.state === 'partially_refunded' && d.payment.refunds.some((x) => x.kind === 'refund' && x.amount === 5 && x.state === 'succeeded'), `admin refund processed → partially_refunded (${d?.payment?.state})`);
+r = await call('admin', 'GET', '/api/control/payments');
+const row = r.data?.find?.((p) => p.id === d.payment.id);
+check(!!row && row.refundable === 43 && !('provider_ref' in row) && !('checkoutUrl' in row && row.checkoutUrl), 'Control payments: refundable ₱43.00, no provider reference');
+r = await call('admin', 'GET', '/api/control/audit');
+check(['payment.paid', 'payment.captured', 'refund.succeeded', 'payment.refund'].every((a) => r.data.some((x) => x.action === a)), 'audit has paid, captured, refund queued and refund succeeded');
+
+// Cancel while waiting for payment, then a late payment is returned in full.
+r = await call('driver', 'POST', '/api/sessions', { connectorId, limitPhp: 60, provider: 'maya', idempotencyKey: 'e2e-pay-0002', returnUrl: RETURN });
+const s2 = r.data;
+r = await call('driver', 'POST', `/api/sessions/${s2.id}/stop`);
+check(r.status === 200 && r.data.state === 'cancelled', `authorizing session cancelled by the driver (${r.data?.state})`);
+const late = await fetch(s2.checkoutUrl, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'outcome=paid', redirect: 'manual' });
+check(late.status === 303 && !(await cp2.nextCall('RemoteStartTransaction', 800)), 'late payment after cancel starts nothing');
+await runJobs();
+d = await detailWhen(s2.id, (x) => x?.payment?.state === 'voided' && x.payment.refunds?.[0]?.state === 'succeeded');
+check(d?.payment?.state === 'voided' && d.payment.refunds?.[0]?.amount === 60 && d.payment.refunds[0].state === 'succeeded', `late payment returned in full (${d?.payment?.state})`);
+
+// Failed payment cancels the session.
+r = await call('driver', 'POST', '/api/sessions', { connectorId, limitPhp: 30, provider: 'card', idempotencyKey: 'e2e-pay-0003', returnUrl: RETURN });
+const s3 = r.data;
+await fetch(s3.checkoutUrl, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'outcome=failed', redirect: 'manual' });
+d = await detailOf(s3.id);
+check(d?.session?.state === 'cancelled' && d.payment?.state === 'failed', `failed payment → session cancelled (${d?.session?.state}/${d?.payment?.state})`);
+cp2.close();
+if (process.env.E2E_STATE) {
+  const { writeFileSync } = await import('node:fs');
+  writeFileSync(process.env.E2E_STATE, JSON.stringify({ identity, stationId: station.id, connectorId, driverJwt: tokens.driver, driverId: ids.driver }));
+}
+
 console.log(`RESULT ${passed.length} passed, ${failed.length} failed`);
 process.exit(failed.length ? 1 : 0);

@@ -237,6 +237,27 @@ wrong connector, start + retry, meter, limit → stopping once, stop_failed, sto
 disconnect), run inside a transaction that was rolled back (no rows left). Worker tests: 34 + 12 (registry suite,
 `vitest.registry.config.ts`), including a mutation check that a swallowed registry error fails the tests.
 
+### Payments: gateway backbone and sandbox (M7, 2026-12-18; local and CI only)
+
+Migration `0012_cf_payments.sql` and `src/payments/`. The design and the adapter contract are in
+`docs/payments/GATEWAY_ADAPTERS.md`. **0012 is not applied to the live database. No gateway is enabled
+anywhere live, and the deployed test Worker was not redeployed.**
+
+| Route / setting | Notes |
+|---|---|
+| `POST /api/sessions` with `provider` gcash/maya/card/qrph | needs an enabled gateway row; session `authorizing`, payment `pending`, response has `checkoutUrl`; body may carry `returnUrl` (an allowed origin, `{sessionId}` placeholder). No RemoteStart until the paid webhook |
+| `POST /api/payments/webhook/:gateway` | needs `CUSTOMER_API`; 64 KiB cap, no CORS; 401 (nothing written) for a bad signature; 503 when the database fails, so the gateway retries |
+| `GET/POST /pay/sandbox/:ref` | DEMO checkout page; only when `ENVIRONMENT=development` and `PAYMENT_SANDBOX_SECRET` ≥ 32 chars. `checkConfig` refuses that secret in production |
+| `POST /api/control/payments/:id/refund` | admin only (`cf_admin_refund`): amount ₱0.01–₱1,500, reason ≥ 3 chars, idempotency key |
+| `PAYMENT_JOBS` (var, default `"false"`) | `"true"` lets `scheduled()` sweep expired checkouts, settle and send refunds |
+| `triggers.crons: ["*/5 * * * *"]` | in `wrangler.jsonc`. A deploy registers the cron; with `PAYMENT_JOBS=false` each run returns at once (no database call). Redeploying the test Worker needs maintainer approval, so this is not active there |
+
+Evidence: SQL `payments_test.sql` 117/117; workerd tests (`payments.test.ts` 11, `registry/payments.test.ts` 16);
+`scripts/e2e/control-integration.sh` on real Postgres + PostgREST + `wrangler dev` (API flow, 74/74 in total) and
+`WEB_E2E=1` browser flow 16/16 (pay → charge → stop → settled → receipt). The browser run found that the checkout
+page's CSP `form-action 'self'` blocked the 303 back to the app. It is fixed (the validated app origin is allowed)
+and covered by a workerd test.
+
 ### Test harnesses: SAP simulator and tzi-OCTT (2026-12-18, local and CI only)
 
 - **SAP simulator** (Apache-2.0, pinned `92ab426`): `scripts/sim-sap.sh <ws-url> <count> <1.6|2.0.1>` builds it into

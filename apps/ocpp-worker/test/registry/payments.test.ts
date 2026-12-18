@@ -187,6 +187,8 @@ describe('sandbox checkout page', () => {
     expect(html).toContain('No real money moves');
     expect(html).toContain('₱125.50');
     expect(r.headers.get('content-security-policy')).toContain("default-src 'none'");
+    // Browsers apply form-action to the 303 after Pay: the app origin must be allowed, nothing else.
+    expect(r.headers.get('content-security-policy')).toContain(`form-action 'self' ${ORIGIN};`);
     expect((await SELF.fetch(checkoutUrl.replace('amount=12550', 'amount=100'))).status).toBe(404);
   });
 

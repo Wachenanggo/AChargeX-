@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, X, BadgeCheck } from 'lucide-react';
 import { ALL_ROLES, ROLE_LABEL, can, CONNECTOR_LABEL, type Alert, type AuditLog, type ChargingSession, type PaymentTransaction, type StationWithDetail, type Permission } from '@achargex/shared';
 import { useApi } from '../../lib/hooks';
 import { useLive, useRefreshOn } from '../../lib/live';
-import { api } from '../../lib/api';
+import { api, idempotencyKey } from '../../lib/api';
+import { CONTROL_API_ON_WORKER } from '../../lib/config';
 import { useAuth } from '../../auth/AuthProvider';
 import { ConfirmDialog, Notice, Segmented } from '../../ui';
 import { Panel, PageHead, CtlBadge, CtlButton, th, td } from '../ui';
@@ -248,40 +249,177 @@ export function Alerts() {
 }
 
 // ---------------------------------------------------------------- Payments
+/** Reconciliation rows from cf_control_reconciliation (migrations 0009 + 0012), Cloudflare backend only. */
+interface ReconRow {
+  kind: string;
+  at?: string;
+  sessionId?: string;
+  paymentId?: string;
+  refundId?: string;
+  gateway?: string;
+  isDemo?: boolean;
+  costPhp?: number;
+  capturedPhp?: number;
+  holdPhp?: number;
+  settlePhp?: number;
+  amountPhp?: number;
+  attempts?: number;
+  error?: string;
+  note?: string;
+  refundKind?: string;
+  paymentState?: string;
+  chargerIdentity?: string;
+}
+
+const RECON_LABEL: Record<string, string> = {
+  completed_not_captured: 'Completed, not captured',
+  capture_differs_from_cost: 'Capture differs from cost',
+  hold_open_over_24h: 'Hold open over 24 h',
+  failed_session_hold_not_voided: 'Failed session, hold not released',
+  charging_without_meter_30min: 'Charging, no meter values for 30 min',
+  settlement_retrying: 'Settlement retrying',
+  payment_review: 'Payment needs review',
+  refund_failed: 'Refund failed',
+  refund_pending_over_24h: 'Refund pending over 24 h',
+  checkout_pending_expired: 'Checkout expired, still pending',
+  paid_after_failure: 'Paid after failure',
+};
+const RECON_RED = new Set(['payment_review', 'refund_failed', 'paid_after_failure', 'capture_differs_from_cost']);
+
+function reconDetail(r: ReconRow): string {
+  const parts: string[] = [];
+  if (r.paymentId) parts.push(`payment ${r.paymentId.slice(0, 8)}`);
+  if (r.sessionId) parts.push(`session ${r.sessionId.slice(0, 8)}`);
+  if (r.chargerIdentity) parts.push(r.chargerIdentity);
+  if (r.gateway) parts.push(r.gateway);
+  if (r.costPhp !== undefined) parts.push(`cost ${formatPhp(Number(r.costPhp))}`);
+  if (r.capturedPhp !== undefined && r.capturedPhp !== null) parts.push(`captured ${formatPhp(Number(r.capturedPhp))}`);
+  if (r.holdPhp !== undefined) parts.push(`hold ${formatPhp(Number(r.holdPhp))}`);
+  if (r.settlePhp !== undefined && r.settlePhp !== null) parts.push(`settle ${formatPhp(Number(r.settlePhp))}`);
+  if (r.amountPhp !== undefined && r.amountPhp !== null) parts.push(`${r.refundKind === 'unused_prepayment' ? 'unused prepayment' : 'amount'} ${formatPhp(Number(r.amountPhp))}`);
+  if (r.attempts) parts.push(`${r.attempts} attempt${r.attempts === 1 ? '' : 's'}`);
+  if (r.note) parts.push(r.note);
+  if (r.error) parts.push(`error: ${r.error}`);
+  return parts.join(' · ');
+}
+
+const PROVIDER_LABEL: Record<string, string> = { demo: 'DEMO', gcash: 'GCash', maya: 'Maya', card: 'Card', qrph: 'QR Ph' };
+
 export function Payments() {
   const q = useApi<PaymentTransaction[]>('/api/control/payments');
-  useRefreshOn(['payment_transactions'], q.reload);
+  // Reconciliation and refunds exist on the Cloudflare backend only (cf_control_reconciliation, cf_admin_refund).
+  const recon = useApi<ReconRow[]>(CONTROL_API_ON_WORKER ? '/api/control/reconciliation' : null);
+  useRefreshOn(['payment_transactions'], () => {
+    q.reload();
+    if (CONTROL_API_ON_WORKER) recon.reload();
+  });
   useLive((e) => {
     if (e.type === 'payment') q.setData((l) => (l?.some((p) => p.id === e.payment.id) ? l.map((p) => (p.id === e.payment.id ? e.payment : p)) : [e.payment, ...(l ?? [])]));
   });
+  const [refundFor, setRefundFor] = useState<PaymentTransaction>();
+  const [stage, setStage] = useState<'edit' | 'confirm'>('edit');
+  const [amount, setAmount] = useState('');
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [refundErr, setRefundErr] = useState<string>();
+  const [done, setDone] = useState<string>();
+  const key = useRef('');
+
   const rows = q.data ?? [];
-  const captured = rows.filter((p) => p.state === 'captured').reduce((a, p) => a + (p.capturedAmount ?? 0), 0);
+  const captured = rows.filter((p) => p.state === 'captured' || p.state === 'partially_refunded').reduce((a, p) => a + (p.capturedAmount ?? 0), 0);
   const held = rows.filter((p) => p.state === 'authorized').reduce((a, p) => a + p.holdAmount, 0);
+  const awaiting = rows.filter((p) => p.state === 'pending').reduce((a, p) => a + p.holdAmount, 0);
+  const refundsOpen = rows.flatMap((p) => p.refunds ?? []).filter((r) => r.state === 'requested' || r.state === 'processing').reduce((a, r) => a + r.amount, 0);
+  const amt = Math.round(Number(amount) * 100) / 100;
+  const amountOk = refundFor !== undefined && Number.isFinite(amt) && amt > 0 && amt <= (refundFor.refundable ?? 0);
+  const reasonOk = reason.trim().length >= 3;
+
+  const openRefund = (p: PaymentTransaction) => {
+    setRefundFor(p);
+    setStage('edit');
+    setAmount(String(p.refundable ?? ''));
+    setReason('');
+    setRefundErr(undefined);
+    key.current = idempotencyKey(); // one key per refund dialog: a retried confirm cannot refund twice
+  };
+  const submitRefund = async () => {
+    if (!refundFor) return;
+    setBusy(true);
+    setRefundErr(undefined);
+    try {
+      const r = await api<{ state: string; amount: number; paymentState: string }>(`/api/control/payments/${refundFor.id}/refund`, {
+        method: 'POST',
+        body: { amount: amt, reason: reason.trim(), idempotencyKey: key.current },
+      });
+      setDone(`Refund of ${formatPhp(Number(r.amount))} ${r.state === 'succeeded' ? 'recorded (DEMO, no money moved)' : 'queued with the payment provider'}.`);
+      setRefundFor(undefined);
+      q.reload();
+      if (CONTROL_API_ON_WORKER) recon.reload();
+    } catch (e) {
+      setRefundErr((e as Error).message);
+      setStage('edit');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <div className="flex flex-col gap-5">
-      <PageHead title="Payments & reconciliation" sub="Holds, captures and releases. Real provider settlement appears once a provider is connected." />
+      <PageHead
+        title="Payments & reconciliation"
+        sub={CONTROL_API_ON_WORKER ? 'Holds, prepayments, captures, refunds and money checks.' : 'Holds, captures and releases. Real provider settlement appears once a provider is connected.'}
+      />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <div className="rounded-[14px] border border-ctl-line bg-ctl-panel px-4 py-3">
-          <p className="text-[11px] font-semibold uppercase tracking-[1.2px] text-ctl-sub">Captured</p>
-          <p className="num mt-1 text-[20px] font-bold text-white">{formatPhp(captured)}</p>
-        </div>
-        <div className="rounded-[14px] border border-ctl-line bg-ctl-panel px-4 py-3">
-          <p className="text-[11px] font-semibold uppercase tracking-[1.2px] text-ctl-sub">Active holds</p>
-          <p className="num mt-1 text-[20px] font-bold text-white">{formatPhp(held)}</p>
-        </div>
+        {[
+          ['Captured', captured],
+          ['Active holds', held],
+          ['Awaiting payment', awaiting],
+          ['Refunds in progress', refundsOpen],
+        ].map(([label, v]) => (
+          <div key={label as string} className="rounded-[14px] border border-ctl-line bg-ctl-panel px-4 py-3">
+            <p className="text-[11px] font-semibold uppercase tracking-[1.2px] text-ctl-sub">{label}</p>
+            <p className="num mt-1 text-[20px] font-bold text-white">{formatPhp(v as number)}</p>
+          </div>
+        ))}
       </div>
-      {rows.some((p) => p.isDemo) && <Notice dark>All transactions shown are DEMO — no money moved.</Notice>}
+      {rows.length > 0 && rows.every((p) => p.isDemo) && <Notice dark>All transactions shown are DEMO — no money moved.</Notice>}
+      {done && (
+        <Notice dark tone="success">
+          {done}
+        </Notice>
+      )}
+
+      {CONTROL_API_ON_WORKER && (
+        <Panel title="Reconciliation" pad={false}>
+          <ul className="divide-y divide-ctl-line">
+            {(recon.data ?? []).map((r, i) => (
+              <li key={`${r.kind}-${r.paymentId ?? r.sessionId ?? i}-${r.refundId ?? ''}`} className="flex flex-wrap items-start gap-3 px-4 py-3">
+                <CtlBadge tone={RECON_RED.has(r.kind) ? 'red' : 'amber'}>{RECON_LABEL[r.kind] ?? r.kind}</CtlBadge>
+                <p className="num min-w-0 flex-1 break-words text-[12px] text-ctl-sub">
+                  {reconDetail(r)} {r.isDemo && <CtlBadge tone="amber">demo</CtlBadge>}
+                </p>
+                <span className="text-[11px] text-ctl-sub">{r.at ? timeAgo(r.at) : ''}</span>
+              </li>
+            ))}
+            {recon.data && recon.data.length === 0 && <li className="p-4 text-[13px] text-ctl-sub">Nothing to reconcile.</li>}
+            {recon.error && <li className="p-4 text-[13px] text-ctl-sub">Reconciliation unavailable: {recon.error.message}</li>}
+          </ul>
+        </Panel>
+      )}
+
       <Panel pad={false}>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[760px] text-[13px]">
+          <table className="w-full min-w-[860px] text-[13px]">
             <thead>
               <tr className="border-b border-ctl-line">
                 <th className={th}>Created</th>
-                <th className={th}>Provider</th>
+                <th className={th}>Method</th>
                 <th className={th}>State</th>
                 <th className={cx(th, 'text-right')}>Hold</th>
                 <th className={cx(th, 'text-right')}>Captured</th>
+                <th className={th}>Refunds</th>
                 <th className={th}>Idempotency key</th>
+                {CONTROL_API_ON_WORKER && <th className={th}></th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-ctl-line">
@@ -289,19 +427,34 @@ export function Payments() {
                 <tr key={p.id}>
                   <td className={td}>{dateTime(p.createdAt)}</td>
                   <td className={td}>
-                    {p.provider} {p.isDemo && <CtlBadge tone="amber">demo</CtlBadge>}
+                    {PROVIDER_LABEL[p.provider] ?? p.provider}
+                    {p.gateway && <span className="text-ctl-sub"> · {p.gateway}</span>} {p.isDemo && <CtlBadge tone="amber">demo</CtlBadge>}
                   </td>
                   <td className={td}>
                     <CtlBadge tone={p.state === 'captured' ? 'green' : p.state === 'failed' ? 'red' : p.state === 'authorized' ? 'blue' : 'muted'}>{p.state}</CtlBadge>
+                    {p.state === 'authorized' && p.settleRequestedAt && <span className="block text-[11px] text-ctl-sub">settling {formatPhp(p.settleAmount ?? 0)}</span>}
+                    {p.reviewNote && <span className="block text-[11px] text-ax-deal">{p.reviewNote}</span>}
                   </td>
                   <td className={cx(td, 'num text-right')}>{formatPhp(p.holdAmount)}</td>
                   <td className={cx(td, 'num text-right')}>{p.capturedAmount !== undefined ? formatPhp(p.capturedAmount) : '—'}</td>
+                  <td className={cx(td, 'text-[12px] text-ctl-sub')}>
+                    {(p.refunds ?? []).length === 0
+                      ? '—'
+                      : (p.refunds ?? []).map((r) => (
+                          <span key={r.id} className="block">
+                            <span className="num">{formatPhp(r.amount)}</span> {r.kind === 'unused_prepayment' ? 'unused prepayment' : 'refund'} · {r.state}
+                          </span>
+                        ))}
+                  </td>
                   <td className={cx(td, 'num truncate text-[11px] text-ctl-sub')}>{p.idempotencyKey}</td>
+                  {CONTROL_API_ON_WORKER && (
+                    <td className={cx(td, 'text-right')}>{(p.refundable ?? 0) > 0 && <CtlButton onClick={() => openRefund(p)}>Refund</CtlButton>}</td>
+                  )}
                 </tr>
               ))}
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={6} className={cx(td, 'text-ctl-sub')}>
+                  <td colSpan={8} className={cx(td, 'text-ctl-sub')}>
                     No transactions yet.
                   </td>
                 </tr>
@@ -310,6 +463,59 @@ export function Payments() {
           </table>
         </div>
       </Panel>
+
+      <ConfirmDialog
+        open={!!refundFor && stage === 'edit'}
+        dark
+        title="Refund payment"
+        confirmLabel="Review refund"
+        onCancel={() => setRefundFor(undefined)}
+        onConfirm={() => amountOk && reasonOk && setStage('confirm')}
+        body={
+          refundFor && (
+            <div className="flex flex-col gap-3 text-[13px]">
+              <p className="text-ctl-sub">
+                Captured <span className="num text-white">{formatPhp(refundFor.capturedAmount ?? 0)}</span>; refundable now{' '}
+                <span className="num text-white">{formatPhp(refundFor.refundable ?? 0)}</span>.
+                {refundFor.isDemo ? ' DEMO payment: the refund is recorded at once and no money moves.' : ' The refund is sent to the payment provider by the payment job.'}
+              </p>
+              <label className="flex flex-col gap-1">
+                <span className="text-ctl-sub">Amount (PHP)</span>
+                <input
+                  inputMode="decimal"
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                  className="num rounded-[10px] border border-ctl-line bg-ctl-bg px-3 py-2 text-white"
+                  aria-invalid={!amountOk}
+                />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="text-ctl-sub">Reason (shown in the audit log)</span>
+                <input value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} className="rounded-[10px] border border-ctl-line bg-ctl-bg px-3 py-2 text-white" aria-invalid={!reasonOk} />
+              </label>
+              {!amountOk && amount !== '' && <p className="text-ax-deal">Enter an amount between ₱0.01 and {formatPhp(refundFor.refundable ?? 0)}.</p>}
+              {refundErr && <p className="text-ax-deal">{refundErr}</p>}
+            </div>
+          )
+        }
+      />
+      <ConfirmDialog
+        open={!!refundFor && stage === 'confirm'}
+        dark
+        danger
+        busy={busy}
+        title={`Refund ${formatPhp(amt)}?`}
+        confirmLabel={`Refund ${formatPhp(amt)}`}
+        onCancel={() => setStage('edit')}
+        onConfirm={submitRefund}
+        body={
+          refundFor && (
+            <p className="text-[13px] text-ctl-sub">
+              {PROVIDER_LABEL[refundFor.provider] ?? refundFor.provider} payment {refundFor.id.slice(0, 8)} · reason “{reason.trim()}”. Refunds cannot be undone.
+            </p>
+          )
+        }
+      />
     </div>
   );
 }

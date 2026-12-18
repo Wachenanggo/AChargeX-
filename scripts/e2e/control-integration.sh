@@ -36,6 +36,7 @@ fi
 
 # Per-run secrets, never printed. The Worker token is stored only as its SHA-256.
 JWT_SECRET=$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')
+SANDBOX_SECRET=$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')
 WORKER_TOKEN=$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')
 
 su postgres -c "$PG/initdb -D $S/data -A trust -U postgres >/dev/null && $PG/pg_ctl -D $S/data -o '-p $PGPORT -k $S -c listen_addresses=127.0.0.1' -l $S/pg.log start >/dev/null"
@@ -56,6 +57,9 @@ insert into auth.users (id, email) values
   ('0e2e0000-0000-4000-8000-00000000000c', 'operator@e2e.test'), ('0e2e0000-0000-4000-8000-00000000000d', 'driver@e2e.test');
 update public.profiles set role = 'admin' where id = '0e2e0000-0000-4000-8000-00000000000b';
 update public.profiles set role = 'operator' where id = '0e2e0000-0000-4000-8000-00000000000c';
+-- Payments (0012), local test database only: the sandbox gateway on, DEMO allowed on this live test charger.
+update ocpp_private.payment_gateways set enabled = true where gateway = 'sandbox';
+insert into ocpp_private.billing_settings (singleton, allow_demo_on_live) values (true, true) on conflict (singleton) do update set allow_demo_on_live = true;
 notify pgrst, 'reload schema';"
 
 cat > "$S/pgrst.conf" <<EOF
@@ -84,16 +88,30 @@ PUBLIC_APP_URL=https://app.e2e.test
 SUPABASE_URL=http://127.0.0.1:$PROXYPORT
 SUPABASE_PUBLISHABLE_KEY=sb_publishable_e2e_local_only
 OCPP_LOOKUP_TOKEN=$WORKER_TOKEN
+PAYMENT_SANDBOX_SECRET=$SANDBOX_SECRET
+PAYMENT_JOBS=true
 EOF
 )
 cd "$ROOT/apps/ocpp-worker"
 WRANGLER_SEND_METRICS=false setsid npx wrangler dev --port $WPORT --ip 127.0.0.1 --persist-to "$S/wrangler" \
-  --env-file "$S/worker.env" > "$S/wrangler.log" 2>&1 & PIDS+=($!)
+  --env-file "$S/worker.env" --test-scheduled > "$S/wrangler.log" 2>&1 & PIDS+=($!)
 cd "$ROOT"
 for i in $(seq 1 60); do curl -fs "http://127.0.0.1:$WPORT/health" >/dev/null && break; sleep 2; done
 
 status=0
-WORKER="http://127.0.0.1:$WPORT" JWT_SECRET="$JWT_SECRET" node scripts/e2e/control-integration.mjs || status=$?
+WORKER="http://127.0.0.1:$WPORT" JWT_SECRET="$JWT_SECRET" E2E_STATE="$S/state.json" node scripts/e2e/control-integration.mjs || status=$?
+
+# Optional (WEB_E2E=1): the sandbox payment flow in Chromium against this same stack, with the
+# built web app on http://localhost:5173 (an allowed origin and return URL of the Worker).
+if [ $status -eq 0 ] && [ "${WEB_E2E:-}" = 1 ]; then
+  ( cd apps/web && VITE_SUPABASE_URL="http://127.0.0.1:$PROXYPORT" VITE_SUPABASE_ANON_KEY=sb_publishable_e2e_local_only \
+      VITE_API_URL=http://127.0.0.1:9 VITE_CHARGING_API_URL="http://127.0.0.1:$WPORT" \
+      npx vite build --outDir "$S/web" --emptyOutDir > "$S/web-build.log" 2>&1 ) || { echo "web build failed"; tail -n 20 "$S/web-build.log"; exit 1; }
+  setsid bash -c "cd apps/web && exec npx vite preview --outDir '$S/web' --host localhost --port 5173 --strictPort" > "$S/web-preview.log" 2>&1 & PIDS+=($!)
+  for i in $(seq 1 30); do curl -fs http://localhost:5173/ >/dev/null && break; sleep 1; done
+  WORKER="http://127.0.0.1:$WPORT" E2E_STATE="$S/state.json" SB_STORAGE_KEY=sb-127-auth-token SHOTS="${SHOTS:-$ROOT/e2e-shots}" \
+    node scripts/e2e/web-payments-sandbox.mjs || status=$?
+fi
 if [ $status -ne 0 ]; then
   echo "--- wrangler (tail)"; tail -n 40 "$S/wrangler.log" | grep -v -i "token\|secret\|authorization" || true
   echo "--- postgrest (tail)"; tail -n 20 "$S/pgrst.log" || true

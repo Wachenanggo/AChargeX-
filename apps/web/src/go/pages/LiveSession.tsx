@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
-import { ChevronDown, Headset, Info, X, Zap, CheckCircle2, AlertTriangle, Printer, Download, Loader2, BatteryMedium } from 'lucide-react';
+import { ChevronDown, Headset, Info, X, Zap, CheckCircle2, AlertTriangle, Printer, Download, Loader2, BatteryMedium, CreditCard } from 'lucide-react';
 import { CONNECTOR_LABEL, type ChargingSession } from '@achargex/shared';
 import { Logo, Button, DemoBadge, ConfirmDialog, Notice } from '../../ui';
 import { api } from '../../lib/api';
 import { useLive, useRefreshOn } from '../../lib/live';
-import { receiptFigures, receiptFileName, receiptText, type ReceiptData } from '../receipt';
+import { paymentName, paymentOutcome, receiptFigures, receiptFileName, receiptText, refundLine, type ReceiptData } from '../receipt';
 import { useNow } from '../../lib/hooks';
 import { duration, formatPhp, kwh, kw, dateTime, cx } from '../../lib/format';
 import { ProgressRing } from '../components/ProgressRing';
@@ -94,13 +94,16 @@ export default function LiveSession() {
   const frac = s.limitPhp ? s.costPhp / s.limitPhp : 0;
   const failed = s.state === 'failed' || s.state === 'cancelled';
   const waiting = s.state === 'authorizing' || s.state === 'authorized' || s.state === 'starting';
+  // Gateway methods: the session waits for the signed payment confirmation before the charger is asked to start.
+  const awaitingPayment = s.state === 'authorizing';
+  const checkoutUrl = d?.payment?.checkoutUrl;
 
   return (
     <Shell>
       <div className="mx-4 flex items-start justify-between rounded-[16px] bg-ax-navy-card px-4 py-3.5">
         <span className="flex min-w-0 flex-col gap-0.5">
           <span className={cx('text-[11px] font-bold tracking-[1.4px]', failed ? 'text-ax-deal' : 'text-ax-green')}>
-            {waiting ? 'CONNECTING TO CHARGER' : s.state === 'charging' ? 'CHARGING IN PROGRESS' : s.state === 'stopping' ? 'STOPPING' : failed ? 'SESSION NOT STARTED' : s.state.toUpperCase()}
+            {awaitingPayment ? 'WAITING FOR PAYMENT' : waiting ? 'CONNECTING TO CHARGER' : s.state === 'charging' ? 'CHARGING IN PROGRESS' : s.state === 'stopping' ? 'STOPPING' : failed ? 'SESSION NOT STARTED' : s.state.toUpperCase()}
           </span>
           <span className="truncate text-[16px] font-semibold">{d?.station?.name}</span>
           <span className="num truncate text-[12px] text-ax-navy-sub">
@@ -117,11 +120,7 @@ export default function LiveSession() {
           </span>
           <h1 className="mt-4 text-[22px] font-bold">{s.state === 'cancelled' ? 'Session cancelled' : "Charging didn't start"}</h1>
           <p className="mt-2 max-w-xs text-[14px] text-ax-navy-sub">{s.error}</p>
-          {d?.payment && (
-            <p className="mt-4 rounded-[12px] bg-ax-navy-card px-4 py-3 text-[13px] text-ax-navy-sub">
-              Hold of <span className="num font-semibold text-white">{formatPhp(d.payment.holdAmount)}</span> {d.payment.state === 'voided' ? 'released — you were not charged.' : `status: ${d.payment.state}`}
-            </p>
-          )}
+          {d?.payment && <p className="mt-4 rounded-[12px] bg-ax-navy-card px-4 py-3 text-[13px] text-ax-navy-sub">{paymentOutcome(d.payment)}</p>}
           <div className="mt-auto flex w-full gap-2 pb-6 pt-6">
             <Button variant="dark" size="lg" block onClick={() => nav('/')}>
               Home
@@ -136,8 +135,15 @@ export default function LiveSession() {
       ) : (
         <>
           <div className="flex justify-center py-3">
-            <ProgressRing fraction={waiting ? 0 : frac} size={290} label={waiting ? 'Waiting for charger' : `${Math.round(frac * 100)} percent of the ${formatPhp(s.limitPhp)} limit used`}>
-              {waiting ? (
+            <ProgressRing fraction={waiting ? 0 : frac} size={290} label={awaitingPayment ? 'Waiting for payment' : waiting ? 'Waiting for charger' : `${Math.round(frac * 100)} percent of the ${formatPhp(s.limitPhp)} limit used`}>
+              {awaitingPayment ? (
+                <>
+                  <CreditCard className="h-7 w-7 text-ax-green" aria-hidden />
+                  <span className="mt-2 max-w-[180px] text-center text-[13px] text-ax-navy-sub">
+                    Waiting for your {formatPhp(s.limitPhp)} payment. The charger starts once the payment is confirmed.
+                  </span>
+                </>
+              ) : waiting ? (
                 <>
                   <Loader2 className="h-7 w-7 animate-spin text-ax-green" aria-hidden />
                   <span className="mt-2 max-w-[170px] text-center text-[13px] text-ax-navy-sub">Waiting for the charger to confirm. Make sure the cable is plugged in.</span>
@@ -154,6 +160,21 @@ export default function LiveSession() {
             </ProgressRing>
           </div>
 
+          {awaitingPayment && (
+            <div className="mx-4 mb-3 flex flex-col gap-2">
+              {checkoutUrl ? (
+                <a href={checkoutUrl} className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-ax-green px-5 text-[16px] font-bold text-ax-navy">
+                  <CreditCard className="h-5 w-5" aria-hidden />
+                  Pay now · {paymentName(d?.payment)}
+                </a>
+              ) : (
+                <Notice dark tone="warn">
+                  The payment link is no longer available. Cancel this session and start again. You have not been charged.
+                </Notice>
+              )}
+            </div>
+          )}
+
           <div className="mx-4 flex flex-col gap-2.5 rounded-[20px] bg-ax-navy-card p-3.5">
             <div className="flex items-center justify-between px-0.5">
               <span className="text-[15px] font-semibold">
@@ -163,6 +184,8 @@ export default function LiveSession() {
                   </>
                 ) : s.state === 'stopping' ? (
                   'Waiting for final meter reading…'
+                ) : awaitingPayment ? (
+                  'Waiting for payment…'
                 ) : (
                   'Preparing…'
                 )}
@@ -220,7 +243,13 @@ export default function LiveSession() {
         open={confirmStop}
         dark
         title={waiting ? 'Cancel this session?' : 'Stop charging?'}
-        body={waiting ? 'The hold will be released and the charger will not start.' : `You'll be charged for ${kwh(s.energyWh)} kWh so far (about ${formatPhp(s.costPhp)}). Unplug after the charger confirms.`}
+        body={
+          awaitingPayment
+            ? 'The charger will not start. Nothing has been charged; if you already paid, the full amount is returned automatically.'
+            : waiting
+              ? 'The hold will be released and the charger will not start.'
+              : `You'll be charged for ${kwh(s.energyWh)} kWh so far (about ${formatPhp(s.costPhp)}). Unplug after the charger confirms.`
+        }
         confirmLabel={waiting ? 'Cancel session' : 'Stop charging'}
         danger
         busy={stopping}
@@ -254,7 +283,7 @@ function Shell({ children }: { children: React.ReactNode }) {
 function Receipt({ d }: { d: Detail }) {
   const s = d.session;
   const nav = useNavigate();
-  const { ms, charged, released, isDemo, stopReason } = receiptFigures(d);
+  const { ms, charged, released, isDemo, stopReason, settling, prepaid, refunds, refunded } = receiptFigures(d);
   const download = () => {
     const url = URL.createObjectURL(new Blob([receiptText(d)], { type: 'text/plain;charset=utf-8' }));
     const a = document.createElement('a');
@@ -315,13 +344,28 @@ function Receipt({ d }: { d: Detail }) {
               <dd className="num text-right text-[12px]">
                 {s.meterStartWh !== undefined && s.meterStopWh !== undefined ? `${s.meterStartWh.toLocaleString()} → ${s.meterStopWh.toLocaleString()} Wh` : 'Not reported'}
               </dd>
-              <dt className="text-ax-muted">Hold</dt>
+              <dt className="text-ax-muted">{prepaid ? 'Prepaid' : 'Hold'}</dt>
               <dd className="num text-right">{d.payment ? formatPhp(d.payment.holdAmount) : '—'}</dd>
-              <dt className="text-ax-muted">Released</dt>
-              <dd className="num text-right text-ax-green-text">{formatPhp(released)}</dd>
+              <dt className="text-ax-muted">{prepaid ? 'Unused' : 'Released'}</dt>
+              <dd className="num text-right text-ax-green-text">
+                {formatPhp(released)}
+                {settling && <span className="block text-[11px] font-normal text-ax-muted">settling with the payment provider</span>}
+              </dd>
+              {refunds.map((r) => (
+                <div key={r.id} className="contents">
+                  <dt className="text-ax-muted">Refund</dt>
+                  <dd className="text-right">{refundLine(r)}</dd>
+                </div>
+              ))}
+              {refunded > 0 && (
+                <>
+                  <dt className="text-ax-muted">Refunded total</dt>
+                  <dd className="num text-right">{formatPhp(refunded)}</dd>
+                </>
+              )}
               <dt className="text-ax-muted">Payment</dt>
               <dd className="text-right">
-                {d.payment?.provider === 'demo' ? 'Demo wallet' : d.payment?.provider} · {d.payment?.state}
+                {paymentName(d.payment)} · {d.payment?.state}
               </dd>
               <dt className="text-ax-muted">Reference</dt>
               <dd className="num truncate text-right text-[11px]">{s.id.slice(0, 18)}</dd>

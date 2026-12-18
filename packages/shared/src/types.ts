@@ -193,6 +193,32 @@ export interface PaymentTransaction {
   isDemo: boolean;
   createdAt: string;
   updatedAt: string;
+  /** Gateway that serves this payment (Cloudflare backend, migration 0012); absent for DEMO. */
+  gateway?: string;
+  /** Hosted checkout link while the payment is pending and not expired. */
+  checkoutUrl?: string;
+  checkoutExpiresAt?: string;
+  /** Amount queued for capture after the session ended (≤ hold); 0 = release everything. */
+  settleAmount?: number;
+  settleRequestedAt?: string;
+  settleAttempts?: number;
+  settleError?: string;
+  /** Set when a gateway reported something that needs an admin (amount or currency mismatch). */
+  reviewNote?: string;
+  /** Admin view: what can still be refunded. */
+  refundable?: number;
+  refunds?: PaymentRefund[];
+}
+
+export interface PaymentRefund {
+  id: string;
+  amount: number;
+  state: 'requested' | 'processing' | 'succeeded' | 'failed';
+  /** 'unused_prepayment' = the unused part of a prepaid (no-hold) payment, returned automatically. */
+  kind: 'refund' | 'unused_prepayment';
+  reason?: string;
+  error?: string;
+  createdAt: string;
 }
 
 export interface PaymentMethod {

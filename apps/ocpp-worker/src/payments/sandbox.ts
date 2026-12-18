@@ -98,7 +98,12 @@ export class SandboxGateway implements PaymentGateway {
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
-function page(status: number, title: string, body: string): Response {
+/**
+ * `returnOrigin`: the already-validated app origin the form's 303 redirects to. Browsers apply
+ * form-action to redirects after a form submission, so it must be listed next to 'self'.
+ */
+function page(status: number, title: string, body: string, returnOrigin?: string): Response {
+  const formAction = returnOrigin ? `'self' ${returnOrigin}` : "'self'";
   return new Response(
     `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)} · AChargeX sandbox</title>
@@ -112,7 +117,7 @@ button{flex:1;min-width:120px;border:0;border-radius:999px;padding:12px 16px;fon
       headers: {
         'Content-Type': 'text/html; charset=utf-8',
         'Cache-Control': 'no-store',
-        'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+        'Content-Security-Policy': `default-src 'none'; style-src 'unsafe-inline'; form-action ${formAction}; base-uri 'none'; frame-ancestors 'none'`,
         'Referrer-Policy': 'no-referrer',
         'X-Content-Type-Options': 'nosniff',
       },
@@ -142,7 +147,8 @@ export async function sandboxCheckout(
     return page(200, 'Sandbox checkout',
       `<h1>Sandbox checkout</h1><p class="muted">No real money moves. This page stands in for a payment gateway while none is chosen.</p>
 <div class="amt">₱${esc(fromCentavos(p.amount))}</div><p class="muted">Charging session ${esc(p.session.slice(0, 8))} · reference ${esc(p.ref)}</p>
-<form method="post"><button class="pay" name="outcome" value="paid">Pay ₱${esc(fromCentavos(p.amount))} (DEMO)</button><button class="fail" name="outcome" value="failed">Fail payment</button></form>${back}`);
+<form method="post"><button class="pay" name="outcome" value="paid">Pay ₱${esc(fromCentavos(p.amount))} (DEMO)</button><button class="fail" name="outcome" value="failed">Fail payment</button></form>${back}`,
+      new URL(p.ret).origin);
   }
   if (request.method !== 'POST') return page(405, 'Not allowed', '<h1>Not allowed</h1>');
 

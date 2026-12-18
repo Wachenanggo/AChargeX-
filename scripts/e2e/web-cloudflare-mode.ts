@@ -50,6 +50,12 @@ const offlineStation = {
 };
 
 // --- fake Worker state ---
+const ctlPayment: any = {
+  id: 'pay-ctl-0001-aaaa', userId: USER, sessionId: 'sess-ctl-1', provider: 'gcash', gateway: 'sandbox', state: 'captured', holdAmount: 200, capturedAmount: 48,
+  idempotencyKey: 'idem-ctl-0001', isDemo: true, createdAt: now, updatedAt: now, refundable: 48,
+  refunds: [{ id: 'rf-unused-1', kind: 'unused_prepayment', amount: 152, state: 'succeeded', createdAt: now }],
+};
+const ctlRefundBodies: any[] = [];
 let session: any = null;
 let vehicles: any[] = [];
 let payment: any = null;
@@ -177,6 +183,20 @@ const ctlCharger = { id: 'chg-ctl', stationId: 'stn-e2e-live', ocppIdentity: CTL
 function controlRoute(p: string, method: string, url: URL, body: any, send: (s: number, d: unknown) => Promise<void>) {
   if (p === '/api/control/overview') return send(200, { stations: { total: 1, approved: 1, pending: 0 }, chargers: { total: 1, online: 1, simulated: 0 }, connectors: { available: 1, charging: 0, faulted: 0, offline: 0 }, sessions: { active: 0, completed: 0, energyKwh: 0 }, alerts: 0 });
   if (p === '/api/control/alerts' || p === '/api/control/sessions') return send(200, []);
+  if (p === '/api/control/payments' && method === 'GET') return send(200, [ctlPayment]);
+  if (p === '/api/control/reconciliation') {
+    return send(200, [
+      { kind: 'settlement_retrying', paymentId: 'pay-retry-0001', gateway: 'sandbox', settlePhp: 30, attempts: 2, error: 'gateway timeout', isDemo: true, at: now },
+      { kind: 'paid_after_failure', paymentId: 'pay-late-0002', gateway: 'sandbox', note: 'paid after the session failed; return in full', isDemo: true, at: now },
+    ]);
+  }
+  if (p === `/api/control/payments/${ctlPayment.id}/refund` && method === 'POST') {
+    const b = body ?? {};
+    ctlRefundBodies.push(b);
+    ctlPayment.refundable = Math.round((ctlPayment.refundable - b.amount) * 100) / 100;
+    ctlPayment.refunds = [...ctlPayment.refunds, { id: 'rf-admin-1', kind: 'refund', amount: b.amount, state: 'requested', reason: b.reason, createdAt: now }];
+    return send(200, { created: true, refundId: 'rf-admin-1', state: 'requested', amount: b.amount, paymentState: 'captured' });
+  }
   if (p === '/api/control/chargers') return send(200, [{ ...ctlCharger, live: { connected: true, version: '1.6' }, station: { id: 'stn-e2e-live', name: 'Owner live station', city: 'Davao City', listingStatus: 'approved' }, connectors: [] }]);
   if (p === `/api/control/chargers/${CTL_ID}` && method === 'GET') {
     return send(200, {
@@ -457,6 +477,34 @@ async function setup(page: Page, as: 'driver' | 'owner' | 'admin' = 'driver') {
   check(ctlPolls >= 3, `Accepted shown only after polling the command (${ctlPolls} polls)`);
   await cp.screenshot({ path: `${OUT}/control-reset-accepted-1440.png` });
   check(realtime.get(cp)?.token === ADMIN_JWT, 'console Realtime channel joined with the admin token');
+
+  // Payments & reconciliation (migration 0012): new kinds, refunds column, two-step admin refund.
+  await cp.goto(`${APP}/control/payments`);
+  await cp.getByText('Settlement retrying').waitFor({ timeout: 10000 });
+  check(await cp.getByText('Paid after failure').isVisible(), 'reconciliation shows the new kinds (settlement retrying, paid after failure)');
+  check(await cp.getByText('unused prepayment · succeeded').isVisible(), 'payments table lists the unused prepayment refund');
+  await cp.getByRole('button', { name: 'Refund', exact: true }).click();
+  const amountBox = cp.getByLabel('Amount (PHP)');
+  await amountBox.fill('48.01');
+  check(await cp.getByText('Enter an amount between ₱0.01 and ₱48.00.').isVisible(), 'refund above the refundable amount is refused in the dialog');
+  await cp.getByRole('button', { name: 'Review refund' }).click();
+  check(ctlRefundBodies.length === 0 && !(await cp.getByText('Refunds cannot be undone.').isVisible()), 'an invalid refund cannot reach the confirmation step');
+  await amountBox.fill('5');
+  await cp.getByLabel('Reason (shown in the audit log)').fill('E2E goodwill');
+  await cp.getByRole('button', { name: 'Review refund' }).click();
+  await cp.getByText('Refunds cannot be undone.').waitFor({ timeout: 5000 });
+  check(ctlRefundBodies.length === 0, 'nothing is sent before the admin confirms');
+  await cp.waitForTimeout(400); // dialog fade-in
+  await cp.screenshot({ path: `${OUT}/control-refund-confirm-1440.png` });
+  await cp.getByRole('button', { name: 'Refund ₱5.00' }).click();
+  await cp.getByText('Refund of ₱5.00 queued with the payment provider.').waitFor({ timeout: 5000 });
+  const rb = ctlRefundBodies[0];
+  check(ctlRefundBodies.length === 1 && rb.amount === 5 && rb.reason === 'E2E goodwill' && typeof rb.idempotencyKey === 'string' && rb.idempotencyKey.length >= 8,
+    'confirmed refund sent once with amount, reason and an idempotency key');
+  check(adminCalls().some((c) => c.method === 'POST' && c.path === `/api/control/payments/${ctlPayment.id}/refund`), 'refund sent to the Worker with the admin token');
+  await cp.getByText('refund · requested').waitFor({ timeout: 5000 });
+  check(true, 'the queued refund appears in the table after reload');
+  await cp.screenshot({ path: `${OUT}/control-payments-1440.png`, fullPage: true });
   const controlOnNode = nodeHits.filter((p) => /^\/api\/(control|stations)/.test(p));
   check(controlOnNode.length === 0, `no Control call went to Node (node hits: ${[...new Set(nodeHits)].join(', ') || 'none'})`);
   check(errors.length === 0, `no page errors in the control phase ${errors.join(' | ')}`);
