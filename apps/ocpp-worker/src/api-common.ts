@@ -96,13 +96,15 @@ export async function rest(env: Env, path: string, opts: { jwt?: string; method?
   const err = (data ?? {}) as { code?: string; message?: string };
   const code = String(err.code ?? '');
   // Messages raised by our own functions are written for customers; anything else stays generic.
-  const ours = /^(28000|42501|55000|22023|54000|P0002)$/.test(code);
+  const ours = /^(28000|42501|55000|22023|54000|P0002|23505)$/.test(code);
   const msg = ours && typeof err.message === 'string' ? err.message.slice(0, 200) : undefined;
   if (res.status === 401 || code === 'PGRST301' || code === 'PGRST303') throw new ApiError(401, 'Your sign-in has expired. Sign in again.', 'unauthenticated');
   if (code === '28000') throw new ApiError(401, msg ?? 'Sign in to continue.', 'unauthenticated');
   if (code === '42501') throw new ApiError(403, msg ?? 'Not allowed.', 'forbidden');
   if (code === 'P0002') throw new ApiError(404, msg ?? 'Not found.', 'not_found');
   if (code === '55000') throw new ApiError(409, msg ?? 'Not possible right now.', 'conflict');
+  // Our own unique-rule messages are shown; Postgres' "duplicate key …" text (constraint names) is not.
+  if (code === '23505') throw new ApiError(409, msg && !msg.startsWith('duplicate key') ? msg : 'Already exists.', 'conflict');
   if (code === '22023') throw new ApiError(400, msg ?? 'Invalid request.', 'invalid');
   if (code === '54000') throw new ApiError(429, msg ?? 'Too many attempts. Wait a minute.', 'rate_limited');
   if (res.status >= 500) throw new ApiError(503, 'Charging service is temporarily unavailable. Try again shortly.', 'db_unavailable');
@@ -195,6 +197,8 @@ export function mapSession(r: Json): Json {
     stoppedAt: opt(r.stopped_at),
     stopReason: opt(r.stop_reason),
     isSimulated: Boolean(r.is_simulated),
+    startMode: r.start_mode === 'card' ? 'card' : undefined,
+    cardTapExpiresAt: r.start_mode === 'card' ? opt(r.card_tap_expires_at) : undefined,
     isDemoPayment: r.payment ? Boolean((r.payment as Json).is_demo) : undefined,
     createdAt: r.created_at,
     error: opt(r.error),

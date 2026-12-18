@@ -164,6 +164,9 @@ async function startSession(env: Env, request: Request, caller: Caller): Promise
   const key = typeof body.idempotencyKey === 'string' ? body.idempotencyKey : '';
   // Where the checkout sends the customer back; "{sessionId}" is filled in once the session exists.
   const returnTemplate = typeof body.returnUrl === 'string' && body.returnUrl.length <= 300 ? body.returnUrl : '';
+  // "Tap my card" (migration 0013): wait for the driver's RFID card instead of sending RemoteStart.
+  const cardId = body.startMode === 'card' ? (typeof body.idTagId === 'string' && UUID.test(body.idTagId) ? body.idTagId : null) : undefined;
+  if (cardId === null) throw new ApiError(400, 'Choose a linked card to tap.', 'invalid');
   if (!connectorId) throw new ApiError(400, 'connectorId is required.', 'invalid');
   if (limitPhp === null) throw new ApiError(400, 'Charging limit must be between PHP 1 and PHP 1500.', 'invalid');
   if (!/^[A-Za-z0-9_-]{8,64}$/.test(key)) throw new ApiError(400, 'idempotencyKey is required.', 'invalid');
@@ -181,10 +184,19 @@ async function startSession(env: Env, request: Request, caller: Caller): Promise
   } else if (r.created === true && r.state === 'starting') {
     const identity = String(r.chargerIdentity);
     let sent: { ok: boolean; detail?: string };
-    try {
-      sent = await chargerStub(env, identity).remoteStart(sessionId, String(r.idTag), Number(r.ocppConnectorId));
-    } catch {
-      sent = { ok: false, detail: 'Charger connection unavailable' };
+    if (cardId) {
+      try {
+        await rest(env, 'rpc/cf_session_arm_card', { jwt: caller.jwt, method: 'POST', body: { p_token: env.OCPP_LOOKUP_TOKEN, p_session_id: sessionId, p_id_tag_id: cardId } });
+        sent = { ok: true };
+      } catch (e) {
+        sent = { ok: false, detail: e instanceof ApiError ? e.message.slice(0, 200) : 'Card could not be armed' };
+      }
+    } else {
+      try {
+        sent = await chargerStub(env, identity).remoteStart(sessionId, String(r.idTag), Number(r.ocppConnectorId));
+      } catch {
+        sent = { ok: false, detail: 'Charger connection unavailable' };
+      }
     }
     if (!sent.ok) {
       // Fail the session and release the hold; never leave it 'starting' with nothing sent.
@@ -316,6 +328,29 @@ async function route(request: Request, env: Env, path: string): Promise<unknown>
     if (!UUID.test(p[1])) throw new ApiError(404, 'Vehicle not found.', 'not_found');
     if (m === 'DELETE') return rest(env, 'rpc/cf_vehicle_delete', { jwt: c.jwt, method: 'POST', body: { p_vehicle_id: p[1] } });
     return rest(env, 'rpc/cf_vehicle_update', { jwt: c.jwt, method: 'POST', body: { p_vehicle_id: p[1], p_patch: await readJsonBody(request, 4096) } });
+  }
+  // RFID cards (migration 0013): Worker token + the caller's JWT; RLS lets a driver read only their own.
+  if (path === '/api/id-tags' && (m === 'GET' || m === 'POST')) {
+    const c = requireCaller(request);
+    if (m === 'GET') return rest(env, 'rpc/cf_id_tags', { jwt: c.jwt, method: 'POST', body: { p_token: env.OCPP_LOOKUP_TOKEN } });
+    const b = (await readJsonBody(request, 1024)) as Json;
+    return rest(env, 'rpc/cf_id_tag_add', {
+      jwt: c.jwt, method: 'POST',
+      body: { p_token: env.OCPP_LOOKUP_TOKEN, p_tag: typeof b.tag === 'string' ? b.tag.slice(0, 64) : '', p_label: typeof b.label === 'string' ? b.label.slice(0, 80) : null },
+    });
+  }
+  p = path.match(/^\/api\/id-tags\/([^/]+)$/);
+  if (p && (m === 'PATCH' || m === 'DELETE')) {
+    const c = requireCaller(request);
+    if (!UUID.test(p[1])) throw new ApiError(404, 'Card not found.', 'not_found');
+    if (m === 'DELETE') return rest(env, 'rpc/cf_id_tag_delete', { jwt: c.jwt, method: 'POST', body: { p_token: env.OCPP_LOOKUP_TOKEN, p_id: p[1] } });
+    const b = (await readJsonBody(request, 1024)) as Json;
+    const status = b.status === 'active' || b.status === 'blocked' ? b.status : null;
+    if (b.status !== undefined && !status) throw new ApiError(400, 'status must be active or blocked.', 'invalid');
+    return rest(env, 'rpc/cf_id_tag_update', {
+      jwt: c.jwt, method: 'POST',
+      body: { p_token: env.OCPP_LOOKUP_TOKEN, p_id: p[1], p_status: status, p_label: typeof b.label === 'string' ? b.label.slice(0, 80) : null },
+    });
   }
   if (path === '/api/payments' && m === 'GET') {
     const c = requireCaller(request);

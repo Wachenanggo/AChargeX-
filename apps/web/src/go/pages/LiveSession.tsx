@@ -96,6 +96,9 @@ export default function LiveSession() {
   const waiting = s.state === 'authorizing' || s.state === 'authorized' || s.state === 'starting';
   // Gateway methods: the session waits for the signed payment confirmation before the charger is asked to start.
   const awaitingPayment = s.state === 'authorizing';
+  // "Tap my card" (migration 0013): the hold is in place and the charger waits for the driver's RFID card.
+  const awaitingCard = s.state === 'starting' && s.startMode === 'card';
+  const tapLeftS = awaitingCard && s.cardTapExpiresAt ? Math.max(0, Math.round((Date.parse(s.cardTapExpiresAt) - now) / 1000)) : 0;
   const checkoutUrl = d?.payment?.checkoutUrl;
 
   return (
@@ -103,7 +106,7 @@ export default function LiveSession() {
       <div className="mx-4 flex items-start justify-between rounded-[16px] bg-ax-navy-card px-4 py-3.5">
         <span className="flex min-w-0 flex-col gap-0.5">
           <span className={cx('text-[11px] font-bold tracking-[1.4px]', failed ? 'text-ax-deal' : 'text-ax-green')}>
-            {awaitingPayment ? 'WAITING FOR PAYMENT' : waiting ? 'CONNECTING TO CHARGER' : s.state === 'charging' ? 'CHARGING IN PROGRESS' : s.state === 'stopping' ? 'STOPPING' : failed ? 'SESSION NOT STARTED' : s.state.toUpperCase()}
+            {awaitingPayment ? 'WAITING FOR PAYMENT' : awaitingCard ? 'TAP YOUR CARD' : waiting ? 'CONNECTING TO CHARGER' : s.state === 'charging' ? 'CHARGING IN PROGRESS' : s.state === 'stopping' ? 'STOPPING' : failed ? 'SESSION NOT STARTED' : s.state.toUpperCase()}
           </span>
           <span className="truncate text-[16px] font-semibold">{d?.station?.name}</span>
           <span className="num truncate text-[12px] text-ax-navy-sub">
@@ -135,12 +138,21 @@ export default function LiveSession() {
       ) : (
         <>
           <div className="flex justify-center py-3">
-            <ProgressRing fraction={waiting ? 0 : frac} size={290} label={awaitingPayment ? 'Waiting for payment' : waiting ? 'Waiting for charger' : `${Math.round(frac * 100)} percent of the ${formatPhp(s.limitPhp)} limit used`}>
+            <ProgressRing fraction={waiting ? 0 : frac} size={290} label={awaitingPayment ? 'Waiting for payment' : awaitingCard ? 'Waiting for your card' : waiting ? 'Waiting for charger' : `${Math.round(frac * 100)} percent of the ${formatPhp(s.limitPhp)} limit used`}>
               {awaitingPayment ? (
                 <>
                   <CreditCard className="h-7 w-7 text-ax-green" aria-hidden />
                   <span className="mt-2 max-w-[180px] text-center text-[13px] text-ax-navy-sub">
                     Waiting for your {formatPhp(s.limitPhp)} payment. The charger starts once the payment is confirmed.
+                  </span>
+                </>
+              ) : awaitingCard ? (
+                <>
+                  <CreditCard className="h-7 w-7 text-ax-green" aria-hidden />
+                  <span className="mt-2 max-w-[190px] text-center text-[13px] text-ax-navy-sub">
+                    {tapLeftS > 0
+                      ? `Tap your card on the charger within ${Math.floor(tapLeftS / 60)}:${String(tapLeftS % 60).padStart(2, '0')}. Plug in first.`
+                      : 'Time is up. This session will be cancelled and the hold released.'}
                   </span>
                 </>
               ) : waiting ? (
@@ -186,6 +198,8 @@ export default function LiveSession() {
                   'Waiting for final meter reading…'
                 ) : awaitingPayment ? (
                   'Waiting for payment…'
+                ) : awaitingCard ? (
+                  'Waiting for your card…'
                 ) : (
                   'Preparing…'
                 )}

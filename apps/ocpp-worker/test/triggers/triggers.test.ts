@@ -96,7 +96,11 @@ describe('tzi-OCTT trigger API (test-only)', () => {
     expect((await post('/1.6/CF-TEST-OCTT-16-SP1/data-transfer', {})).status).toBe(501);
     expect((await post('/2.0.1/CF-TEST-OCTT-201/call/Reset', {})).status).toBe(501);
     expect((await post('/set-basic-auth-password', { station_id: 'CF-TEST-OCTT-16-SP1', password: 'x' })).status).toBe(501);
-    expect((await post('/create-token', { token_id: 'X', status: 'Blocked' })).status).toBe(501);
+    // create-token stores a test card through the database (0013): bad input 400; with no
+    // database configured it reports failure (502), never a fake success.
+    expect((await post('/create-token', { token_id: 'X', status: 'Blocked' })).status).toBe(400);
+    expect((await post('/create-token', { token_id: 'AABBCC01', status: 'Weird' })).status).toBe(400);
+    expect((await post('/create-token', { token_id: 'AABBCC01', status: 'Blocked' })).status).toBe(502);
     const arr = await SELF.fetch(`${base()}/1.6/CF-TEST-OCTT-16-SP1/reset`, { method: 'POST', body: '[1]' });
     expect(arr.status).toBe(400);
     const big = await SELF.fetch(`${base()}/1.6/CF-TEST-OCTT-16-SP1/reset`, { method: 'POST', body: JSON.stringify({ x: 'a'.repeat(17_000) }) });

@@ -157,6 +157,10 @@ export interface ChargingSession {
   startedAt?: string;
   stoppedAt?: string;
   stopReason?: string;
+  /** 'card': waiting for the driver's RFID card instead of a remote start (migration 0013). */
+  startMode?: 'card';
+  /** Card mode: the card must be tapped before this time. */
+  cardTapExpiresAt?: string;
   isSimulated: boolean;
   /**
    * Paid with the DEMO method (no real money), also possible on a real charger
@@ -208,6 +212,19 @@ export interface PaymentTransaction {
   /** Admin view: what can still be refunded. */
   refundable?: number;
   refunds?: PaymentRefund[];
+}
+
+/** An RFID card linked to a driver account (Cloudflare backend, migration 0013). */
+export interface IdTag {
+  id: string;
+  /** The card number as the charger reports it (upper case, no separators). */
+  tag: string;
+  label?: string;
+  status: 'active' | 'blocked' | 'expired';
+  expiresAt?: string;
+  /** Conformance test card: works only on CF-TEST chargers. */
+  isTest?: boolean;
+  createdAt: string;
 }
 
 export interface PaymentRefund {

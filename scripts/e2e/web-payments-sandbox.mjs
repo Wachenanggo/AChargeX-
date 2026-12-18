@@ -137,6 +137,41 @@ try {
     check(over <= 0, `receipt has no horizontal overflow at ${w} px (${over})`);
     await page.screenshot({ path: `${OUT}/pay-receipt-${w}.png`, fullPage: true });
   }
+
+  // RFID card (migration 0013): link it in Account, start with "Tap my card", tap on the charger.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${APP}/account`);
+  await page.getByText('Charging cards').waitFor({ timeout: 15000 });
+  await page.getByLabel('Card number').fill('04 e2 e2 02');
+  await page.getByLabel('Name (optional)').fill('Blue card');
+  await page.getByRole('button', { name: 'Link card' }).click();
+  await page.getByText('•••• E202 · Active').waitFor({ timeout: 10000 });
+  check(!(await page.textContent('body'))?.includes('04E2E202'), 'linked card shown by its last 4 characters only');
+  await page.screenshot({ path: `${OUT}/cards-account-390.png`, fullPage: true });
+  await page.goto(`${APP}/charge/${st.connectorId}`);
+  await page.getByRole('radio', { name: /DEMO payment/ }).click();
+  const tap = page.getByRole('radio', { name: /Tap my card · Blue card/ });
+  await tap.waitFor({ timeout: 10000 });
+  check(true, 'charge setup offers "Tap my card" with the DEMO hold');
+  await tap.click();
+  await page.getByRole('radio', { name: /^₱200/ }).first().click();
+  await page.getByRole('checkbox').check();
+  await page.screenshot({ path: `${OUT}/cards-setup-390.png`, fullPage: true });
+  await page.getByRole('button', { name: /Authorize ₱200 & start/ }).click();
+  await page.waitForURL(/\/session\//, { timeout: 15000 });
+  await page.getByText('TAP YOUR CARD', { exact: true }).waitFor({ timeout: 10000 });
+  check(await page.getByText(/Tap your card on the charger within [45]:\d\d/).isVisible(), 'live page asks for the card with a countdown');
+  check(!(await cp.nextCall('RemoteStartTransaction', 800)), 'no RemoteStart while waiting for the card');
+  await page.screenshot({ path: `${OUT}/cards-live-390.png`, fullPage: true });
+  const ta = await cp.send('Authorize', { idTag: '04E2E202' });
+  check(ta[2]?.idTagInfo?.status === 'Accepted', 'tap → Authorize Accepted');
+  const ctx2 = await cp.send('StartTransaction', { connectorId: 1, idTag: '04E2E202', meterStart: 10000, timestamp: new Date().toISOString() });
+  check(ctx2[2]?.idTagInfo?.status === 'Accepted', 'StartTransaction with the card → Accepted');
+  await page.getByText('CHARGING IN PROGRESS').waitFor({ timeout: 20000 });
+  check(true, 'live page switches to CHARGING after the tap');
+  await cp.send('StopTransaction', { transactionId: ctx2[2].transactionId, meterStop: 10500, timestamp: new Date().toISOString(), reason: 'Local' });
+  await page.getByText('Charging complete').waitFor({ timeout: 20000 });
+  check(/12\.00/.test((await page.textContent('body')) ?? ''), 'card session receipt: 0.5 kWh × ₱24 = ₱12.00');
   check(errors.length === 0, `no page errors (${errors.join(' | ')})`);
 } catch (e) {
   check(false, `flow aborted: ${e.message}`);

@@ -19,6 +19,7 @@ export function paymentJobsEnabled(env: Env): boolean {
 
 export interface JobReport {
   ran: boolean;
+  cardSweep?: unknown;
   sweep?: Record<string, unknown>;
   settled: number;
   settleFailed: number;
@@ -43,6 +44,10 @@ export async function runPaymentJobs(env: Env): Promise<JobReport> {
   const sweep = await registryRpc(env, 'ocpp_worker_payment_sweep', {});
   if (sweep.ok) report.sweep = sweep.result;
   else report.errors.push(`sweep: ${sweep.detail}`);
+  // Armed "tap my card" sessions (0013) not tapped within 5 minutes: failed, DEMO hold voided.
+  const cards = await registryRpc(env, 'ocpp_worker_card_sweep', {});
+  if (cards.ok) report.cardSweep = cards.result;
+  else report.errors.push(`card_sweep: ${cards.detail}`);
 
   const due = await registryRpcList(env, 'ocpp_worker_settlements_due', { p_limit: 20 });
   if (!due.ok) report.errors.push(`settlements_due: ${due.detail}`);

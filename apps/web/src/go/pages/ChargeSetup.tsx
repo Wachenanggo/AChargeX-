@@ -1,13 +1,16 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Info, ShieldCheck, Check, Calculator } from 'lucide-react';
+import type { IdTag } from '@achargex/shared';
 import { LIMIT_OPTIONS, kwhForLimit, canStartCharging, CONNECTOR_LABEL, FULL_CHARGE_CAP_PHP, ESTIMATE_CHARGING_EFFICIENCY, normalizeChargeLimit, estimateBatteryBudget, type ChargingSession } from '@achargex/shared';
 import { Button, Card, DemoBadge, Notice, EmptyState } from '../../ui';
 import { EmptyArt } from '../../assets/illustrations';
 import { useGo } from '../data';
 import { api, idempotencyKey } from '../../lib/api';
 import { formatPhp, cx } from '../../lib/format';
-import { APP_URL } from '../../lib/config';
+import { APP_URL, CHARGING_API_URL } from '../../lib/config';
+import { cardEnding } from '../RfidCards';
+import { useAuth } from '../../auth/AuthProvider';
 import { Page } from '../GoLayout';
 import { Header } from './StationDetails';
 
@@ -35,6 +38,15 @@ export default function ChargeSetup() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string>();
   const key = useRef(idempotencyKey());
+  // RFID cards (Cloudflare backend, migration 0013). A card start needs a hold already in place,
+  // so it is offered with the DEMO hold only; gateway payments start remotely once paid.
+  const { user } = useAuth();
+  const [cards, setCards] = useState<IdTag[]>([]);
+  const [cardId, setCardId] = useState<string>();
+  useEffect(() => {
+    if (!CHARGING_API_URL || !user || user.role === 'guest' || offline) return;
+    api<IdTag[]>('/api/id-tags').then((l) => setCards(l.filter((c) => c.status === 'active' && (!c.isTest || !!station?.testOnly)))).catch(() => setCards([]));
+  }, [user, offline, station?.testOnly]);
 
   const presetLimit = LIMIT_OPTIONS.find((l) => l.id === limitId);
   const normalizedLimit = normalizeChargeLimit(limitId === 'custom' ? customAmount : presetLimit!.amountPhp);
@@ -43,6 +55,8 @@ export default function ChargeSetup() {
   const batteryKwh = selectedVehicle?.batteryKwh ?? 0;
   const estimate = estimateBatteryBudget(batteryKwh, Number(currentSoc), Number(targetSoc), tariff?.pricePerKwh ?? 0);
   const chosen = usable.find((p) => p.id === (provider ?? usable[0]?.id));
+  const cardOk = chosen?.id === 'demo' && cards.length > 0;
+  const tapCard = cardOk ? cards.find((c) => c.id === cardId) : undefined;
   const elig = useMemo(() => (station && connector ? canStartCharging(station, charger, connector) : { ok: false as const, reason: 'Connector not found' }), [station, charger, connector]);
 
   if (!station || !connector || !tariff) {
@@ -61,7 +75,10 @@ export default function ChargeSetup() {
       const s = await api<ChargingSession & { checkoutUrl?: string }>('/api/sessions', {
         method: 'POST',
         // Gateway methods: the checkout sends the customer back to this session ({sessionId} is filled in by the server).
-        body: { connectorId, limitPhp: limitAmount, provider: chosen?.id, idempotencyKey: key.current, returnUrl: `${APP_URL}/session/{sessionId}` },
+        body: {
+          connectorId, limitPhp: limitAmount, provider: chosen?.id, idempotencyKey: key.current, returnUrl: `${APP_URL}/session/{sessionId}`,
+          ...(tapCard ? { startMode: 'card', idTagId: tapCard.id } : {}),
+        },
       });
       if (s.state === 'authorizing' && s.checkoutUrl) {
         // Leave for the gateway's checkout. Coming back (or Back) lands on the live session, which shows the payment state.
@@ -241,6 +258,26 @@ export default function ChargeSetup() {
           ))}
           <p className="text-[12px] text-ax-muted">GCash, Maya, cards and QR Ph appear here once the operator enables them.</p>
         </div>
+
+        {cardOk && (
+          <>
+            <h3 className="eyebrow mt-6">Start with</h3>
+            <div className="mt-3 flex flex-col gap-2" role="radiogroup" aria-label="Start with">
+              {[
+                { id: undefined as string | undefined, title: 'The app', sub: 'The charger starts as soon as you press start' },
+                ...cards.map((c) => ({ id: c.id as string | undefined, title: `Tap my card · ${c.label ?? 'Charging card'}`, sub: `${cardEnding(c)} · tap it on the charger within 5 minutes` })),
+              ].map((o) => (
+                <button key={o.id ?? 'app'} type="button" role="radio" aria-checked={cardId === o.id} onClick={() => setCardId(o.id)}
+                  className={cx('flex items-center gap-3 rounded-[16px] border bg-white p-3.5 text-left', cardId === o.id ? 'border-ax-green ring-2 ring-ax-green/25' : 'border-ax-border')}>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[14px] font-semibold">{o.title}</span>
+                    <span className="block text-[12px] text-ax-muted">{o.sub}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </>
+        )}
 
         <div className="mt-5 flex gap-2.5 rounded-[16px] bg-ax-surface p-3.5 text-[13px] leading-relaxed text-ax-muted">
           <Info className="mt-0.5 h-4 w-4 shrink-0 text-ax-navy" aria-hidden />

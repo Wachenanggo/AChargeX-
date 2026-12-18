@@ -59,7 +59,7 @@ update public.profiles set role = 'admin' where id = '0e2e0000-0000-4000-8000-00
 update public.profiles set role = 'operator' where id = '0e2e0000-0000-4000-8000-00000000000c';
 -- Payments (0012), local test database only: the sandbox gateway on, DEMO allowed on this live test charger.
 update ocpp_private.payment_gateways set enabled = true where gateway = 'sandbox';
-insert into ocpp_private.billing_settings (singleton, allow_demo_on_live) values (true, true) on conflict (singleton) do update set allow_demo_on_live = true;
+insert into ocpp_private.billing_settings (singleton, allow_demo_on_live, max_starts_per_min) values (true, true, 30) on conflict (singleton) do update set allow_demo_on_live = true, max_starts_per_min = 30;
 notify pgrst, 'reload schema';"
 
 cat > "$S/pgrst.conf" <<EOF

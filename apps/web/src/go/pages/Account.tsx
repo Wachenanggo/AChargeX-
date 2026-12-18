@@ -8,6 +8,8 @@ import { useAuth } from '../../auth/AuthProvider';
 import { useGo } from '../data';
 import { Page } from '../GoLayout';
 import { cx } from '../../lib/format';
+import { CHARGING_API_URL } from '../../lib/config';
+import { RfidCards } from '../RfidCards';
 
 const DEMO_ROLES: Role[] = ['driver', 'owner', 'operator', 'admin'];
 const STAFF: Role[] = ['owner', 'operator', 'admin', 'super_admin'];
@@ -39,6 +41,9 @@ export default function Account() {
         {user && can(user.role, 'control:view') && <Row to="/control" icon={<Gauge className="h-5 w-5" />} label="AChargeX Control" sub="Chargers, sessions and operations" />}
         {user && !can(user.role, 'network:manage_own_stations') && user.role !== 'guest' && <Row to="/network" icon={<Building2 className="h-5 w-5" />} label="Own a charger?" sub="List it on AChargeX Network" />}
       </Card>
+
+      {/* RFID cards exist on the Cloudflare backend only (migration 0013). */}
+      {CHARGING_API_URL && user && user.role !== 'guest' && !offline && <RfidCards />}
 
       {mode === 'demo' && (
         <>

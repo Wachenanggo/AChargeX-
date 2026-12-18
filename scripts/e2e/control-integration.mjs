@@ -323,6 +323,41 @@ const s3 = r.data;
 await fetch(s3.checkoutUrl, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'outcome=failed', redirect: 'manual' });
 d = await detailOf(s3.id);
 check(d?.session?.state === 'cancelled' && d.payment?.state === 'failed', `failed payment → session cancelled (${d?.session?.state}/${d?.payment?.state})`);
+// 10. RFID cards (migration 0013): a card alone never starts; "tap my card" with a DEMO hold does.
+r = await call('driver', 'POST', '/api/id-tags', { tag: '04:e2:e2:01', label: 'E2E card' });
+const card = r.data;
+check(r.status === 200 && card.tag === '04E2E201' && card.created === true, `driver links a card (${r.status})`);
+r = await call('owner', 'POST', '/api/id-tags', { tag: '04E2E201' });
+check(r.status === 409, `another account cannot link the same card (${r.status})`);
+let a = await cp2.send('Authorize', { idTag: '04e2e201' });
+check(a[2]?.idTagInfo?.status === 'Invalid', 'the card alone on a live charger → Invalid');
+r = await call('driver', 'POST', '/api/sessions', { connectorId, limitPhp: 100, provider: 'demo', idempotencyKey: 'e2e-card-0001', startMode: 'card', idTagId: card.id });
+const cs = r.data;
+check(r.status === 200 && cs.state === 'starting' && cs.startMode === 'card' && !!cs.cardTapExpiresAt && !JSON.stringify(cs).includes('04E2E201'),
+  `tap my card: session waits for the card, card number not echoed (${r.status} ${cs?.state})`);
+check(!(await cp2.nextCall('RemoteStartTransaction', 800)), 'no RemoteStart for a card start');
+a = await cp2.send('Authorize', { idTag: '04e2e201' });
+check(a[2]?.idTagInfo?.status === 'Accepted', 'tap → Authorize Accepted');
+const cstx = await cp2.send('StartTransaction', { connectorId: 1, idTag: '04E2E201', meterStart: 5000, timestamp: new Date().toISOString() });
+check(cstx[2]?.idTagInfo?.status === 'Accepted', 'StartTransaction with the card → Accepted');
+d = await detailOf(cs.id);
+check(d?.session?.state === 'charging', `the armed session is charging (${d?.session?.state})`);
+r = await call('driver', 'DELETE', `/api/id-tags/${card.id}`);
+check(r.status === 409, `a card in use cannot be removed (${r.status})`);
+await cp2.send('StopTransaction', { transactionId: cstx[2].transactionId, meterStop: 6000, timestamp: new Date().toISOString(), reason: 'Local' });
+d = await detailOf(cs.id);
+check(d?.session?.state === 'completed' && d.payment?.state === 'captured' && d.payment.capturedAmount === 24, `card session settled from the meter: ₱24.00 captured (${d?.payment?.state} ${d?.payment?.capturedAmount})`);
+r = await call('driver', 'PATCH', `/api/id-tags/${card.id}`, { status: 'blocked' });
+check(r.status === 200 && r.data.status === 'blocked', 'driver blocks the card');
+a = await cp2.send('Authorize', { idTag: '04E2E201' });
+check(a[2]?.idTagInfo?.status === 'Blocked', 'blocked card → Authorize Blocked');
+r = await call('driver', 'POST', '/api/sessions', { connectorId, limitPhp: 100, provider: 'demo', idempotencyKey: 'e2e-card-0002', startMode: 'card', idTagId: card.id });
+check(r.status === 200 && r.data.state === 'failed' && !(await cp2.nextCall('RemoteStartTransaction', 800)), `blocked card cannot arm a session: failed, hold released, no RemoteStart (${r.data?.state})`);
+r = await call('driver', 'GET', '/api/id-tags');
+check(r.status === 200 && r.data.length === 1, 'driver lists their card');
+r = await call('owner', 'GET', '/api/id-tags');
+check(r.status === 200 && r.data.length === 0, 'another account sees none');
+
 cp2.close();
 if (process.env.E2E_STATE) {
   const { writeFileSync } = await import('node:fs');

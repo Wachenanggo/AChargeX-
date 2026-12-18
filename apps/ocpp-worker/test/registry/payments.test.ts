@@ -212,6 +212,7 @@ describe('sandbox checkout page', () => {
 describe('payment jobs', () => {
   it('sweep, settle through the adapter, report a missing adapter as a failure, run refunds', async () => {
     sb('POST', '/rest/v1/rpc/ocpp_worker_payment_sweep', { cancelled: 1, failed: 0 }, { body: withToken });
+    sb('POST', '/rest/v1/rpc/ocpp_worker_card_sweep', { expired: 0 }, { body: withToken });
     sb('POST', '/rest/v1/rpc/ocpp_worker_settlements_due', [
       { paymentId: 'p-sbx', gateway: 'sandbox', providerRef: 'sbx_ref_j1', hold: 100, amount: 40, supportsHold: false, attempt: 1 },
       { paymentId: 'p-live', gateway: 'paymongo', providerRef: 'pm_ref_j2', hold: 200, amount: 0, supportsHold: true, attempt: 3 },
