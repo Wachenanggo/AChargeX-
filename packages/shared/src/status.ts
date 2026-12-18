@@ -40,13 +40,14 @@ export const TONE_LABEL: Record<StatusTone, string> = {
  * Demo/simulated stations are allowed only through the simulator path.
  */
 export function canStartCharging(
-  station: Pick<Station, 'listingStatus'>,
+  station: Pick<Station, 'listingStatus'> & Pick<Partial<Station>, 'testOnly'>,
   charger: Pick<Charger, 'commissioned' | 'connected'> | undefined,
   connector: Pick<Connector, 'status'>,
 ): { ok: true } | { ok: false; reason: string } {
-  if (station.listingStatus !== 'approved') return { ok: false, reason: 'Station is not approved for charging yet.' };
+  // A DEMO test station (testOnly) stays draft and uncommissioned; the server still checks everything else.
+  if (station.listingStatus !== 'approved' && !station.testOnly) return { ok: false, reason: 'Station is not approved for charging yet.' };
   if (!charger) return { ok: false, reason: 'Charger not found.' };
-  if (!charger.commissioned) return { ok: false, reason: 'Charger has not been commissioned.' };
+  if (!charger.commissioned && !station.testOnly) return { ok: false, reason: 'Charger has not been commissioned.' };
   if (!charger.connected) return { ok: false, reason: 'Charger is offline.' };
   if (connector.status !== 'Available') {
     return { ok: false, reason: `Connector is ${TONE_LABEL[connectorTone(connector.status)].toLowerCase()}.` };

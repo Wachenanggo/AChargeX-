@@ -109,7 +109,7 @@ export default function LiveSession() {
             {d?.connector?.label} · {d?.connector && CONNECTOR_LABEL[d.connector.type]}
           </span>
         </span>
-        {s.isSimulated && <DemoBadge dark />}
+        {(s.isSimulated || s.isDemoPayment || d?.payment?.isDemo) && <DemoBadge dark />}
       </div>
 
       {failed ? (
@@ -274,7 +274,7 @@ function Receipt({ d }: { d: Detail }) {
         </div>
 
         <section className="relative mt-6 overflow-hidden rounded-[22px] border border-ax-border bg-white" aria-label="Receipt">
-          {s.isSimulated && (
+          {(s.isSimulated || s.isDemoPayment || d.payment?.isDemo) && (
             <div className="bg-ax-navy px-4 py-2 text-center text-[11px] font-bold tracking-[1.2px] text-white">DEMO RECEIPT · NO REAL PAYMENT WAS MADE</div>
           )}
           <div className="p-5">

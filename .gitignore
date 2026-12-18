@@ -14,3 +14,4 @@ apps/web/ios/
 .DS_Store
 .dev.vars
 .wrangler/
+e2e-shots/

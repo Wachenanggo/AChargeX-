@@ -90,6 +90,12 @@ export interface Station {
   source: DataSource;
   updatedAt: string;
   photoUrl?: string;
+  /**
+   * DEMO test station shown only to the configured test account (Cloudflare
+   * backend, supabase 0006). Never listed publicly; the database decides
+   * whether a start is allowed.
+   */
+  testOnly?: boolean;
 }
 
 export interface StationWithDetail extends Station {
@@ -152,6 +158,11 @@ export interface ChargingSession {
   stoppedAt?: string;
   stopReason?: string;
   isSimulated: boolean;
+  /**
+   * Paid with the DEMO method (no real money), also possible on a real charger
+   * (CF-TEST test charger or an owner's DEMO pilot). Set by the Cloudflare API.
+   */
+  isDemoPayment?: boolean;
   createdAt: string;
   error?: string;
 }

@@ -66,7 +66,7 @@ export default function Sessions() {
                 </span>
                 <span className="flex flex-col items-end gap-1">
                   <span className="num text-[15px] font-bold">{formatPhp(s.costPhp)}</span>
-                  {s.isSimulated && <DemoBadge />}
+                  {(s.isSimulated || s.isDemoPayment) && <DemoBadge />}
                 </span>
                 <ChevronRight className="h-4 w-4 text-ax-muted" aria-hidden />
               </Link>

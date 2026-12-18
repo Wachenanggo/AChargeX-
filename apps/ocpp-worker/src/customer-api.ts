@@ -168,6 +168,7 @@ export function mapSession(r: Json): Json {
     stoppedAt: opt(r.stopped_at),
     stopReason: opt(r.stop_reason),
     isSimulated: Boolean(r.is_simulated),
+    isDemoPayment: r.payment ? Boolean((r.payment as Json).is_demo) : undefined,
     createdAt: r.created_at,
     error: opt(r.error),
   };
@@ -377,7 +378,7 @@ async function route(request: Request, env: Env, path: string): Promise<unknown>
   }
   if (path === '/api/sessions' && m === 'GET') {
     const c = requireCaller(request);
-    const rows = (await rest(env, `charging_sessions?user_id=eq.${c.userId}&order=created_at.desc&limit=100`, { jwt: c.jwt })) as Json[];
+    const rows = (await rest(env, `charging_sessions?user_id=eq.${c.userId}&select=*,payment:payment_transactions!sessions_payment_fk(is_demo)&order=created_at.desc&limit=100`, { jwt: c.jwt })) as Json[];
     return rows.map(mapSession);
   }
   if (path === '/api/sessions' && m === 'POST') return startSession(env, request, requireCaller(request));

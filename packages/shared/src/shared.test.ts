@@ -90,6 +90,10 @@ describe('charging eligibility', () => {
     expect(canStartCharging(st, ch, { status: 'Faulted' }).ok).toBe(false);
     expect(canStartCharging(st, { ...ch, connected: false }, { status: 'Available' }).ok).toBe(false);
     expect(canStartCharging({ listingStatus: 'pending' }, ch, { status: 'Available' }).ok).toBe(false);
+    // DEMO test station: draft + uncommissioned allowed, but still needs a connected charger and a free connector.
+    expect(canStartCharging({ listingStatus: 'draft', testOnly: true }, { commissioned: false, connected: true }, { status: 'Available' }).ok).toBe(true);
+    expect(canStartCharging({ listingStatus: 'draft', testOnly: true }, { commissioned: false, connected: false }, { status: 'Available' }).ok).toBe(false);
+    expect(canStartCharging({ listingStatus: 'draft', testOnly: true }, { commissioned: false, connected: true }, { status: 'Offline' }).ok).toBe(false);
   });
   it('maps tones', () => {
     expect(connectorTone('SuspendedEV')).toBe('busy');

@@ -217,7 +217,7 @@ describe('customer API: charging lifecycle', () => {
     detail(row('starting'));
     const r = await api('/api/sessions', { method: 'POST', body: { connectorId: 'co-1', limitPhp: 100, provider: 'demo', idempotencyKey: 'ik_test_0001', pricePerKwh: 0.01 } });
     expect(r.status).toBe(200);
-    expect(await r.json()).toMatchObject({ id: SESSION, state: 'starting', pricePerKwh: 25, limitPhp: 100 });
+    expect(await r.json()).toMatchObject({ id: SESSION, state: 'starting', pricePerKwh: 25, limitPhp: 100, isDemoPayment: true });
 
     const start = await c.next();
     expect(start.slice(0, 1).concat(start.slice(2))).toEqual([2, 'RemoteStartTransaction', { connectorId: 1, idTag: 'AXTAG0001' }]);

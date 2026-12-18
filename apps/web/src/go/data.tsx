@@ -12,6 +12,10 @@ export interface ServiceConfig {
   /** Demo mode: staff roles need the passcode from the operator. */
   demoStaffLocked?: boolean;
   paymentProviders: { id: PaymentProvider; name: string; short: string; enabled: boolean; isDemo: boolean }[];
+  /** Cloudflare backend: 'cloudflare'. Absent on the Node CSMS. */
+  backend?: string;
+  /** Cloudflare backend: the owner allowed DEMO payments on live chargers (pilot only). */
+  demoOnLive?: boolean;
 }
 
 interface GoCtx {

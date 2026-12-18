@@ -1,4 +1,4 @@
-import { API_URL } from './config';
+import { API_URL, CHARGING_API_URL } from './config';
 import { supabase } from './supabase';
 import type { Role } from '@achargex/shared';
 
@@ -54,10 +54,24 @@ async function authHeaders(): Promise<Record<string, string>> {
   return staff ? { 'x-demo-role': demoRole, 'x-demo-token': staff } : { 'x-demo-role': demoRole };
 }
 
+/** Customer charging calls the Worker serves (see apps/ocpp-worker/src/customer-api.ts). */
+const WORKER_GET = /^\/api\/(config|stations|stations\/[^/?]+|sessions|sessions\/[^/?]+|payments)$/;
+const WORKER_POST = /^\/api\/(sessions|sessions\/[^/?]+\/stop)$/;
+
+/** Which backend serves this call: the Worker when VITE_CHARGING_API_URL is set and it handles the path. */
+export function apiBase(path: string, method = 'GET'): string {
+  if (!CHARGING_API_URL) return API_URL;
+  const [p, qs = ''] = path.split('?');
+  const m = method.toUpperCase();
+  if (m === 'GET' && WORKER_GET.test(p) && !new URLSearchParams(qs).has('scope')) return CHARGING_API_URL;
+  if (m === 'POST' && WORKER_POST.test(p)) return CHARGING_API_URL;
+  return API_URL;
+}
+
 export async function api<T = unknown>(path: string, init: { method?: string; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(API_URL + path, {
+    res = await fetch(apiBase(path, init.method) + path, {
       method: init.method ?? 'GET',
       headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
       body: init.body !== undefined ? JSON.stringify(init.body) : undefined,

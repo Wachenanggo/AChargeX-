@@ -19,8 +19,10 @@ export default function ChargeSetup() {
   const charger = station?.chargers.find((c) => c.id === connector?.chargerId);
   const tariff = station?.tariffs.find((t) => t.id === connector?.tariffId);
   const providers = (config?.paymentProviders ?? []).filter((p) => p.enabled);
-  // Demo payments are only allowed on simulated chargers.
-  const usable = providers.filter((p) => (charger?.isSimulated ? true : !p.isDemo));
+  // Demo payments: simulated chargers, the DEMO test station, or a live charger when the owner enabled a DEMO pilot.
+  // The server enforces the same rule; this only hides methods it would refuse.
+  const demoOk = !!charger?.isSimulated || !!station?.testOnly || !!config?.demoOnLive;
+  const usable = providers.filter((p) => (demoOk ? true : !p.isDemo));
 
   const [limitId, setLimitId] = useState<(typeof LIMIT_OPTIONS)[number]['id']>('p500');
   const [provider, setProvider] = useState<string | undefined>(usable[0]?.id);
