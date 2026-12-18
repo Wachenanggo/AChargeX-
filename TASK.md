@@ -83,7 +83,8 @@
   - Docs: `docs/payments/GATEWAY_ADAPTERS.md` (what an adapter must implement), `CLOUDFLARE_WORKERS.md`, `PILOT_ACCEPTANCE.md` (AX-PAY-001).
   - **Not done / awaiting the owner:** real gateway choice and credentials; 0012 on live Supabase; enabling any gateway (sandbox included) live; redeploying the test Worker (would register the cron; a no-op while `PAYMENT_JOBS=false`).
 - **M7 CI:** `27ec5fd`, run 50411091789: all 5 jobs green, and the E2E job ran both payment flows (74/74, 16/16).
-- **Next action:** M8: RFID id_tags + Authorize/StartTransaction local starts (then re-run tzi-OCTT), reservations, server-side vouchers, the wallet behind `WALLET_ENABLED` (off, awaiting legal check), and the DOE stations layer (dataset terms recorded and confirmed by the owner before any import).
+- **M8 slice A, RFID cards (2026-12-18, in progress):** migration `0013_cf_id_tags.sql` (`d451769`): cards linked to accounts; a card alone on a live charger is Invalid; "Tap my card" arms a session that already has its hold (DEMO today) and waits 5 min for Authorize/StartTransaction; Blocked/Expired answered; expiry sweep voids the hold; test cards start local DEMO sessions on CF-TEST chargers only (conformance). `id_tags_test.sql` **62/62** (mutation caught). Worker + web (`1c5b815`): card routes, card start mode, Account "Charging cards", setup "Start with", live "TAP YOUR CARD"; workerd 63 + 87 + 10; real stack API **89/89**, browser **24/24**. Not applied live.
+- **Next action:** CI for `1c5b815`; re-run tzi-OCTT 1.6 against the Worker on the real local stack (test cards via `create-token`); then M8 reservations, server-side vouchers, wallet behind `WALLET_ENABLED` (off, awaiting legal check), DOE stations layer (terms recorded, owner confirms before any import).
 - **Runbook:** `docs/deployment/CLOUDFLARE_WORKERS.md`; plan: `docs/cloudflare-ocpp-migration.md`.
 
 ### AX-ENG-001 — Establish engineering controls, CI and dual-host deployment configuration
