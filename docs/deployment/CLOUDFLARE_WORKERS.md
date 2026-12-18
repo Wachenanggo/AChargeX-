@@ -1,10 +1,11 @@
 # Cloudflare: Pages frontend and OCPP Worker (migration branch)
 
-Status (2026-12-17): the Worker `achargex-ocpp` is **uploaded but unreachable**. It has no route,
-no custom domain, its workers.dev address is disabled, and previews are disabled (checked with the
-Cloudflare API). Nothing on Cloudflare serves AChargeX traffic. The Pages project `achargex` is Git-connected with production deployments off.
-GitHub Pages is still the live frontend, and the Node OCPP service (`apps/ocpp`) is
-still the reference and fallback CSMS. Plan and rules: `docs/cloudflare-ocpp-migration.md`.
+Status (2026-12-18): the Worker `achargex-ocpp` (with charger authentication and HMAC-SHA256
+credentials, commit 4b0f71b) is deployed as a **test endpoint** at
+`https://achargex-ocpp.achargex.workers.dev`: no route, no custom domain, preview links off.
+Chargers connect at `wss://achargex-ocpp.achargex.workers.dev/ocpp/<identity>` and are refused (503)
+until `SUPABASE_SERVICE_ROLE_KEY` is set. The Pages preview of the web app is at
+`https://migration-cloudflare.achargex.pages.dev`. GitHub Pages remains the live frontend.
 
 Account: `ede2f3bdf403a1a3e87fdc5b5e667079`. Production deploys, routes, custom
 domains and DNS changes need explicit maintainer approval.
@@ -45,8 +46,8 @@ Charger ──wss──▶ Worker (src/index.ts)                 one DO per iden
                                                                 • 1.6J: Boot, Heartbeat, StatusNotification
 ```
 
-- `wrangler.jsonc` has **no route, no custom domain, `workers_dev: false`,
-  `preview_urls: false`**. Even if it is deployed, nothing can reach it until a route is approved.
+- `wrangler.jsonc` has **no route and no custom domain**, `workers_dev: true` (test endpoint, enabled
+  2026-12-18) and `preview_urls: false`. Production routes and domains need maintainer approval.
 - `OCPP_DEV_MODE=false` in the shipped config, so every charger must log in (see "Charger
   authentication" below).
 - `OCPP_DEV_MODE=true` together with `ENVIRONMENT=production` (or any unknown
@@ -99,6 +100,24 @@ Each upgrade to `/ocpp/<identity>` (outside dev mode):
   headers were tested against a mock only. The live database has no chargers yet.
 
 
+### Testing the deployed endpoint
+
+```bash
+# Liveness: {"ok":true,...,"supabaseConfigured":false} until the service-role key is set
+curl https://achargex-ocpp.achargex.workers.dev/health
+
+# Charger handshake (OCPP 1.6J). Expected: 503 until SUPABASE_SERVICE_ROLE_KEY is set,
+# then 404 for an unregistered identity, 401 for a wrong password, 101 for a registered
+# charger with its generated password.
+npx wscat -s ocpp1.6 -c wss://achargex-ocpp.achargex.workers.dev/ocpp/<identity> \
+  -H "Authorization: Basic $(printf '%s' '<identity>:<password>' | base64)"
+# once connected, send: [2,"1","BootNotification",{"chargePointVendor":"Test","chargePointModel":"CP"}]
+```
+
+A charger and its credential are created by registering a station through the Node service's API
+(`POST /api/stations`), which returns the generated password once. Both servers write and read the
+same `charger_credentials` table.
+
 ## 3. Secrets: Supabase URL and service-role key
 
 These are Worker **secrets** only: never in code, `wrangler.jsonc` `vars`, `VITE_*`,
@@ -125,7 +144,5 @@ RLS is unchanged.
 - Routes, custom domains, DNS, enabling workers.dev and real charger traffic need maintainer approval.
 - The Supabase mirror (status, heartbeat), Authorize/Start/Meter/Stop, outbound commands with
   durable correlation, and OCPP 2.0.1 are later phases in the migration plan.
-- The deployed `achargex-ocpp` version predates charger authentication (it refuses every charger).
-  Re-deploying needs maintainer approval.
 - Hibernation and eviction were not exercised by the tests. The tests check that state is
   persisted in DO storage, not a real eviction.

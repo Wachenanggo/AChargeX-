@@ -1,13 +1,14 @@
 {
-  // AChargeX OCPP on Cloudflare Workers — migration skeleton (OCPP 1.6J only).
-  // NOT routed to real chargers. No routes, no custom domain, no workers.dev URL:
-  // a deploy of this config is reachable by nobody until the maintainer approves
-  // a route/domain. See docs/deployment/CLOUDFLARE_WORKERS.md.
+  // AChargeX OCPP on Cloudflare Workers (OCPP 1.6J only), test endpoint.
+  // Reachable only at https://achargex-ocpp.achargex.workers.dev (enabled 2026-12-18 for
+  // testing, with maintainer approval). No routes and no custom domain: production URLs and
+  // DNS need separate approval. Chargers must log in (Basic auth against Supabase).
+  // See docs/deployment/CLOUDFLARE_WORKERS.md.
   "$schema": "../../node_modules/wrangler/config-schema.json",
   "name": "achargex-ocpp",
   "main": "src/index.ts",
   "compatibility_date": "2025-09-01",
-  "workers_dev": false,
+  "workers_dev": true,
   "preview_urls": false,
 
   // One Durable Object instance per charger identity (idFromName(identity)).
