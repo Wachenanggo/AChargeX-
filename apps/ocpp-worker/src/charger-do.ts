@@ -13,6 +13,7 @@ import { type ChargerState, handleCall16 } from './ocpp16';
 import { type RegistryKind, registryCall, registryStartFailed, registryWritable } from './registry';
 import { TX_ACTIONS, handleTx16 } from './transactions16';
 import { OCTT_IDENTITY_RE } from './test-triggers';
+import { type CommandRecord, type OperatorCommand, buildCall16, isOperatorCommand, resultStatus16 } from './commands16';
 
 /** Headers the Worker sets after validation. Client-supplied copies are stripped. */
 export const H_IDENTITY = 'x-achargex-identity';
@@ -49,6 +50,8 @@ export interface QueuedStop {
 export type PendingCall =
   | { action: 'RemoteStopTransaction'; transactionId: number; sentAt: number; expiresAt: number }
   | { action: 'RemoteStartTransaction'; sessionId: string; sentAt: number; expiresAt: number }
+  /** Operator command (commands16.ts); its record lives under CMD_PREFIX + commandId. */
+  | { action: 'Command'; commandId: string; command: OperatorCommand; sentAt: number; expiresAt: number }
   /** Test-only CALL from the tzi-OCTT trigger API (test-triggers.ts). No business effect. */
   | { action: 'TestCall'; ocppAction: string; sentAt: number; expiresAt: number };
 
@@ -60,6 +63,10 @@ export type TestCallOutcome =
   | { outcome: 'timeout' };
 
 const TESTRES_PREFIX = 'testres:';
+const CMD_PREFIX = 'cmd:';
+/** Command records older than this are pruned when a new command is issued. */
+export const COMMAND_RETENTION_MS = 7 * 24 * 60 * 60_000;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** A session whose RemoteStart was accepted, waiting for the charger's StartTransaction. */
 export interface AwaitStart {
@@ -193,6 +200,10 @@ export class ChargerDO extends DurableObject<Env> {
    */
   private async callFailed(identity: string, p: PendingCall, error: string): Promise<void> {
     if (p.action === 'TestCall') return; // the waiting trigger request reports the timeout itself
+    if (p.action === 'Command') {
+      await this.finishCommand(p.commandId, 'timeout', { message: error });
+      return;
+    }
     if (p.action === 'RemoteStopTransaction') {
       const r = await registryCall(this.env, identity, 'stop_failed', { transactionId: String(p.transactionId), error });
       if (!r.ok) console.error(`[registry] stop_failed for ${identity} failed: ${r.detail}`);
@@ -229,6 +240,70 @@ export class ChargerDO extends DurableObject<Env> {
       return { ok: false, detail: 'Charger connection lost' };
     }
     return { ok: true };
+  }
+
+  /**
+   * Operator command (Reset, UnlockConnector, GetConfiguration, ChangeConfiguration).
+   * Idempotent per commandId: a repeated id returns the existing record and sends
+   * nothing. The record is stored as 'pending' and the correlation persisted BEFORE
+   * the CALL is sent. Offline chargers are refused ('offline'), never queued: a
+   * delayed Reset or Unlock could surprise whoever is at the charger later.
+   */
+  async command(commandId: string, command: string, params: Record<string, unknown> = {}): Promise<CommandRecord | { error: string }> {
+    if (!UUID_RE.test(commandId)) return { error: 'commandId must be a UUID' };
+    if (!isOperatorCommand(command)) return { error: `Unknown command ${command}` };
+    const existing = await this.ctx.storage.get<CommandRecord>(CMD_PREFIX + commandId);
+    if (existing) return existing;
+
+    let call: { action: string; payload: Record<string, unknown> };
+    try {
+      call = buildCall16(command, params ?? {});
+    } catch (e) {
+      return { error: (e as Error).message };
+    }
+    await this.pruneCommands();
+
+    const now = Date.now();
+    const record: CommandRecord = { id: commandId, command, status: 'pending', issuedAt: new Date(now).toISOString() };
+    const ws = this.currentSocket(await this.ctx.storage.get<ChargerState>(STATE_KEY));
+    if (!ws) {
+      const offline: CommandRecord = { ...record, status: 'offline', completedAt: record.issuedAt, detail: { message: 'Charger is offline; command not sent' } };
+      await this.ctx.storage.put(CMD_PREFIX + commandId, offline);
+      return offline;
+    }
+
+    const pending: PendingCall = { action: 'Command', commandId, command, sentAt: now, expiresAt: now + CALL_TIMEOUT_MS };
+    await this.ctx.storage.put({ [CMD_PREFIX + commandId]: record, [CALL_PREFIX + commandId]: pending });
+    await this.ensureAlarm(pending.expiresAt);
+    try {
+      ws.send(JSON.stringify([CALL, commandId, call.action, call.payload]));
+    } catch {
+      await this.ctx.storage.delete(CALL_PREFIX + commandId);
+      return this.finishCommand(commandId, 'offline', { message: 'Charger connection lost before sending' });
+    }
+    return record;
+  }
+
+  /** The durable record of an operator command, if this charger has it. */
+  async getCommand(commandId: string): Promise<CommandRecord | null> {
+    return (await this.ctx.storage.get<CommandRecord>(CMD_PREFIX + commandId)) ?? null;
+  }
+
+  private async finishCommand(commandId: string, status: CommandRecord['status'], detail: unknown): Promise<CommandRecord> {
+    const prev = await this.ctx.storage.get<CommandRecord>(CMD_PREFIX + commandId);
+    // Only a pending command can finish; a late or duplicate reply never rewrites a final status.
+    if (!prev || prev.status !== 'pending') return prev!;
+    const done: CommandRecord = { ...prev, status, detail, completedAt: new Date().toISOString() };
+    await this.ctx.storage.put(CMD_PREFIX + commandId, done);
+    return done;
+  }
+
+  private async pruneCommands(): Promise<void> {
+    const cutoff = Date.now() - COMMAND_RETENTION_MS;
+    const old = [...(await this.ctx.storage.list<CommandRecord>({ prefix: CMD_PREFIX }))]
+      .filter(([, r]) => r.status !== 'pending' && Date.parse(r.issuedAt) < cutoff)
+      .map(([k]) => k);
+    if (old.length) await this.ctx.storage.delete(old.slice(0, 128));
   }
 
   /**
@@ -389,6 +464,15 @@ export class ChargerDO extends DurableObject<Env> {
       const pending = await this.ctx.storage.get<PendingCall>(key);
       if (!pending) return;
       await this.ctx.storage.delete(key);
+      if (pending.action === 'Command') {
+        if (frame.type === CALLRESULT) {
+          const r = resultStatus16(pending.command, frame.payload as Record<string, unknown>);
+          await this.finishCommand(pending.commandId, r.status, r.detail);
+        } else {
+          await this.finishCommand(pending.commandId, 'error', { code: frame.code, message: frame.description.slice(0, 200) });
+        }
+        return;
+      }
       if (pending.action === 'TestCall') {
         const out: TestCallOutcome = frame.type === CALLRESULT
           ? { outcome: 'result', payload: frame.payload as Record<string, unknown> }
@@ -502,6 +586,12 @@ export class ChargerDO extends DurableObject<Env> {
       if (att.epoch === state.epoch && state.connected) {
         await this.ctx.storage.put<ChargerState>(STATE_KEY, { ...state, connected: false, disconnectedAt: new Date().toISOString() });
         this.mirror(att.identity, 'disconnected');
+        // Operator commands cannot be answered on a closed socket: fail them now, as the Node CSMS does.
+        for (const [key, p] of await this.ctx.storage.list<PendingCall>({ prefix: CALL_PREFIX })) {
+          if (p.action !== 'Command') continue;
+          await this.ctx.storage.delete(key);
+          await this.finishCommand(p.commandId, 'error', { message: 'Charger disconnected before answering' });
+        }
       }
     }
     try {

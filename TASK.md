@@ -48,7 +48,9 @@
   - tzi-OCTT `944c478` (MIT), 1.6 suite: **Node 41/76, Worker (dev mode) 40/76**. 19 failures are RFID policy (M8), 3 are refused triggers, 1 is a real bug (TC_088 subprotocol, M2), and 12 are not applicable. Details: `docs/ocpp-conformance.md`. Not certification.
   - Counts after M1: `npm test` 79/79; Worker 42 + 31 + 10.
   - Docs: `docs/research/OPEN_SOURCE_EV_PLATFORM_AUDIT.md`, `docs/deployment/ACHARGEX_COMPLETION_STATUS.md`.
-- **Next action:** M2: fix TC_088 in both servers, then review the CALLERROR, timeout, reconnect and idempotency behaviour against the Node oracle.
+- **M1 CI:** `daa86c4`, run 50351145275: the new SAP job failed on a checker bug (a 51.33 Wh sample vs the integer meterStop 51); the other jobs passed. Fixed in `d76f710`, run 50351863381: all 3 jobs succeeded.
+- **M2 (2026-12-18):** TC_088 fixed in both servers (`d76f710`; tzi-OCTT TC_088 now passes on Node and Worker). Running the Worker under `wrangler dev` also caught a numeric export from the Worker entry module, which workerd refuses; fixed. Operator commands on the charger DO with durable correlation (`src/commands16.ts`, `test/commands.test.ts` 9 tests). Worker counts: 52 + 31 + 10.
+- **Next action:** M3, owner API: migration `0008` (QR tokens, onboarding RPC, owner-scoped reads), tested on local Postgres 16 as anon/authenticated, then Worker routes behind a flag.
 - **Runbook:** `docs/deployment/CLOUDFLARE_WORKERS.md`; plan: `docs/cloudflare-ocpp-migration.md`.
 
 ### AX-ENG-001 — Establish engineering controls, CI and dual-host deployment configuration
