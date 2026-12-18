@@ -47,7 +47,14 @@ export function registryCommandResult(env: Env, commandId: string, status: strin
   return registryRpc(env, 'ocpp_worker_command_result', { p_command_id: commandId, p_status: status, p_detail: detail ?? null });
 }
 
-async function registryRpc(env: Env, fn: string, args: Record<string, unknown>, timeoutMs = 5000): Promise<RegistryResult> {
+/** A Worker-only function (Worker token) that returns a JSON array, e.g. the payment job queues. */
+export async function registryRpcList(env: Env, fn: string, args: Record<string, unknown> = {}): Promise<{ ok: true; rows: Record<string, unknown>[] } | { ok: false; detail: string }> {
+  const r = await registryRpc(env, fn, args, 8000, true);
+  if (!r.ok) return r;
+  return Array.isArray(r.result) ? { ok: true, rows: r.result as Record<string, unknown>[] } : { ok: false, detail: 'unexpected shape' };
+}
+
+export async function registryRpc(env: Env, fn: string, args: Record<string, unknown>, timeoutMs = 5000, allowArray = false): Promise<RegistryResult> {
   if (!registryWritable(env)) return { ok: false, detail: 'registry not configured' };
   const key = (env.SUPABASE_PUBLISHABLE_KEY ?? env.SUPABASE_SERVICE_ROLE_KEY)!;
   const headers: Record<string, string> = { apikey: key, Accept: 'application/json', 'Content-Type': 'application/json' };
@@ -76,7 +83,7 @@ async function registryRpc(env: Env, fn: string, args: Record<string, unknown>, 
   }
   try {
     const body = (await res.json()) as unknown;
-    if (!body || typeof body !== 'object' || Array.isArray(body)) return { ok: false, detail: 'unexpected shape' };
+    if (!body || typeof body !== 'object' || (Array.isArray(body) && !allowArray)) return { ok: false, detail: 'unexpected shape' };
     return { ok: true, result: body as Record<string, unknown> };
   } catch {
     return { ok: false, detail: 'invalid JSON' };

@@ -214,5 +214,28 @@ export function mapPayment(r: Json): Json {
     isDemo: Boolean(r.is_demo),
     createdAt: r.created_at,
     updatedAt: r.updated_at,
+    gateway: opt(r.gateway),
+    // The checkout link only while it can still be paid.
+    checkoutUrl: r.state === 'pending' && typeof r.checkout_url === 'string' && Date.parse(String(r.checkout_expires_at)) > Date.now() ? r.checkout_url : undefined,
+    checkoutExpiresAt: opt(r.checkout_expires_at),
+    settleAmount: optNum(r.settle_amount),
+    settleRequestedAt: opt(r.settle_requested_at),
+    settleAttempts: r.settle_attempts === undefined ? undefined : num(r.settle_attempts),
+    settleError: opt(r.settle_error),
+    reviewNote: opt(r.review_note),
+    refundable: optNum(r.refundable),
+    refunds: Array.isArray(r.refunds) ? (r.refunds as Json[]).map(mapRefund) : undefined,
+  };
+}
+
+export function mapRefund(r: Json): Json {
+  return {
+    id: r.id,
+    amount: num(r.amount),
+    state: r.state,
+    kind: r.kind ?? 'refund',
+    reason: opt(r.reason),
+    error: opt(r.error),
+    createdAt: r.created_at ?? r.createdAt,
   };
 }

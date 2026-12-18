@@ -11,6 +11,11 @@
  *   POST /api/sessions/:id/stop
  *   GET  /api/payments               the signed-in customer's payments
  *
+ * Payments (migration 0012): 'demo' starts at once. Gateway methods (gcash, maya, card, qrph)
+ * create a pending payment and an 'authorizing' session; the Worker creates the checkout with
+ * the gateway's adapter, stores it (ocpp_worker_payment_attach) and returns checkoutUrl. The
+ * charger is started only by the signed webhook (payments/webhook.ts).
+ *
  * When OWNER_API / CONTROL_API = "true" the owner (owner-api.ts) and operator
  * (operator-api.ts) routes are tried first.
  *
@@ -28,6 +33,9 @@ import type { Env } from './env';
 import { registryStartFailed, registryWritable } from './registry';
 import { normalizeChargeLimit } from '@achargex/shared';
 import { ownerApiEnabled, ownerRoute } from './owner-api';
+import { gatewayAdapter } from './payments';
+import { toCentavos } from './payments/gateway';
+import { registryRpc } from './registry';
 import { controlApiEnabled, operatorRoute } from './operator-api';
 
 import { ApiError, type Caller, type Json, bearer, mapConnector, mapPayment, mapSession, mapStation, opt, readJsonBody, requireCaller, rest } from './api-common';
@@ -43,6 +51,43 @@ function allowedOrigins(env: Env): string[] {
     .split(',')
     .map((s) => s.trim().replace(/\/+$/, ''))
     .filter((s) => /^https?:\/\/[^/]+$/.test(s));
+}
+
+/** A URL the payment checkout may send the customer back to: an allowed app origin only. */
+export function allowedReturnUrl(env: Env, raw: string): boolean {
+  let u: URL;
+  try {
+    u = new URL(raw);
+  } catch {
+    return false;
+  }
+  if (raw.length > 500) return false;
+  const origins = allowedOrigins(env);
+  if (env.PUBLIC_APP_URL && /^https:\/\/[^/]+/.test(env.PUBLIC_APP_URL)) origins.push(new URL(env.PUBLIC_APP_URL).origin);
+  return origins.includes(u.origin);
+}
+
+const METHOD_NAMES: Record<string, string> = { gcash: 'GCash', maya: 'Maya', card: 'Credit / debit card', qrph: 'QR Ph' };
+
+/** Methods the database enables AND this Worker has an adapter for (live gateways first). */
+async function paymentProviders(env: Env): Promise<Json[]> {
+  const list: Json[] = [{ id: 'demo', name: 'DEMO payment (no real money)', short: 'DEMO', enabled: true, isDemo: true }];
+  let rows: Json[] = [];
+  try {
+    rows = (await rest(env, 'rpc/cf_payment_methods', { method: 'POST', body: {} })) as Json[];
+  } catch {
+    return list; // 0012 not applied or the database is unreachable: only DEMO
+  }
+  const seen = new Set<string>();
+  for (const r of Array.isArray(rows) ? rows : []) {
+    const id = String(r.method);
+    if (seen.has(id) || !METHOD_NAMES[id] || !gatewayAdapter(env, String(r.gateway))) continue;
+    seen.add(id);
+    const sandbox = r.mode !== 'live';
+    list.push({ id, name: sandbox ? `${METHOD_NAMES[id]} (DEMO sandbox, no real money)` : METHOD_NAMES[id], short: sandbox ? 'DEMO' : id.toUpperCase(),
+                enabled: true, isDemo: sandbox, mode: sandbox ? 'sandbox' : 'live', supportsHold: r.supportsHold === true });
+  }
+  return list;
 }
 
 function corsHeaders(request: Request, env: Env): Record<string, string> {
@@ -88,7 +133,7 @@ async function getSessionDetail(env: Env, caller: Caller, id: string): Promise<J
   if (!UUID.test(id)) throw new ApiError(404, 'Session not found.', 'not_found');
   const rows = (await rest(
     env,
-    `charging_sessions?id=eq.${id}&select=*,payment:payment_transactions!sessions_payment_fk(*),station:stations(id,name,address,city),connector:connectors(*)`,
+    `charging_sessions?id=eq.${id}&select=*,payment:payment_transactions!sessions_payment_fk(*,refunds(*)),station:stations(id,name,address,city),connector:connectors(*)`,
     { jwt: caller.jwt },
   )) as Json[];
   const r = rows[0];
@@ -117,6 +162,8 @@ async function startSession(env: Env, request: Request, caller: Caller): Promise
   const limitPhp = normalizeChargeLimit(body.limitPhp);
   const provider = typeof body.provider === 'string' ? body.provider.slice(0, 20) : '';
   const key = typeof body.idempotencyKey === 'string' ? body.idempotencyKey : '';
+  // Where the checkout sends the customer back; "{sessionId}" is filled in once the session exists.
+  const returnTemplate = typeof body.returnUrl === 'string' && body.returnUrl.length <= 300 ? body.returnUrl : '';
   if (!connectorId) throw new ApiError(400, 'connectorId is required.', 'invalid');
   if (limitPhp === null) throw new ApiError(400, 'Charging limit must be between PHP 1 and PHP 1500.', 'invalid');
   if (!/^[A-Za-z0-9_-]{8,64}$/.test(key)) throw new ApiError(400, 'idempotencyKey is required.', 'invalid');
@@ -128,7 +175,10 @@ async function startSession(env: Env, request: Request, caller: Caller): Promise
   })) as Json;
 
   const sessionId = String(r.sessionId);
-  if (r.created === true) {
+  let checkoutUrl = typeof r.checkoutUrl === 'string' ? r.checkoutUrl : undefined;
+  if (r.created === true && r.state === 'authorizing') {
+    checkoutUrl = await createCheckout(env, request, r, returnTemplate.replace('{sessionId}', sessionId));
+  } else if (r.created === true && r.state === 'starting') {
     const identity = String(r.chargerIdentity);
     let sent: { ok: boolean; detail?: string };
     try {
@@ -142,7 +192,53 @@ async function startSession(env: Env, request: Request, caller: Caller): Promise
       if (!f.ok) console.error(`[api] start_failed for ${identity} failed: ${f.detail}`);
     }
   }
-  return (await getSessionDetail(env, caller, sessionId)).session as Json;
+  const session = (await getSessionDetail(env, caller, sessionId)).session as Json;
+  return session.state === 'authorizing' && checkoutUrl ? { ...session, checkoutUrl } : session;
+}
+
+/**
+ * Creates the gateway checkout for a new 'authorizing' session and stores it. Any problem
+ * (no adapter, adapter error, bad return URL) fails the payment and cancels the session in
+ * the database, so nothing is left waiting and nothing is charged.
+ */
+async function createCheckout(env: Env, request: Request, r: Json, returnUrl: string): Promise<string | undefined> {
+  const paymentId = String(r.paymentId);
+  const gateway = String(r.gateway);
+  const adapter = gatewayAdapter(env, gateway);
+  const amount = toCentavos(r.amount);
+  let result: { providerRef: string; checkoutUrl: string } | null = null;
+  let error: string | null = null;
+  if (!adapter) error = `no adapter for gateway ${gateway}`;
+  else if (amount === null) error = 'invalid amount';
+  else if (!allowedReturnUrl(env, returnUrl)) error = 'return URL is not an allowed app origin';
+  else {
+    try {
+      result = await adapter.createCheckout({
+        paymentId,
+        sessionId: String(r.sessionId),
+        amountCentavos: amount,
+        currency: 'PHP',
+        expiresAt: new Date(String(r.checkoutExpiresAt)),
+        method: String(r.method ?? ''),
+        returnUrl,
+        workerOrigin: new URL(request.url).origin,
+      });
+    } catch (e) {
+      error = `checkout failed: ${(e as Error).name}`;
+    }
+  }
+  const w = await registryRpc(env, 'ocpp_worker_payment_attach', {
+    p_payment_id: paymentId,
+    p_provider_ref: result?.providerRef ?? null,
+    p_checkout_url: result?.checkoutUrl ?? null,
+    p_error: error,
+  });
+  if (!w.ok) {
+    console.error(`[api] payment attach for ${gateway} failed: ${w.detail}`);
+    return undefined;
+  }
+  if (error) console.error(`[api] checkout not created (${gateway}): ${error}`);
+  return error ? undefined : result?.checkoutUrl;
 }
 
 async function stopSession(env: Env, caller: Caller, id: string): Promise<Json> {
@@ -180,7 +276,7 @@ async function route(request: Request, env: Env, path: string): Promise<unknown>
       backend: 'cloudflare',
       ocppUrl: `wss://${host}/ocpp`,
       demoOnLive: cfg?.allowDemoOnLive === true,
-      paymentProviders: [{ id: 'demo', name: 'DEMO payment (no real money)', short: 'DEMO', enabled: true, isDemo: true }],
+      paymentProviders: await paymentProviders(env),
     };
   }
   if (path === '/api/stations' && m === 'GET') {

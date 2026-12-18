@@ -34,6 +34,13 @@ export interface Env {
   OCPP_TEST_TRIGGERS?: string;
   /** Worker secret (≥ 32 characters) that must appear in the trigger API path. */
   OCPP_TEST_TRIGGER_TOKEN?: string;
+  /**
+   * Worker secret (≥ 32 characters) for the sandbox payment gateway (src/payments/sandbox.ts).
+   * Only used when ENVIRONMENT is "development"; refused in production.
+   */
+  PAYMENT_SANDBOX_SECRET?: string;
+  /** "true" lets the scheduled() handler run the payment jobs (sweep, settlements, refunds). */
+  PAYMENT_JOBS?: string;
 }
 
 export type RegistryMode = 'service_key' | 'lookup_token' | null;
@@ -72,6 +79,9 @@ export function checkConfig(env: Env): ConfigCheck {
   }
   if (env.OCPP_TEST_TRIGGERS === 'true' && isProduction) {
     return { ok: false, reason: 'OCPP_TEST_TRIGGERS=true is not allowed when ENVIRONMENT is production' };
+  }
+  if (env.PAYMENT_SANDBOX_SECRET && isProduction) {
+    return { ok: false, reason: 'PAYMENT_SANDBOX_SECRET is not allowed when ENVIRONMENT is production' };
   }
   const supabaseReady = registryMode(env) !== null;
   return { ok: true, devMode, supabaseReady };

@@ -7,6 +7,9 @@
  *   GET /test, POST /test/run      browser test console (CF-TEST-* only; see test-console.ts)
  *   /api/*                         customer charging API when CUSTOMER_API = "true" (customer-api.ts)
  *   POST /__octt/<token>/api/octt/… test-only tzi-OCTT trigger API, off by default (test-triggers.ts)
+ *   POST /api/payments/webhook/:gateway  signed gateway notifications (payments/webhook.ts; no CORS)
+ *   GET|POST /pay/sandbox/:ref     sandbox checkout page, development only (payments/sandbox.ts)
+ *   scheduled()                    payment jobs every 5 minutes when PAYMENT_JOBS = "true" (payments/jobs.ts)
  */
 import { type Env, checkConfig, registryMode } from './env';
 import { CLOSE_UNSUPPORTED_SUBPROTOCOL, H_AUTHENTICATED, H_IDENTITY, H_OFFERED, H_PROTOCOL } from './charger-do';
@@ -16,6 +19,11 @@ import { simBridge } from './sim-bridge';
 import { simPage } from './sim-page';
 import { customerApi, customerApiEnabled } from './customer-api';
 import { handleTrigger, isTriggerPath } from './test-triggers';
+import { paymentWebhook, webhookGateway } from './payments/webhook';
+import { sandboxCheckout } from './payments/sandbox';
+import { sandboxGateway } from './payments';
+import { runPaymentJobs } from './payments/jobs';
+import { allowedReturnUrl } from './customer-api';
 
 export { ChargerDO } from './charger-do';
 
@@ -68,6 +76,19 @@ async function handle(request: Request, env: Env): Promise<Response> {
   }
 
   if (isTriggerPath(url.pathname)) return handleTrigger(request, env);
+
+  const gateway = webhookGateway(url.pathname);
+  if (gateway !== null) {
+    if (!customerApiEnabled(env)) return text(404, 'Not Found');
+    return paymentWebhook(request, env, gateway);
+  }
+
+  const pay = url.pathname.match(/^\/pay\/sandbox\/([^/]+)$/);
+  if (pay) {
+    const sandbox = customerApiEnabled(env) ? sandboxGateway(env) : null;
+    if (!sandbox) return text(404, 'Not Found');
+    return sandboxCheckout(request, sandbox, pay[1], (u) => allowedReturnUrl(env, u), (req) => handle(req, env));
+  }
 
   if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {
     if (!customerApiEnabled(env)) return text(404, 'Not Found');
@@ -164,4 +185,8 @@ async function handle(request: Request, env: Env): Promise<Response> {
 
 export default {
   fetch: (request: Request, env: Env) => handle(request, env),
+  async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext) {
+    if (!checkConfig(env).ok) return;
+    ctx.waitUntil(runPaymentJobs(env).then(() => undefined));
+  },
 } satisfies ExportedHandler<Env>;

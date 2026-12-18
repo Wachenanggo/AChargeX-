@@ -273,7 +273,7 @@ begin
   if v_gw then
     return jsonb_build_object('created', true, 'sessionId', v_sess, 'state', 'authorizing', 'idTag', v_tag,
                               'chargerIdentity', ch.ocpp_identity, 'ocppConnectorId', k.ocpp_connector_id,
-                              'paymentId', v_pay, 'gateway', gw.gateway, 'amount', v_limit, 'currency', 'PHP',
+                              'paymentId', v_pay, 'gateway', gw.gateway, 'method', p_provider, 'amount', v_limit, 'currency', 'PHP',
                               'checkoutExpiresAt', v_expires, 'isDemo', gw.mode = 'sandbox');
   end if;
 

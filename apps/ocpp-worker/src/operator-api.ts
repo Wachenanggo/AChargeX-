@@ -9,7 +9,8 @@
  *   POST /api/control/chargers/:identity/commands   { command, params?, id? }
  *   GET  /api/control/commands/:id
  *   GET  /api/control/sessions
- *   GET  /api/control/payments                      (admin)
+ *   GET  /api/control/payments                      (admin) with refunds and the refundable amount
+ *   POST /api/control/payments/:id/refund           (admin) { amount, reason, idempotencyKey } (0012)
  *   GET  /api/control/alerts
  *   POST /api/control/alerts/:id/ack
  *   GET  /api/control/audit                         (admin)
@@ -188,6 +189,17 @@ export async function operatorRoute(request: Request, env: Env, path: string): P
   }
   if (path === '/api/control/sessions' && m === 'GET') return ((await rpc(env, 'cf_control_sessions', caller, {})) as Json[]).map(mapSession);
   if (path === '/api/control/payments' && m === 'GET') return ((await rpc(env, 'cf_control_payments', caller, {})) as Json[]).map(mapPayment);
+  if ((p = path.match(/^\/api\/control\/payments\/([^/]+)\/refund$/)) && m === 'POST') {
+    if (!UUID.test(p[1])) throw new ApiError(404, 'Payment not found.', 'not_found');
+    const b = await readBody(request);
+    const amount = typeof b.amount === 'number' && Number.isFinite(b.amount) ? Math.round(b.amount * 100) / 100 : NaN;
+    const reason = typeof b.reason === 'string' ? b.reason.trim().slice(0, 200) : '';
+    const key = typeof b.idempotencyKey === 'string' ? b.idempotencyKey : '';
+    if (!(amount > 0 && amount <= 1500)) throw new ApiError(400, 'Refund amount must be between PHP 0.01 and PHP 1500.', 'invalid');
+    if (reason.length < 3) throw new ApiError(400, 'A reason is required.', 'invalid');
+    if (!/^[A-Za-z0-9_-]{8,64}$/.test(key)) throw new ApiError(400, 'idempotencyKey is required.', 'invalid');
+    return rpc(env, 'cf_admin_refund', caller, { p_payment_id: p[1], p_amount: amount, p_reason: reason, p_idempotency_key: key });
+  }
   if (path === '/api/control/alerts' && m === 'GET') {
     return ((await rpc(env, 'cf_control_alerts', caller, {})) as Json[]).map((a) => ({
       id: a.id,

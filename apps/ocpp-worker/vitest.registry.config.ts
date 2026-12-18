@@ -26,6 +26,9 @@ export default defineWorkersConfig({
             OWNER_API: 'true',
             CONTROL_API: 'true',
             PUBLIC_APP_URL: 'https://app.achargex.test',
+            // Sandbox payment gateway (development only) and the payment jobs, for test/registry/payments.test.ts.
+            PAYMENT_SANDBOX_SECRET: 'sandbox-secret-for-tests-0123456789abcdef',
+            PAYMENT_JOBS: 'true',
           },
         },
       },

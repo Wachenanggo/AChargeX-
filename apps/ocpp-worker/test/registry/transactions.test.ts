@@ -305,7 +305,7 @@ describe('browser test console against the registry', () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ identity: id, password }),
       }) as Request<unknown, IncomingRequestCfProperties>,
-      { ...env, ENVIRONMENT: 'production', OCPP_DEV_MODE: 'false', OCPP_TEST_CONSOLE: 'true' },
+      { ...env, ENVIRONMENT: 'production', OCPP_DEV_MODE: 'false', OCPP_TEST_CONSOLE: 'true', PAYMENT_SANDBOX_SECRET: undefined },
     );
     const body = (await res.json()) as { passed: boolean; steps: { step: string; ok: boolean }[] };
     expect(body.steps.map((s) => [s.step, s.ok])).toEqual([
@@ -320,7 +320,7 @@ describe('browser test console against the registry', () => {
 describe('DEMO test charge from the browser simulator (/sim)', () => {
   const password = 'test-only-pw-Fixture1';
   const hash = 'hmac-sha256$00112233445566778899aabbccddeeff$f5ba54f690acc7c8810e2ea7e597c08c5d2dec8e05ec06a97c23370d3166dee7';
-  const simEnv = { ...env, ENVIRONMENT: 'production', OCPP_DEV_MODE: 'false', OCPP_TEST_CONSOLE: 'true' };
+  const simEnv = { ...env, ENVIRONMENT: 'production', OCPP_DEV_MODE: 'false', OCPP_TEST_CONSOLE: 'true', PAYMENT_SANDBOX_SECRET: undefined };
 
   /** Mock one call to a named registry function (0004), checking the token and identity. */
   function fn(name: string, identity: string, reply: unknown, where: (b: Record<string, unknown>) => boolean = () => true) {
