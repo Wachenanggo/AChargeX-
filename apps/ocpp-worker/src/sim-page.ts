@@ -17,7 +17,7 @@ const SCRIPT = String.raw`
   var hbTimer = null, meterTimer = null, reconnectTimer = null;
   var hbInterval = 60, meterIntervalS = 10;
   var status = 'Unavailable', tx = null, available = true, faulted = false;
-  var identity = '', registerWh = 0, soc = 40;
+  var identity = '', registerWh = 0, soc = 40, testPending = false;
 
   function log(dir, text) {
     var row = document.createElement('div');
@@ -53,6 +53,7 @@ const SCRIPT = String.raw`
     $('unplug').disabled = !ready || ['Preparing', 'Charging', 'Finishing', 'SuspendedEV'].indexOf(status) < 0;
     $('start').disabled = !ready || !!tx || status !== 'Preparing';
     $('stop').disabled = !ready || !tx;
+    $('demo').disabled = !ready || !!tx || testPending || faulted || (status !== 'Available' && status !== 'Preparing');
     $('fault').textContent = faulted ? 'Clear fault' : 'Report fault';
     $('fault').disabled = !ready;
   }
@@ -241,6 +242,11 @@ const SCRIPT = String.raw`
       // Bridge control messages.
       if (msg.type === 'connected') { connected = true; note('Logged in as ' + msg.identity + ' (' + msg.protocol + ')'); render(); boot(); }
       else if (msg.type === 'error') { note('Login refused: ' + (msg.status ? 'HTTP ' + msg.status + ' ' : '') + (msg.detail || '')); }
+      else if (msg.type === 'test_session') {
+        testPending = false; render();
+        if (msg.ok) note('DEMO session created (limit PHP ' + msg.limitPhp + ' at PHP ' + msg.pricePerKwh + '/kWh, idTag ' + msg.idTag + '). The server is sending RemoteStartTransaction…');
+        else note('DEMO test charge not started: ' + msg.detail);
+      }
       return;
     }
     log('←', e.data);
@@ -293,6 +299,12 @@ const SCRIPT = String.raw`
     });
   };
   $('stop').onclick = function () { stopTx('Local'); };
+  $('demo').onclick = function () {
+    if (!ws || ws.readyState !== 1) return;
+    testPending = true; render();
+    note('Asking the server for a DEMO test charge…');
+    ws.send(JSON.stringify({ type: 'start_test', limitPhp: Number($('limit').value) }));
+  };
   $('fault').onclick = function () {
     faulted = !faulted;
     if (faulted && tx) stopTx('Other');
@@ -356,6 +368,11 @@ export function simPage(requestUrl: URL): Response {
   <label for="tag">idTag (RFID card / app token)</label>
   <input id="tag" placeholder="e.g. the session's AX… tag" autocomplete="off" autocapitalize="characters" spellcheck="false">
   <div class="row"><button id="start">Start charging</button><button id="stop" class="alt">Stop charging</button></div>
+  <label for="limit">DEMO test charge (server creates the session, demo payment, no money moves)</label>
+  <div class="row">
+    <select id="limit"><option value="20">PHP 20 limit</option><option value="50" selected>PHP 50 limit</option><option value="100">PHP 100 limit</option></select>
+    <button id="demo">Start DEMO test charge</button>
+  </div>
   <div class="row">
     <label>Power <select id="kw"><option>3.7</option><option selected>7.4</option><option>11</option><option>22</option><option>50</option><option>120</option></select></label>
     <label>Time speed <select id="speed"><option value="1" selected>real time</option><option value="10">×10</option><option value="60">×60</option></select></label>

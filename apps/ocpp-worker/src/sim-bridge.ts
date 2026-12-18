@@ -13,6 +13,7 @@
  */
 import type { Env } from './env';
 import { TEST_IDENTITY_RE, basicHeader } from './test-console';
+import { registryStartFailed, registryTestSession } from './registry';
 
 export type Handler = (request: Request, env: Env) => Promise<Response>;
 
@@ -52,6 +53,8 @@ export async function simBridge(request: Request, env: Env, handle: Handler): Pr
   server.accept();
 
   let upstream: WebSocket | null = null;
+  let loggedInAs = '';
+  let testBusy = false;
   let loginStarted = false;
   let closed = false;
   const timer = setTimeout(() => {
@@ -68,6 +71,11 @@ export async function simBridge(request: Request, env: Env, handle: Handler): Pr
       return;
     }
     if (upstream) {
+      // Bridge commands are JSON objects; OCPP frames are arrays and pass through untouched.
+      if (e.data.trimStart().startsWith('{')) {
+        await bridgeCommand(e.data);
+        return;
+      }
       try {
         upstream.send(e.data);
       } catch {
@@ -116,6 +124,7 @@ export async function simBridge(request: Request, env: Env, handle: Handler): Pr
     }
 
     upstream = res.webSocket;
+    loggedInAs = identity;
     upstream.accept();
     clearTimeout(timer);
     upstream.addEventListener('message', (m) => {
@@ -128,6 +137,49 @@ export async function simBridge(request: Request, env: Env, handle: Handler): Pr
     upstream.addEventListener('close', (c) => safeClose(server, c.code, c.reason || 'Charger connection closed'));
     control(server, { type: 'connected', identity, protocol: res.headers.get('Sec-WebSocket-Protocol') });
   };
+  /**
+   * {type:'start_test', limitPhp}: create a DEMO session for this charger in the
+   * registry (supabase/migrations/0004), then have its Durable Object send
+   * RemoteStartTransaction, exactly as the CSMS would for a driver.
+   */
+  const bridgeCommand = async (text: string) => {
+    let cmd: { type?: unknown; limitPhp?: unknown };
+    try {
+      cmd = JSON.parse(text);
+    } catch {
+      return control(server, { type: 'test_session', ok: false, detail: 'Unreadable command' });
+    }
+    if (cmd.type !== 'start_test') return control(server, { type: 'test_session', ok: false, detail: 'Unknown command' });
+    if (testBusy) return control(server, { type: 'test_session', ok: false, detail: 'A test start is already in progress' });
+    const limit = Number(cmd.limitPhp);
+    if (!Number.isFinite(limit) || limit < 1 || limit > 200) {
+      return control(server, { type: 'test_session', ok: false, detail: 'Limit must be 1 to 200 PHP' });
+    }
+    testBusy = true;
+    try {
+      const r = await registryTestSession(env, loggedInAs, Math.round(limit * 100) / 100);
+      if (!r.ok) return control(server, { type: 'test_session', ok: false, detail: `Registry refused: ${r.detail}` });
+      if (r.result.ok !== true) {
+        return control(server, { type: 'test_session', ok: false, detail: r.result.reason === 'busy' ? 'Connector already has an active session' : 'Not created' });
+      }
+      const sessionId = String(r.result.sessionId);
+      const idTag = String(r.result.idTag);
+      const connectorId = Number(r.result.connectorId);
+      const stub = env.CHARGER.get(env.CHARGER.idFromName(loggedInAs));
+      const sent = await stub.remoteStart(sessionId, idTag, connectorId);
+      if (!sent.ok) {
+        await registryStartFailed(env, loggedInAs, sessionId, sent.detail ?? 'Not sent');
+        return control(server, { type: 'test_session', ok: false, detail: sent.detail ?? 'Not sent' });
+      }
+      control(server, {
+        type: 'test_session', ok: true, sessionId, idTag, connectorId,
+        limitPhp: r.result.limitPhp, pricePerKwh: r.result.pricePerKwh,
+      });
+    } finally {
+      testBusy = false;
+    }
+  };
+
   server.addEventListener('message', (e) => {
     onMessage(e).catch(() => safeClose(server, 4500, 'Bridge error'));
   });

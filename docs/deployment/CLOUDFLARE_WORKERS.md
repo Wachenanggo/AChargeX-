@@ -129,13 +129,27 @@ It has no shortcut and can only do what a real charger with that password could 
   same-origin `Origin` only (CSWSH guard); 64 KiB frames; login within 10 s; CSP
   `connect-src 'self' wss://<host>`; `no-store`. Same switch as `/test`: `OCPP_TEST_CONSOLE`.
   `SIM-` identities stay refused by the Worker because the registry marks them simulated.
-- **Current limit:** a charge cannot be started yet. Sessions are created by the web API (still
-  Node), so for a CF-TEST charger Authorize and StartTransaction come back `Invalid` from Supabase.
-  Remote start from the web API on the Worker is the next phase.
+- **DEMO test charge (full charge end to end):** with the simulator connected, **Start DEMO test
+  charge** (limit PHP 20/50/100) asks the bridge to call `public.ocpp_worker_test_session`
+  (migration `0004`). That function creates a `starting` session with a **demo** payment hold
+  (`provider='demo'`, `is_demo=true`, no money moves) and returns a fresh idTag (`AXT…`). The
+  charger's Durable Object then sends `RemoteStartTransaction`, and the simulated firmware answers
+  and sends `StartTransaction`. From there the normal 0003 paths run: meter values, the limit,
+  RemoteStop, StopTransaction, and the demo capture. A rejected or unanswered RemoteStart, or a
+  StartTransaction that never arrives within 90 s, calls `public.ocpp_worker_start_failed` (session
+  `failed`, hold voided, alert).
+  - Allowed only for `CF-TEST-*` chargers that are not simulated, at a `draft` station, and only
+    while `ocpp_private.test_settings` holds an account. The maintainer chose their own account
+    (2026-12-18). Turn it off with `delete from ocpp_private.test_settings;`.
+  - Real driver sessions are still created by the web API on Node. Remote start from the web API
+    through the Worker is not done yet.
 - **Tests:** `test/sim.test.ts` covers the page, the switch, upgrade and Origin checks, non-test
   identity, wrong password and a relayed Boot/Heartbeat. The page's firmware logic was also run in
   Chromium against a mock CSMS: 18 checks (boot, plug, invalid tag, start, rising meter, RemoteStop
-  reason Remote, RemoteStart, GetConfiguration, NotImplemented, fault), with no page errors.
+  reason Remote, RemoteStart, GetConfiguration, NotImplemented, fault, and the DEMO button), with
+  no page errors. `test/registry/transactions.test.ts` covers the DEMO path: create → RemoteStart →
+  StartTransaction, Rejected, unanswered, a StartTransaction that never comes, busy, invalid limit,
+  and offline.
 
 ### Testing the deployed endpoint
 

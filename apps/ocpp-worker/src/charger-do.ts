@@ -10,7 +10,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { CALL, CALLRESULT, OcppError, encodeError, encodeResult, parseFrame } from '@achargex/shared';
 import { type Env, heartbeatInterval } from './env';
 import { type ChargerState, handleCall16 } from './ocpp16';
-import { type RegistryKind, registryCall, registryWritable } from './registry';
+import { type RegistryKind, registryCall, registryStartFailed, registryWritable } from './registry';
 import { TX_ACTIONS, handleTx16 } from './transactions16';
 
 /** Headers the Worker sets after validation. Client-supplied copies are stripped. */
@@ -28,12 +28,18 @@ export const CLOSE_NO_HEARTBEAT = 4003;
 /** Outbound CALLs wait this long for the charger's CALLRESULT/CALLERROR. */
 export const CALL_TIMEOUT_MS = 30_000;
 const CALL_PREFIX = 'call:';
+/** After an accepted RemoteStart, the charger has this long to send StartTransaction. */
+export const START_WAIT_MS = 90_000;
+const AWAIT_PREFIX = 'await:';
 
 /** An outbound CALL awaiting its reply. Stored before sending, so it survives hibernation. */
-export interface PendingCall {
-  action: 'RemoteStopTransaction';
-  transactionId: number;
-  sentAt: number;
+export type PendingCall =
+  | { action: 'RemoteStopTransaction'; transactionId: number; sentAt: number; expiresAt: number }
+  | { action: 'RemoteStartTransaction'; sessionId: string; sentAt: number; expiresAt: number };
+
+/** A session whose RemoteStart was accepted, waiting for the charger's StartTransaction. */
+export interface AwaitStart {
+  sessionId: string;
   expiresAt: number;
 }
 
@@ -98,8 +104,11 @@ export class ChargerDO extends DurableObject<Env> {
   }
 
   /** Outbound CALLs awaiting a reply, used by tests via RPC. */
-  async pendingCalls(): Promise<Record<string, PendingCall>> {
-    return Object.fromEntries(await this.ctx.storage.list<PendingCall>({ prefix: CALL_PREFIX }));
+  async pendingCalls(): Promise<Record<string, PendingCall | AwaitStart>> {
+    return Object.fromEntries([
+      ...(await this.ctx.storage.list<PendingCall>({ prefix: CALL_PREFIX })),
+      ...(await this.ctx.storage.list<AwaitStart>({ prefix: AWAIT_PREFIX })),
+    ]);
   }
 
   private staleAfterMs(): number {
@@ -142,10 +151,49 @@ export class ChargerDO extends DurableObject<Env> {
     ws.send(JSON.stringify([CALL, id, 'RemoteStopTransaction', { transactionId }]));
   }
 
-  /** A RemoteStop that was rejected, errored or timed out puts the session back to charging. */
-  private async remoteStopFailed(identity: string, p: PendingCall, error: string): Promise<void> {
-    const r = await registryCall(this.env, identity, 'stop_failed', { transactionId: String(p.transactionId), error });
-    if (!r.ok) console.error(`[registry] stop_failed for ${identity} failed: ${r.detail}`);
+  /**
+   * A CALL that was rejected, errored or timed out. A failed RemoteStop puts the
+   * session back to charging; a failed RemoteStart fails the session and voids its hold.
+   */
+  private async callFailed(identity: string, p: PendingCall, error: string): Promise<void> {
+    if (p.action === 'RemoteStopTransaction') {
+      const r = await registryCall(this.env, identity, 'stop_failed', { transactionId: String(p.transactionId), error });
+      if (!r.ok) console.error(`[registry] stop_failed for ${identity} failed: ${r.detail}`);
+    } else {
+      await this.startFailed(identity, p.sessionId, error);
+    }
+  }
+
+  private async startFailed(identity: string, sessionId: string, error: string): Promise<void> {
+    const r = await registryStartFailed(this.env, identity, sessionId, error);
+    if (!r.ok) console.error(`[registry] start_failed for ${identity} failed: ${r.detail}`);
+  }
+
+  /**
+   * Ask the connected charger to start a session the registry created ('starting').
+   * Returns once the CALL is sent; the reply, a timeout, or a missing
+   * StartTransaction fails the session through the registry. Never reports a
+   * start it did not send.
+   */
+  async remoteStart(sessionId: string, idTag: string, connectorId: number): Promise<{ ok: boolean; detail?: string }> {
+    const state = await this.ctx.storage.get<ChargerState>(STATE_KEY);
+    const ws = state?.connected
+      ? this.ctx.getWebSockets().find((w) => (w.deserializeAttachment() as Attachment | null)?.epoch === state.epoch)
+      : undefined;
+    if (!state || !ws) return { ok: false, detail: 'Charger is offline' };
+
+    const id = crypto.randomUUID();
+    const now = Date.now();
+    const pending: PendingCall = { action: 'RemoteStartTransaction', sessionId, sentAt: now, expiresAt: now + CALL_TIMEOUT_MS };
+    await this.ctx.storage.put(CALL_PREFIX + id, pending);
+    await this.ensureAlarm(pending.expiresAt);
+    try {
+      ws.send(JSON.stringify([CALL, id, 'RemoteStartTransaction', { connectorId, idTag }]));
+    } catch {
+      await this.ctx.storage.delete(CALL_PREFIX + id);
+      return { ok: false, detail: 'Charger connection lost' };
+    }
+    return { ok: true };
   }
 
   async fetch(request: Request): Promise<Response> {
@@ -235,7 +283,11 @@ export class ChargerDO extends DurableObject<Env> {
         const why = frame.type === CALLRESULT
           ? `Charger replied ${String((frame.payload as { status?: unknown }).status ?? 'without a status')}`
           : `Charger error ${frame.code}`;
-        await this.remoteStopFailed(att.identity, pending, why);
+        await this.callFailed(att.identity, pending, why);
+      } else if (pending.action === 'RemoteStartTransaction') {
+        const wait: AwaitStart = { sessionId: pending.sessionId, expiresAt: Date.now() + START_WAIT_MS };
+        await this.ctx.storage.put(AWAIT_PREFIX + pending.sessionId, wait);
+        await this.ensureAlarm(wait.expiresAt);
       }
       return;
     }
@@ -288,9 +340,19 @@ export class ChargerDO extends DurableObject<Env> {
     for (const [key, p] of await this.ctx.storage.list<PendingCall>({ prefix: CALL_PREFIX })) {
       if (p.expiresAt <= now) {
         await this.ctx.storage.delete(key);
-        if (identity) await this.remoteStopFailed(identity, p, `Charger did not answer ${p.action}`);
+        if (identity) await this.callFailed(identity, p, `Charger did not answer ${p.action}`);
       } else {
         next = Math.min(next, p.expiresAt);
+      }
+    }
+
+    // Accepted starts with no StartTransaction yet. The registry ignores sessions already charging.
+    for (const [key, w] of await this.ctx.storage.list<AwaitStart>({ prefix: AWAIT_PREFIX })) {
+      if (w.expiresAt <= now) {
+        await this.ctx.storage.delete(key);
+        if (identity) await this.startFailed(identity, w.sessionId, 'Charger accepted the start but never started a transaction');
+      } else {
+        next = Math.min(next, w.expiresAt);
       }
     }
 

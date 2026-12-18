@@ -1,6 +1,7 @@
 /**
  * Writes to the Supabase charger registry through public.ocpp_worker_call
- * (supabase/migrations/0003_ocpp_worker_events.sql). Every call carries the
+ * (supabase/migrations/0003_ocpp_worker_events.sql) and the DEMO test-charge
+ * functions (0004). Every call carries the
  * Worker token; the database derives energy, cost and session state itself.
  * Never logs the token, the key or payloads.
  */
@@ -25,6 +26,23 @@ export async function registryCall(
   data: Record<string, unknown> = {},
   timeoutMs = 5000,
 ): Promise<RegistryResult> {
+  return registryRpc(env, 'ocpp_worker_call', { p_identity: identity, p_kind: kind, p_data: data }, timeoutMs);
+}
+
+/**
+ * DEMO test charge for a CF-TEST-* charger (supabase/migrations/0004). Creates a
+ * 'starting' session with a demo hold; the charger then starts it via RemoteStart.
+ */
+export function registryTestSession(env: Env, identity: string, limitPhp: number): Promise<RegistryResult> {
+  return registryRpc(env, 'ocpp_worker_test_session', { p_identity: identity, p_limit_php: limitPhp });
+}
+
+/** A session the charger did not start: failed, demo hold voided. No-op unless still 'starting'. */
+export function registryStartFailed(env: Env, identity: string, sessionId: string, error: string): Promise<RegistryResult> {
+  return registryRpc(env, 'ocpp_worker_start_failed', { p_identity: identity, p_session_id: sessionId, p_error: error.slice(0, 200) });
+}
+
+async function registryRpc(env: Env, fn: string, args: Record<string, unknown>, timeoutMs = 5000): Promise<RegistryResult> {
   if (!registryWritable(env)) return { ok: false, detail: 'registry not configured' };
   const key = (env.SUPABASE_PUBLISHABLE_KEY ?? env.SUPABASE_SERVICE_ROLE_KEY)!;
   const headers: Record<string, string> = { apikey: key, Accept: 'application/json', 'Content-Type': 'application/json' };
@@ -32,10 +50,10 @@ export async function registryCall(
 
   let res: Response;
   try {
-    res = await fetch(`${env.SUPABASE_URL!.replace(/\/+$/, '')}/rest/v1/rpc/ocpp_worker_call`, {
+    res = await fetch(`${env.SUPABASE_URL!.replace(/\/+$/, '')}/rest/v1/rpc/${fn}`, {
       method: 'POST',
       headers,
-      body: JSON.stringify({ p_token: env.OCPP_LOOKUP_TOKEN, p_identity: identity, p_kind: kind, p_data: data }),
+      body: JSON.stringify({ p_token: env.OCPP_LOOKUP_TOKEN, ...args }),
       signal: AbortSignal.timeout(timeoutMs),
     });
   } catch (e) {

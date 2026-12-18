@@ -316,3 +316,141 @@ describe('browser test console against the registry', () => {
     await settle();
   });
 });
+
+describe('DEMO test charge from the browser simulator (/sim)', () => {
+  const password = 'test-only-pw-Fixture1';
+  const hash = 'hmac-sha256$00112233445566778899aabbccddeeff$f5ba54f690acc7c8810e2ea7e597c08c5d2dec8e05ec06a97c23370d3166dee7';
+  const simEnv = { ...env, ENVIRONMENT: 'production', OCPP_DEV_MODE: 'false', OCPP_TEST_CONSOLE: 'true' };
+
+  /** Mock one call to a named registry function (0004), checking the token and identity. */
+  function fn(name: string, identity: string, reply: unknown, where: (b: Record<string, unknown>) => boolean = () => true) {
+    fetchMock
+      .get(REGISTRY)
+      .intercept({
+        method: 'POST',
+        path: `/rest/v1/rpc/${name}`,
+        headers: (h) => h.apikey === env.SUPABASE_PUBLISHABLE_KEY,
+        body: (raw) => {
+          const b = JSON.parse(raw) as Record<string, unknown>;
+          return b.p_token === env.OCPP_LOOKUP_TOKEN && b.p_identity === identity && where(b);
+        },
+      })
+      .reply(200, JSON.stringify(reply), { headers: { 'content-type': 'application/json' } });
+  }
+
+  async function simLogin(id: string) {
+    fetchMock
+      .get(REGISTRY)
+      .intercept({ method: 'POST', path: '/rest/v1/rpc/ocpp_worker_charger_lookup', body: (b) => JSON.parse(b).p_identity === id })
+      .reply(200, JSON.stringify({ ocpp_identity: id, is_simulated: false, password_hash: hash }), { headers: { 'content-type': 'application/json' } });
+    mirrorOk(id);
+    const { default: worker } = await import('../../src/index');
+    const res = await worker.fetch(
+      new Request('https://ocpp.test/sim/ws', { headers: { Upgrade: 'websocket', Origin: 'https://ocpp.test' } }) as Request<unknown, IncomingRequestCfProperties>,
+      simEnv,
+    );
+    expect(res.status).toBe(101);
+    const ws = res.webSocket!;
+    const inbox: unknown[] = [];
+    const waiters: ((v: unknown) => void)[] = [];
+    ws.addEventListener('message', (e) => {
+      const v = JSON.parse(e.data as string);
+      const w = waiters.shift();
+      if (w) w(v);
+      else inbox.push(v);
+    });
+    ws.accept();
+    const next = () =>
+      new Promise<any>((resolve, reject) => {
+        if (inbox.length) return resolve(inbox.shift());
+        const t = setTimeout(() => reject(new Error('timed out waiting for a message')), 3000);
+        waiters.push((x) => {
+          clearTimeout(t);
+          resolve(x);
+        });
+      });
+    ws.send(JSON.stringify({ identity: id, password }));
+    expect(await next()).toMatchObject({ type: 'connected', identity: id });
+    expect((await (ws.send(JSON.stringify([2, 'b', 'BootNotification', { chargePointVendor: 'AChargeX-Sim', chargePointModel: 'Browser-Sim' }])), next()))[0]).toBe(3);
+    return { ws, next };
+  }
+
+  it('creates a DEMO session, sends RemoteStart, and the charger starts it with the session idTag', async () => {
+    const id = 'CF-TEST-SIM-DEMO';
+    fn('ocpp_worker_test_session', id, { ok: true, sessionId: 'sess-demo-1', idTag: 'AXTDEMO1', connectorId: 1, limitPhp: 50, pricePerKwh: 20 }, (b) => b.p_limit_php === 50);
+    rpc(id, 'start', { transactionId: 100500, status: 'Accepted', sessionId: 'sess-demo-1' }, { where: (d) => d.idTag === 'AXTDEMO1' && d.connectorId === 1 });
+    // After StartTransaction the wait record still expires; the database ignores a session already charging.
+    fn('ocpp_worker_start_failed', id, { ok: true, failed: false }, (b) => b.p_session_id === 'sess-demo-1');
+
+    const s = await simLogin(id);
+    s.ws.send(JSON.stringify({ type: 'start_test', limitPhp: 50 }));
+    const cmd = await s.next();
+    expect(cmd.slice(2)).toEqual(['RemoteStartTransaction', { connectorId: 1, idTag: 'AXTDEMO1' }]);
+    expect(await s.next()).toMatchObject({ type: 'test_session', ok: true, sessionId: 'sess-demo-1', idTag: 'AXTDEMO1' });
+
+    s.ws.send(JSON.stringify([3, cmd[1], { status: 'Accepted' }]));
+    s.ws.send(JSON.stringify([2, 'st', 'StartTransaction', { connectorId: 1, idTag: 'AXTDEMO1', meterStart: 1000, timestamp: ts }]));
+    expect(await s.next()).toEqual([3, 'st', { transactionId: 100500, idTagInfo: { status: 'Accepted' } }]);
+    expect(Object.keys(await stub(id).pendingCalls())).toEqual(['await:sess-demo-1']);
+
+    await runInDurableObject(stub(id), async (_obj: ChargerDO, state) => {
+      const w = await state.storage.get<{ expiresAt: number }>('await:sess-demo-1');
+      await state.storage.put('await:sess-demo-1', { ...w, expiresAt: Date.now() - 1 });
+    });
+    await runDurableObjectAlarm(stub(id));
+    expect(await stub(id).pendingCalls()).toEqual({});
+    s.ws.close(1000);
+    await settle();
+  });
+
+  it('a Rejected RemoteStart fails the session (hold voided by the database)', async () => {
+    const id = 'CF-TEST-SIM-REJ';
+    fn('ocpp_worker_test_session', id, { ok: true, sessionId: 'sess-rej', idTag: 'AXTREJ', connectorId: 1, limitPhp: 20, pricePerKwh: 20 });
+    fn('ocpp_worker_start_failed', id, { ok: true, failed: true }, (b) => b.p_session_id === 'sess-rej' && b.p_error === 'Charger replied Rejected');
+    const s = await simLogin(id);
+    s.ws.send(JSON.stringify({ type: 'start_test', limitPhp: 20 }));
+    const cmd = await s.next();
+    await s.next();
+    s.ws.send(JSON.stringify([3, cmd[1], { status: 'Rejected' }]));
+    await settle();
+    expect(await stub(id).pendingCalls()).toEqual({});
+    s.ws.close(1000);
+    await settle();
+  });
+
+  it('an unanswered RemoteStart expires on the alarm and fails the session', async () => {
+    const id = 'CF-TEST-SIM-QUIET';
+    fn('ocpp_worker_test_session', id, { ok: true, sessionId: 'sess-quiet', idTag: 'AXTQUIET', connectorId: 1, limitPhp: 20, pricePerKwh: 20 });
+    fn('ocpp_worker_start_failed', id, { ok: true, failed: true }, (b) => b.p_error === 'Charger did not answer RemoteStartTransaction');
+    const s = await simLogin(id);
+    s.ws.send(JSON.stringify({ type: 'start_test', limitPhp: 20 }));
+    const cmd = await s.next();
+    await s.next();
+    await runInDurableObject(stub(id), async (_obj: ChargerDO, state) => {
+      const key = `call:${cmd[1]}`;
+      const p = await state.storage.get<{ expiresAt: number }>(key);
+      await state.storage.put(key, { ...p, expiresAt: Date.now() - 1 });
+    });
+    await runDurableObjectAlarm(stub(id));
+    expect(await stub(id).pendingCalls()).toEqual({});
+    s.ws.close(1000);
+    await settle();
+  });
+
+  it('reports a busy connector and an invalid limit without sending anything to the charger', async () => {
+    const id = 'CF-TEST-SIM-BUSY';
+    fn('ocpp_worker_test_session', id, { ok: false, reason: 'busy' });
+    const s = await simLogin(id);
+    s.ws.send(JSON.stringify({ type: 'start_test', limitPhp: 50 }));
+    expect(await s.next()).toEqual({ type: 'test_session', ok: false, detail: 'Connector already has an active session' });
+    s.ws.send(JSON.stringify({ type: 'start_test', limitPhp: 5000 }));
+    expect(await s.next()).toMatchObject({ type: 'test_session', ok: false, detail: 'Limit must be 1 to 200 PHP' });
+    expect(await stub(id).pendingCalls()).toEqual({});
+    s.ws.close(1000);
+    await settle();
+  });
+
+  it('never reports a start for a charger that is not connected', async () => {
+    expect(await stub('CF-TEST-SIM-OFFLINE').remoteStart('sess-x', 'AXTX', 1)).toEqual({ ok: false, detail: 'Charger is offline' });
+  });
+});
