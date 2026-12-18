@@ -24,6 +24,8 @@ export interface Env {
   CUSTOMER_API?: string;
   /** "true" also serves the owner (Network) API under /api (owner-api.ts); needs CUSTOMER_API too. */
   OWNER_API?: string;
+  /** "true" also serves the operator console (Control) API under /api (operator-api.ts); needs CUSTOMER_API. */
+  CONTROL_API?: string;
   /** Public web app origin (https) used to build QR label URLs, e.g. https://app.example.ph. */
   PUBLIC_APP_URL?: string;
   /** Comma-separated browser origins allowed to call /api (exact scheme://host[:port]). */

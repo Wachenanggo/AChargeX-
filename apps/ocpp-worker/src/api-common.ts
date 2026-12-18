@@ -157,3 +157,45 @@ export function mapStation(r: Json): Json {
   };
 }
 
+export function mapSession(r: Json): Json {
+  return {
+    id: r.id,
+    userId: r.user_id,
+    stationId: r.station_id,
+    connectorId: r.connector_id,
+    chargerIdentity: r.charger_identity,
+    state: r.state,
+    limitPhp: num(r.limit_php),
+    pricePerKwh: num(r.price_per_kwh),
+    paymentTransactionId: opt(r.payment_transaction_id),
+    ocppTransactionId: opt(r.ocpp_transaction_id),
+    meterStartWh: optNum(r.meter_start_wh),
+    meterStopWh: optNum(r.meter_stop_wh),
+    energyWh: num(r.energy_wh),
+    powerW: num(r.power_w),
+    costPhp: num(r.cost_php),
+    startedAt: opt(r.started_at),
+    stoppedAt: opt(r.stopped_at),
+    stopReason: opt(r.stop_reason),
+    isSimulated: Boolean(r.is_simulated),
+    isDemoPayment: r.payment ? Boolean((r.payment as Json).is_demo) : undefined,
+    createdAt: r.created_at,
+    error: opt(r.error),
+  };
+}
+
+export function mapPayment(r: Json): Json {
+  return {
+    id: r.id,
+    userId: r.user_id,
+    sessionId: opt(r.session_id),
+    provider: r.provider,
+    state: r.state,
+    holdAmount: num(r.hold_amount),
+    capturedAmount: optNum(r.captured_amount),
+    idempotencyKey: r.idempotency_key,
+    isDemo: Boolean(r.is_demo),
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+  };
+}

@@ -11,7 +11,8 @@
  *   POST /api/sessions/:id/stop
  *   GET  /api/payments               the signed-in customer's payments
  *
- * When OWNER_API = "true" the owner (Network) routes in owner-api.ts are tried first.
+ * When OWNER_API / CONTROL_API = "true" the owner (owner-api.ts) and operator
+ * (operator-api.ts) routes are tried first.
  *
  * Trust model:
  * - The customer's Supabase access token is forwarded to PostgREST, which
@@ -27,10 +28,11 @@ import type { Env } from './env';
 import { registryStartFailed, registryWritable } from './registry';
 import { normalizeChargeLimit } from '@achargex/shared';
 import { ownerApiEnabled, ownerRoute } from './owner-api';
+import { controlApiEnabled, operatorRoute } from './operator-api';
 
-import { ApiError, type Caller, type Json, bearer, mapConnector, mapStation, num, opt, optNum, requireCaller, rest } from './api-common';
+import { ApiError, type Caller, type Json, bearer, mapConnector, mapPayment, mapSession, mapStation, opt, requireCaller, rest } from './api-common';
 
-export { ApiError, jwtSubject, mapStation } from './api-common';
+export { ApiError, jwtSubject, mapPayment, mapSession, mapStation } from './api-common';
 
 export function customerApiEnabled(env: Env): boolean {
   return env.CUSTOMER_API === 'true';
@@ -61,49 +63,6 @@ function json(body: unknown, status: number, cors: Record<string, string>): Resp
     status,
     headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...cors },
   });
-}
-
-export function mapSession(r: Json): Json {
-  return {
-    id: r.id,
-    userId: r.user_id,
-    stationId: r.station_id,
-    connectorId: r.connector_id,
-    chargerIdentity: r.charger_identity,
-    state: r.state,
-    limitPhp: num(r.limit_php),
-    pricePerKwh: num(r.price_per_kwh),
-    paymentTransactionId: opt(r.payment_transaction_id),
-    ocppTransactionId: opt(r.ocpp_transaction_id),
-    meterStartWh: optNum(r.meter_start_wh),
-    meterStopWh: optNum(r.meter_stop_wh),
-    energyWh: num(r.energy_wh),
-    powerW: num(r.power_w),
-    costPhp: num(r.cost_php),
-    startedAt: opt(r.started_at),
-    stoppedAt: opt(r.stopped_at),
-    stopReason: opt(r.stop_reason),
-    isSimulated: Boolean(r.is_simulated),
-    isDemoPayment: r.payment ? Boolean((r.payment as Json).is_demo) : undefined,
-    createdAt: r.created_at,
-    error: opt(r.error),
-  };
-}
-
-export function mapPayment(r: Json): Json {
-  return {
-    id: r.id,
-    userId: r.user_id,
-    sessionId: opt(r.session_id),
-    provider: r.provider,
-    state: r.state,
-    holdAmount: num(r.hold_amount),
-    capturedAmount: optNum(r.captured_amount),
-    idempotencyKey: r.idempotency_key,
-    isDemo: Boolean(r.is_demo),
-    createdAt: r.created_at,
-    updatedAt: r.updated_at,
-  };
 }
 
 const STATION_SELECT = 'select=*,chargers(*),connectors(*),tariffs(*)';
@@ -207,6 +166,10 @@ async function route(request: Request, env: Env, path: string): Promise<unknown>
   if (ownerApiEnabled(env)) {
     const owner = await ownerRoute(request, env, path);
     if (owner !== undefined) return owner;
+  }
+  if (controlApiEnabled(env)) {
+    const control = await operatorRoute(request, env, path);
+    if (control !== undefined) return control;
   }
   if (path === '/api/config' && m === 'GET') {
     const cfg = (await rest(env, 'rpc/cf_public_config', { method: 'POST', body: {} })) as { allowDemoOnLive?: boolean };

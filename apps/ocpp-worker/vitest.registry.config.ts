@@ -24,6 +24,7 @@ export default defineWorkersConfig({
             SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test_only',
             OCPP_LOOKUP_TOKEN: 'test-only-lookup-token-0123456789abcdef',
             OWNER_API: 'true',
+            CONTROL_API: 'true',
             PUBLIC_APP_URL: 'https://app.achargex.test',
           },
         },

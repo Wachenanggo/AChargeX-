@@ -1,0 +1,232 @@
+/**
+ * Operator console (Control) API on the Worker, served when CONTROL_API = "true".
+ * Same paths and response shapes as the Node service where the data exists.
+ *
+ *   GET  /api/control/overview
+ *   GET  /api/stations?scope=all
+ *   GET  /api/control/chargers
+ *   GET  /api/control/chargers/:identity            + live state from the charger's DO
+ *   POST /api/control/chargers/:identity/commands   { command, params?, id? }
+ *   GET  /api/control/commands/:id
+ *   GET  /api/control/sessions
+ *   GET  /api/control/payments                      (admin)
+ *   GET  /api/control/alerts
+ *   POST /api/control/alerts/:id/ack
+ *   GET  /api/control/audit                         (admin)
+ *   GET  /api/control/reconciliation                (admin)
+ *
+ * Roles and validation live in migration 0009. A command row is written (pending)
+ * before the Durable Object is asked to send anything; the answer is recorded by the
+ * DO (registryCommandResult) and copied again here when a read finds the DB behind.
+ * Not available on this backend: the per-charger OCPP frame log and the list of
+ * unregistered chargers (the Worker refuses unknown identities without recording them).
+ */
+import { ApiError, type Caller, type Json, mapConnector, mapPayment, mapSession, mapStation, opt, requireCaller, rest } from './api-common';
+import type { ConnectionInfo } from './charger-do';
+import type { CommandRecord } from './commands16';
+import type { Env } from './env';
+import { registryCommandResult, registryWritable } from './registry';
+
+export function controlApiEnabled(env: Env): boolean {
+  return env.CONTROL_API === 'true';
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const IDENTITY = /^[A-Za-z0-9._:\-*]{1,48}$/;
+const MAX_BODY_BYTES = 16 * 1024;
+
+function rpc(env: Env, name: string, caller: Caller, body: Json): Promise<unknown> {
+  return rest(env, `rpc/${name}`, { jwt: caller.jwt, method: 'POST', body: { p_token: env.OCPP_LOOKUP_TOKEN, ...body } });
+}
+
+function chargerStub(env: Env, identity: string) {
+  return env.CHARGER.get(env.CHARGER.idFromName(identity));
+}
+
+async function readBody(request: Request): Promise<Json> {
+  const text = await request.text();
+  if (text.length > MAX_BODY_BYTES) throw new ApiError(413, 'Request too large.', 'too_large');
+  if (!text) return {};
+  try {
+    const v = JSON.parse(text) as unknown;
+    if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('not an object');
+    return v as Json;
+  } catch {
+    throw new ApiError(400, 'Invalid JSON body.', 'invalid');
+  }
+}
+
+function identityFrom(raw: string): string {
+  const id = decodeURIComponent(raw);
+  if (!IDENTITY.test(id)) throw new ApiError(404, 'Charger not found.', 'not_found');
+  return id;
+}
+
+function mapCharger(c: Json): Json {
+  return {
+    id: c.id,
+    stationId: c.station_id,
+    ocppIdentity: c.ocpp_identity,
+    vendor: opt(c.vendor),
+    model: opt(c.model),
+    firmware: opt(c.firmware),
+    ocppVersion: opt(c.ocpp_version),
+    isSimulated: Boolean(c.is_simulated),
+    connected: Boolean(c.connected),
+    lastHeartbeatAt: opt(c.last_heartbeat_at),
+    commissioned: Boolean(c.commissioned),
+  };
+}
+
+function mapStationRef(s: Json): Json {
+  return { id: s.id, name: s.name, city: s.city, listingStatus: s.listing_status };
+}
+
+/** The DO's view of a command, copied into Supabase when the database still says pending. */
+async function reconcile(env: Env, row: Json): Promise<Json> {
+  if (row.status !== 'pending' || row.command === 'stopSession' || !registryWritable(env)) return row;
+  let rec: CommandRecord | null = null;
+  try {
+    rec = (await chargerStub(env, String(row.chargerIdentity)).getCommand(String(row.id))) as unknown as CommandRecord | null;
+  } catch {
+    return row;
+  }
+  if (!rec || rec.status === 'pending') return row;
+  const r = await registryCommandResult(env, String(row.id), rec.status, rec.detail ?? null);
+  return r.ok ? (r.result as Json) : { ...row, status: rec.status, detail: rec.detail, completedAt: rec.completedAt };
+}
+
+async function runCommand(env: Env, request: Request, caller: Caller, identity: string): Promise<Json> {
+  if (!registryWritable(env)) throw new ApiError(503, 'Control service is not configured.', 'not_configured');
+  const body = await readBody(request);
+  const id = typeof body.id === 'string' && UUID.test(body.id) ? body.id.toLowerCase() : crypto.randomUUID();
+  const command = String(body.command ?? '');
+  const params = body.params && typeof body.params === 'object' && !Array.isArray(body.params) ? (body.params as Json) : {};
+
+  // 1. The durable row, written before anything is sent. SQL checks role and params.
+  const row = (await rpc(env, 'cf_control_command_create', caller, {
+    p_command_id: id,
+    p_identity: identity,
+    p_command: command,
+    p_params: params,
+  })) as Json & { created: boolean };
+  if (!row.created) return reconcile(env, row);
+  const saved = row.params as Json;
+
+  // 2. Dispatch. Each outcome is reported to SQL; only the charger's answer is success.
+  const report = async (status: string, detail: unknown): Promise<Json> => {
+    const r = await registryCommandResult(env, id, status, detail);
+    return r.ok ? (r.result as Json) : { ...row, status, detail };
+  };
+
+  if (command === 'stopSession') {
+    let stop: Json;
+    try {
+      stop = (await rpc(env, 'cf_session_stop', caller, { p_session_id: saved.sessionId })) as Json;
+    } catch (e) {
+      await report('error', { message: e instanceof ApiError ? e.message : 'Stop request failed' });
+      throw e;
+    }
+    if (stop.action === 'stop') {
+      const out = await chargerStub(env, String(stop.chargerIdentity)).remoteStop(Number(stop.transactionId));
+      if (!out.ok) return report('dispatch_failed', { message: out.detail ?? 'RemoteStop not sent' });
+      // Sent or queued for the next connection: the row stays pending until the session settles it.
+      return { ...(await report('Accepted', null)), queued: out.queued === true };
+    }
+    return report('Accepted', null); // cancelled before charging started; settled from the session
+  }
+
+  let rec: CommandRecord | { error: string };
+  try {
+    rec = (await chargerStub(env, identity).command(id, command, saved)) as unknown as CommandRecord | { error: string };
+  } catch {
+    return report('dispatch_failed', { message: 'Charger connection service unavailable' });
+  }
+  if ('error' in rec) return report('dispatch_failed', { message: rec.error });
+  if (rec.status !== 'pending') return report(rec.status, rec.detail ?? null);
+  return row;
+}
+
+async function chargerDetail(env: Env, caller: Caller, identity: string): Promise<Json> {
+  const r = (await rpc(env, 'cf_control_charger', caller, { p_identity: identity })) as Json;
+  let live: ConnectionInfo | null = null;
+  try {
+    live = (await chargerStub(env, identity).connectionInfo()) as unknown as ConnectionInfo;
+  } catch {
+    live = null; // unknown, never "online"
+  }
+  const charger = mapCharger(r.charger as Json);
+  const connected = live?.connected === true;
+  const commands = await Promise.all(((r.commands as Json[]) ?? []).map((c) => reconcile(env, c)));
+  return {
+    charger: { ...charger, connected },
+    live: { ...(live ?? { connected: false }), version: connected ? charger.ocppVersion ?? '1.6' : undefined, since: live?.connectedAt },
+    station: mapStationRef(r.station as Json),
+    connectors: ((r.connectors as Json[]) ?? []).map((k) => mapConnector(k, connected)),
+    sessions: ((r.sessions as Json[]) ?? []).map(mapSession),
+    commands,
+  };
+}
+
+/** Returns undefined when the path is not a Control route. */
+export async function operatorRoute(request: Request, env: Env, path: string): Promise<unknown> {
+  const m = request.method;
+  const url = new URL(request.url);
+  const isControl = path.startsWith('/api/control/') || (path === '/api/stations' && m === 'GET' && url.searchParams.get('scope') === 'all');
+  if (!isControl) return undefined;
+  const caller = requireCaller(request);
+  let p: RegExpMatchArray | null;
+
+  if (path === '/api/stations') return ((await rpc(env, 'cf_control_stations', caller, {})) as Json[]).map(mapStation);
+  if (path === '/api/control/overview' && m === 'GET') return rpc(env, 'cf_control_overview', caller, {});
+  if (path === '/api/control/chargers' && m === 'GET') {
+    const rows = (await rpc(env, 'cf_control_chargers', caller, {})) as Json[];
+    return rows.map((c) => {
+      const ch = mapCharger(c);
+      return {
+        ...ch,
+        live: { connected: ch.connected, version: ch.connected ? ch.ocppVersion : undefined },
+        station: mapStationRef(c.station as Json),
+        connectors: ((c.connectors as Json[]) ?? []).map((k) => mapConnector(k, Boolean(ch.connected))),
+      };
+    });
+  }
+  if ((p = path.match(/^\/api\/control\/chargers\/([^/]+)$/)) && m === 'GET') return chargerDetail(env, caller, identityFrom(p[1]));
+  if ((p = path.match(/^\/api\/control\/chargers\/([^/]+)\/commands$/)) && m === 'POST') return runCommand(env, request, caller, identityFrom(p[1]));
+  if ((p = path.match(/^\/api\/control\/commands\/([^/]+)$/)) && m === 'GET') {
+    if (!UUID.test(p[1])) throw new ApiError(404, 'Command not found.', 'not_found');
+    return reconcile(env, (await rpc(env, 'cf_control_command', caller, { p_command_id: p[1] })) as Json);
+  }
+  if (path === '/api/control/sessions' && m === 'GET') return ((await rpc(env, 'cf_control_sessions', caller, {})) as Json[]).map(mapSession);
+  if (path === '/api/control/payments' && m === 'GET') return ((await rpc(env, 'cf_control_payments', caller, {})) as Json[]).map(mapPayment);
+  if (path === '/api/control/alerts' && m === 'GET') {
+    return ((await rpc(env, 'cf_control_alerts', caller, {})) as Json[]).map((a) => ({
+      id: a.id,
+      at: a.at,
+      severity: a.severity,
+      chargerIdentity: opt(a.charger_identity),
+      stationId: opt(a.station_id),
+      message: a.message,
+      acknowledged: Boolean(a.acknowledged),
+      acknowledgedAt: opt(a.acknowledged_at),
+    }));
+  }
+  if ((p = path.match(/^\/api\/control\/alerts\/([^/]+)\/ack$/)) && m === 'POST') {
+    if (!UUID.test(p[1])) throw new ApiError(404, 'Alert not found.', 'not_found');
+    const a = (await rpc(env, 'cf_control_alert_ack', caller, { p_alert_id: p[1] })) as Json;
+    return { id: a.id, at: a.at, severity: a.severity, chargerIdentity: opt(a.charger_identity), message: a.message, acknowledged: Boolean(a.acknowledged) };
+  }
+  if (path === '/api/control/audit' && m === 'GET') {
+    return ((await rpc(env, 'cf_control_audit', caller, {})) as Json[]).map((a) => ({
+      id: a.id,
+      at: a.at,
+      actorId: a.actor_id,
+      actorRole: a.actor_role,
+      action: a.action,
+      target: a.target,
+      detail: opt(a.detail),
+    }));
+  }
+  if (path === '/api/control/reconciliation' && m === 'GET') return rpc(env, 'cf_control_reconciliation', caller, {});
+  throw new ApiError(404, 'Not found.', 'not_found');
+}

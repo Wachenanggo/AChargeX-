@@ -42,6 +42,11 @@ export function registryStartFailed(env: Env, identity: string, sessionId: strin
   return registryRpc(env, 'ocpp_worker_start_failed', { p_identity: identity, p_session_id: sessionId, p_error: error.slice(0, 200) });
 }
 
+/** Final status of an operator command (migration 0009). The first report wins in SQL. */
+export function registryCommandResult(env: Env, commandId: string, status: string, detail: unknown): Promise<RegistryResult> {
+  return registryRpc(env, 'ocpp_worker_command_result', { p_command_id: commandId, p_status: status, p_detail: detail ?? null });
+}
+
 async function registryRpc(env: Env, fn: string, args: Record<string, unknown>, timeoutMs = 5000): Promise<RegistryResult> {
   if (!registryWritable(env)) return { ok: false, detail: 'registry not configured' };
   const key = (env.SUPABASE_PUBLISHABLE_KEY ?? env.SUPABASE_SERVICE_ROLE_KEY)!;

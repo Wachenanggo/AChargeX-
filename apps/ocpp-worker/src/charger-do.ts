@@ -10,7 +10,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { CALL, CALLRESULT, OcppError, encodeError, encodeResult, parseFrame } from '@achargex/shared';
 import { type Env, heartbeatInterval } from './env';
 import { type ChargerState, handleCall16 } from './ocpp16';
-import { type RegistryKind, registryCall, registryStartFailed, registryWritable } from './registry';
+import { type RegistryKind, registryCall, registryCommandResult, registryStartFailed, registryWritable } from './registry';
 import { TX_ACTIONS, handleTx16 } from './transactions16';
 import { OCTT_IDENTITY_RE } from './test-triggers';
 import { type CommandRecord, type OperatorCommand, buildCall16, isOperatorCommand, resultStatus16 } from './commands16';
@@ -342,6 +342,14 @@ export class ChargerDO extends DurableObject<Env> {
     if (!prev || prev.status !== 'pending') return prev!;
     const done: CommandRecord = { ...prev, status, detail, completedAt: new Date().toISOString() };
     await this.ctx.storage.put(CMD_PREFIX + commandId, done);
+    // Best effort: the Control API also copies a final DO record into Supabase when it reads one.
+    if (registryWritable(this.env)) {
+      this.ctx.waitUntil(
+        registryCommandResult(this.env, commandId, status, detail).then((r) => {
+          if (!r.ok) console.warn(`[command] result for ${commandId} not recorded: ${r.detail}`);
+        }),
+      );
+    }
     return done;
   }
 
