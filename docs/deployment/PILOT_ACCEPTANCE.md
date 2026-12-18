@@ -1,0 +1,89 @@
+# First physical charger pilot: acceptance checklist and runbook (Cloudflare OCPP 1.6J)
+
+Nothing in this file has been physically verified yet. No real charger has connected to the Cloudflare endpoint.
+Status labels: Implemented / Unit-tested / Integration-tested / Live-tested / Physically verified / Production-approved / Blocked.
+
+## OCPP 1.6J support on the Cloudflare endpoint
+
+| Direction | Action | Status |
+|---|---|---|
+| Charger → CSMS | BootNotification, Heartbeat, StatusNotification | Live-tested (`/test`, CF-TEST-001) |
+| Charger → CSMS | Authorize, StartTransaction, MeterValues, StopTransaction | Integration-tested (SQL and workerd); Live-tested via the `/sim` simulator only if the maintainer's DEMO run succeeded (pending) |
+| Charger → CSMS | DataTransfer | answers `UnknownVendorId` |
+| Charger → CSMS | DiagnosticsStatusNotification, FirmwareStatusNotification | acknowledged, not stored |
+| Charger → CSMS | anything else | CALLERROR `NotImplemented` (never a fake success) |
+| CSMS → Charger | RemoteStartTransaction | Integration-tested; durable correlation; 90 s wait for StartTransaction, then the session fails and the hold is voided |
+| CSMS → Charger | RemoteStopTransaction | Integration-tested; 30 s expiry; queued for up to 24 h if the charger is offline and sent on its next frame |
+| CSMS → Charger | Reset, UnlockConnector, ChangeAvailability, GetConfiguration, ChangeConfiguration, TriggerMessage, ClearCache | **Not implemented on Cloudflare** (the Node CSMS has them). Operator commands stay on the Node service for now. |
+| Any | Security Profile 2/3 (TLS client certs), SmartCharging, LocalAuthList, Firmware update, Reservation | Not implemented |
+| — | OCPP 2.0.1 on Cloudflare | Not started (planned after 1.6 is physically verified; the Node CSMS supports 2.0.1) |
+
+## Hardware acceptance checklist
+
+Do these with one charger, the owner on site, and the DEMO payment provider. Record each result in TASK.md.
+
+1. [ ] The charger supports OCPP 1.6J over **WSS** with Basic auth (Security Profile 1), and its firmware version is recorded.
+2. [ ] The station is created and **approved**, and the charger is registered with identity `<ID>`. The generated password is entered on the charger.
+3. [ ] The charger's central-system URL is set to `wss://achargex-ocpp.achargex.workers.dev/ocpp/<ID>` (test endpoint) or the approved production URL.
+4. [ ] Connects with HTTP 101 and subprotocol `ocpp1.6`. A wrong password is refused with 401 (try once on purpose).
+5. [ ] BootNotification Accepted. Heartbeat at 60 s. `chargers.connected = true` and `last_heartbeat_at` is moving.
+6. [ ] StatusNotification for every connector; the connector rows show `Available`.
+7. [ ] Unplug the network cable for 4 minutes: the charger goes offline (stale alarm, close 4003) and its connectors show Offline. Reconnect: it boots and its status is restored.
+8. [ ] App start (DEMO, small limit such as PHP 20): RemoteStart is Accepted, StartTransaction gets an integer id, and the session is `charging`.
+9. [ ] MeterValues arrive (`Energy.Active.Import.Register`, Wh) and the app's energy and cost move. Compare with the charger display.
+10. [ ] Stop from the app: RemoteStop Accepted, StopTransaction received, receipt shows the energy, the cost (energy × tariff) and the label "DEMO RECEIPT".
+11. [ ] Limit stop: a second session stops itself at the limit (one RemoteStop, no overshoot beyond one meter interval).
+12. [ ] Stop at the car or charger (unplug or local stop): StopTransaction settles the session the same way.
+13. [ ] Power-cycle the charger during a session: on reconnect the transaction is either resumed or stopped and settled; no session is stuck in `charging`.
+14. [ ] Start with the charger offline: the app shows "Charger is offline" and no hold is left.
+15. [ ] Deploy a new Worker version during an idle connection: the charger reconnects by itself within its retry interval.
+16. [ ] Watch the Worker logs (observability) for errors, and check Cloudflare usage for the day.
+
+## Exact steps for the first pilot
+
+1. **Owner approvals needed first:** physical charger on site; approval to point it at the test endpoint; a decision on the DEMO flag for a live charger (`update ocpp_private.billing_settings set allow_demo_on_live = true;`, DEMO-labelled, no money moves).
+2. Create the station and charger in the app (Network → add station). An admin approves it in Control. Copy the charger password, which is shown once.
+3. On the charger's web or installer UI set the OCPP 1.6J URL (step 3 above), the identity and the password. Use 60 s heartbeat and 60 s meter interval, with measurand `Energy.Active.Import.Register`.
+4. Set the Pages preview variable `VITE_CHARGING_API_URL=https://achargex-ocpp.achargex.workers.dev` (Cloudflare Pages → achargex → Settings → Environment variables → Preview) and rebuild the preview.
+5. Run the checklist above on `https://migration-cloudflare.achargex.pages.dev`.
+6. Check the database after each session:
+   `select id,state,energy_wh,cost_php from charging_sessions order by created_at desc limit 5;`
+   `select id,status,amount_php,is_demo from payment_transactions order by created_at desc limit 5;`
+7. If anything goes wrong, use the rollback below. The Node CSMS remains available as the charger's alternative URL.
+
+## Rollback
+
+- **Charger:** set its central-system URL back to the Node CSMS (`wss://<node-host>/ocpp/<ID>`).
+- **Web:** clear `VITE_CHARGING_API_URL` and rebuild. All customer calls then go to `VITE_API_URL` (Node) again.
+- **Worker:** Cloudflare dashboard → Workers → achargex-ocpp → Deployments → roll back to the previous version. Alternatively set `CUSTOMER_API=false`: `/api` then returns 404.
+- **Emergency stop of Worker DB access:** `delete from ocpp_private.worker_tokens where name = 'cloudflare-ocpp';`. The Worker then fails closed with 503.
+
+## Before production (not done; needs approval)
+
+- `OCPP_TEST_CONSOLE=false`. Remove `http://localhost:5173` and the preview origin from `ALLOWED_ORIGINS`.
+- `delete from public.stations where id = 'st-cf-test-001';` and `delete from ocpp_private.test_settings;`
+- Enable leaked-password protection in Supabase Auth.
+- Real payment provider: checkout, webhook signature verification, idempotency, reconciliation and refunds (AX-PAY-001). Until then real providers are refused, not faked.
+- Custom domain and route (DNS change): owner approval.
+
+## Cost and free-tier estimate (Cloudflare docs, 2026-12-18)
+
+Free plan limits: Workers 100,000 requests/day; Durable Objects 100,000 requests/day and 13,000 GB-s/day.
+Incoming WebSocket messages are billed 20:1. Hibernated idle sockets cost no duration. Alarms count as requests.
+
+| Per charger per day | Count | Billed DO requests |
+|---|---|---|
+| Heartbeats (60 s) | 1,440 | 72 |
+| MeterValues (60 s, 8 h charging) + status | ~500 | 25 |
+| Stale-check alarms (~every 180 s) | ~480 | 480 |
+| **Total** | | **~580** |
+
+Customer app: the live-session screen polls every 5 s, which is about 720 Worker requests per hour per open screen.
+
+| Chargers | DO requests/day | Worker requests/day (8 h of charging each, app open) | Fits free plan? |
+|---|---|---|---|
+| 1 | ~600 | ~6,000 | yes |
+| 5 | ~3,000 | ~29,000 | yes |
+| 10 | ~6,000 | ~58,000 | yes, but over half the Worker quota. Use the Workers Paid plan ($5/month) for a public pilot, or slow the polling |
+
+These are estimates, not measurements. Measure real usage on the dashboard during the pilot. If a quota is reached, Cloudflare refuses requests and chargers drop, so stop onboarding before that happens.

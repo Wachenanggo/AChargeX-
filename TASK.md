@@ -28,7 +28,12 @@
   - [x] Browser charger simulator `/sim` + `/sim/ws` bridge (2026-12-18): logs in through the normal charger path, CF-TEST-* only, same-origin only, behind `OCPP_TEST_CONSOLE`. Worker 40 + 12 tests; Chromium E2E of the page against a mock CSMS, 18 checks passed, no page errors. Deployed to the test endpoint 2026-12-18 05:45:20Z (bundle sha256 cc8a3d3b…112f8b, hash-checked; secrets kept).
   - [x] DEMO test charge from `/sim` (2026-12-18): migration `0004_ocpp_worker_test_sessions.sql` applied (`ocpp_worker_test_session`, `ocpp_worker_start_failed`, private `test_settings` with RLS). The DO sends RemoteStartTransaction with durable correlation and a 90 s wait for StartTransaction. Rolled-back SQL test as `anon` passed every path (disabled, wrong token, non-test identity, bad limit, create, busy, authorize, start, meter to the PHP 50 limit, stop, demo capture 50.00, start_failed and its repeat, void); nothing left behind. Enabled for the maintainer's account at their request. Worker 40 + 17 tests (mutation of the start-failed path caught by 4). Chromium E2E 21 checks. Deployed to the test endpoint 2026-12-18 06:00:15Z (bundle sha256 c1c41e7d…ed6df1a8, hash-checked; secrets kept).
   - [ ] Live check: maintainer runs one DEMO test charge on `/sim`; verify the session, the demo capture and the connector rows in SQL.
-  - [ ] Remote start from the web API on the Worker, operator commands, OCPP 2.0.1 (later phases).
+  - [x] Customer charging API on the Worker (2026-12-18): stations, config, sessions (start/status/stop/history), payments; migrations 0005 and 0006 applied; rolled-back SQL tests passed (15 + 5 checks); workerd 40 + 31 tests; browser E2E in Cloudflare mode 32/32 at 320/390/768/1024/1440 px (no overflow, no Node calls). **Integration-tested.** Deployed to the test endpoint 06:45:30Z (sha256 6522b9f6…5dc7). Live browser call: pending (owner sets the Pages preview variable `VITE_CHARGING_API_URL`).
+  - [x] Offline RemoteStop is queued in the DO (24 h) and sent on the next frame (test covers it).
+  - [x] Real bug found by E2E and fixed: DEMO-paid session on a non-simulated charger had no DEMO receipt label (`isDemoPayment`).
+  - [x] Security: `profiles` write grants reduced (migration 0007, applied; verified). Review: `docs/security/CLOUDFLARE_SECURITY_REVIEW.md`.
+  - [ ] Operator commands, onboarding/QR on the Worker; OCPP 2.0.1 (after 1.6 is physically verified).
+  - [ ] Physical charger pilot: `docs/deployment/PILOT_ACCEPTANCE.md` (Blocked: no hardware yet).
 - **Evidence (2026-12-17, local):** baseline before changes: typecheck OK, `npm test` 59/59, `npm run build` OK. After changes: typecheck OK (all workspaces), `npm test` 59/59, `npm run test:worker` 12/12, `npm run build` OK, `wrangler deploy --dry-run` bundles 11.1 KiB with the DO binding. No existing dependency version changed in the lockfile.
 - **Runbook:** `docs/deployment/CLOUDFLARE_WORKERS.md`; plan: `docs/cloudflare-ocpp-migration.md`.
 
@@ -145,7 +150,7 @@
 | ID | Priority | Task | Status |
 |---|---:|---|---|
 | AX-SEC-001 | P0 | Review demo/live flags, wildcard CORS, simulator access and production defaults | Not started |
-| AX-SEC-002 | P0 | Verify Supabase RLS and server-side role/ownership checks | Partly done (2026-12-11): schema applied to project `kxdoqropsbecmzjygwef`; 18 tables with RLS on; security advisor reviewed; `handle_new_user` no longer callable by public roles; `enforce_payment_transition` search_path fixed. Remaining: server-side role tests against the live project; intentional linter notes (`charger_credentials`, `webhook_events` have no policies by design) |
+| AX-SEC-002 | P0 | Verify Supabase RLS and server-side role/ownership checks | Partly done (2026-12-18: negative role/ownership tests as real roles passed; `profiles` grants fixed in 0007). 2026-12-11: schema applied to project `kxdoqropsbecmzjygwef`; 18 tables with RLS on; security advisor reviewed; `handle_new_user` no longer callable by public roles; `enforce_payment_transition` search_path fixed. Remaining: server-side role tests against the live project; intentional linter notes (`charger_credentials`, `webhook_events` have no policies by design) |
 | AX-PAY-001 | P0 | Keep real payments disabled until provider webhook verification, idempotency and reconciliation are implemented | Not started |
 | AX-OCPP-001 | P0 | Verify OCPP 1.6J and 2.0.1 on real hardware or documented test harness | Not started |
 | AX-DEP-001 | P1 | Render demo preview deployment and smoke test | Not started (no Render service yet) |

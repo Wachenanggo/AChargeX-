@@ -205,8 +205,32 @@ RemoteStopTransaction is correlated durably: the pending call is stored in the D
 reply is matched after hibernation, and the DO alarm expires it after 30 s. Rejected, errored or timed-out
 stops put the session back to `charging` with an error and a warning alert (`stop_failed`).
 
-Not here yet: starting a session. Sessions (with their payment hold and idTag) are created by the web API,
-which still runs on the Node service; the Worker gets that API in the next phase (remote start).
+Sessions are started by the customer API below (`cf_session_create` → RemoteStartTransaction).
+
+### Customer charging API (2026-12-18, deployed to the test endpoint)
+
+`src/customer-api.ts`, behind `CUSTOMER_API=true`; database side `0005_cf_customer_sessions.sql` and `0006_cf_catalog.sql`.
+The user's Supabase JWT is forwarded to PostgREST, so RLS and `auth.uid()` decide access. State changes also need the Worker token.
+
+| Route | Auth | Notes |
+|---|---|---|
+| `GET /api/config` | none | DEMO provider only; `demoOnLive`; `backend:"cloudflare"` |
+| `GET /api/stations`, `/api/stations/:id` | optional JWT | approved stations; connectors `Offline` when the charger is not connected; the maintainer's account also sees the CF-TEST station (DEMO, test only) |
+| `GET /api/sessions`, `/api/sessions/:id` | JWT | own sessions (operators: per RLS) with `isDemoPayment` |
+| `POST /api/sessions` | JWT + `Idempotency-Key` | body `{connectorId, limitPhp, provider}`; price comes from the tariff; replay returns the same session without a second RemoteStart; charger offline → session `failed`, hold voided |
+| `POST /api/sessions/:id/stop` | JWT | `starting` → cancelled + voided; `charging` → RemoteStop (queued up to 24 h if the charger is offline) |
+| `GET /api/payments` | JWT | own payments |
+
+Errors are `{error, code}`: 400 invalid, 401 unauthenticated, 403 forbidden / forbidden_origin, 404 not found,
+409 conflict (busy, offline, DEMO refused), 429 rate limited, 503 db_unavailable. CORS allows only `ALLOWED_ORIGINS`.
+
+Web: set `VITE_CHARGING_API_URL` (Pages preview variable or GitHub variable) to the Worker origin. Customer reads and
+start/stop then go to the Worker, and everything else (owner, operator, admin, QR) stays on `VITE_API_URL` (Node).
+Unset it to roll back.
+
+Evidence: 14 workerd API tests; browser E2E in Cloudflare mode with a mocked Worker and an unreachable Node API, 32/32
+(`scripts/e2e/web-cloudflare-mode.ts`); rolled-back SQL tests for 0005/0006. Deployed 2026-12-18 06:45:30Z, bundle
+sha256 `6522b9f6…5dc7`, hash-checked; secrets kept. Not yet called live from a browser (the build sandbox cannot reach workers.dev).
 
 Evidence: SQL test as role `anon` covering every kind (wrong token, simulated charger, status, unknown idTag,
 wrong connector, start + retry, meter, limit → stopping once, stop_failed, stop with demo capture, repeat stop,
@@ -258,7 +282,9 @@ To use the service key instead: `npx wrangler secret put SUPABASE_SERVICE_ROLE_K
   the first upload possible, the account-level workers.dev subdomain `achargex.workers.dev` was created
   (Cloudflare requires one before any Worker upload). This Worker's own workers.dev address is disabled.
 - Routes, custom domains, DNS, enabling workers.dev and real charger traffic need maintainer approval.
-- The Supabase mirror (status, heartbeat), Authorize/Start/Meter/Stop, outbound commands with
-  durable correlation, and OCPP 2.0.1 are later phases in the migration plan.
+- Operator commands (Reset, Unlock, ChangeAvailability, configuration), owner onboarding and QR labels on
+  the Worker, and OCPP 2.0.1 are later phases; they remain on the Node service.
+- Pilot checklist, rollback and cost estimate: `docs/deployment/PILOT_ACCEPTANCE.md`.
+  Security review: `docs/security/CLOUDFLARE_SECURITY_REVIEW.md`.
 - Hibernation and eviction were not exercised by the tests. The tests check that state is
   persisted in DO storage, not a real eviction.

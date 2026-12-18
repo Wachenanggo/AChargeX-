@@ -39,6 +39,18 @@ The roadmap follows the AChargeX Claude Code Master Plan's eight implementation 
 - Persistent database and backups, production auth, least-privilege secrets, server-side role checks, monitoring/alerts, stable domain/TLS, charger reconnection handling, payment provider verification/reconciliation, incident and rollback procedures.
 - Real chargers and real money remain disabled until their specific security and operational gates are signed off.
 
+## Cloudflare track (branch `migration/cloudflare`)
+
+| Item | Status |
+|---|---|
+| OCPP 1.6J boot/heartbeat/status on Durable Objects | Live-tested (test endpoint) |
+| Authorize/Start/Meter/Stop, RemoteStart/Stop, offline stop queue | Integration-tested, deployed to test endpoint |
+| Customer API + web feature flag `VITE_CHARGING_API_URL` | Integration-tested, deployed to test endpoint; live browser check pending |
+| Operator commands / onboarding on Cloudflare | Not started (Node) |
+| OCPP 2.0.1 on Cloudflare | Not started |
+| Physical charger | Blocked (no hardware) — `docs/deployment/PILOT_ACCEPTANCE.md` |
+| Production (routes, DNS, real payments) | Not approved |
+
 ## Progress updates
 
 Update the milestone table only when evidence exists. Link PRs, CI runs, screenshots, deployment smoke tests and ADRs in the relevant task.
