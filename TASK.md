@@ -33,6 +33,7 @@
   - [x] Real bug found by E2E and fixed: DEMO-paid session on a non-simulated charger had no DEMO receipt label (`isDemoPayment`).
   - [x] Security: `profiles` write grants reduced (migration 0007, applied; verified). Review: `docs/security/CLOUDFLARE_SECURITY_REVIEW.md`.
   - [ ] Operator commands, onboarding/QR on the Worker; OCPP 2.0.1 (after 1.6 is physically verified).
+  - [x] Owner/Operator migration contract added: `docs/cloudflare-owner-operator-api.md` (route parity, SQL trust rules, transaction requirements, authorization matrix, test cases and release gates). This is a specification only; route implementation remains open.
   - [ ] Physical charger pilot: `docs/deployment/PILOT_ACCEPTANCE.md` (Blocked: no hardware yet).
 - **Evidence (2026-12-17, local):** baseline before changes: typecheck OK, `npm test` 59/59, `npm run build` OK. After changes: typecheck OK (all workspaces), `npm test` 59/59, `npm run test:worker` 12/12, `npm run build` OK, `wrangler deploy --dry-run` bundles 11.1 KiB with the DO binding. No existing dependency version changed in the lockfile.
 - **Runbook:** `docs/deployment/CLOUDFLARE_WORKERS.md`; plan: `docs/cloudflare-ocpp-migration.md`.
