@@ -6,6 +6,9 @@ import { defineWorkersConfig } from '@cloudflare/vitest-pool-workers/config';
  */
 export default defineWorkersConfig({
   test: {
+    // The first test in a fresh workerd runtime pays the Worker and Durable Object cold start,
+    // which took over 5 s on a GitHub runner (run 50352639914). Assertions are unchanged.
+    testTimeout: 15_000,
     include: ['test/registry/**/*.test.ts'],
     poolOptions: {
       workers: {

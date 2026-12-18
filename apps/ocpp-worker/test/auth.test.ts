@@ -76,6 +76,7 @@ describe('charger authentication (Security Profile 1)', () => {
     expect(ok.status).toBe(101);
     expect(ok.headers.get('Sec-WebSocket-Protocol')).toBeNull();
     ok.webSocket!.accept();
+    ok.webSocket!.close(1000);
   });
 
   it('accepts a registered charger with the right password and opens the socket in its DO', async () => {
