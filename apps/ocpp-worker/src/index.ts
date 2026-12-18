@@ -6,6 +6,7 @@
  *   GET /health                    liveness (no secrets, no charger data)
  *   GET /test, POST /test/run      browser test console (CF-TEST-* only; see test-console.ts)
  *   /api/*                         customer charging API when CUSTOMER_API = "true" (customer-api.ts)
+ *   POST /__octt/<token>/api/octt/… test-only tzi-OCTT trigger API, off by default (test-triggers.ts)
  */
 import { type Env, checkConfig, registryMode } from './env';
 import { H_AUTHENTICATED, H_IDENTITY, H_OFFERED, H_PROTOCOL } from './charger-do';
@@ -14,6 +15,7 @@ import { runTestSession, testConsoleEnabled, testConsolePage } from './test-cons
 import { simBridge } from './sim-bridge';
 import { simPage } from './sim-page';
 import { customerApi, customerApiEnabled } from './customer-api';
+import { handleTrigger, isTriggerPath } from './test-triggers';
 
 export { ChargerDO } from './charger-do';
 
@@ -55,6 +57,8 @@ async function handle(request: Request, env: Env): Promise<Response> {
       customerApi: customerApiEnabled(env),
     });
   }
+
+  if (isTriggerPath(url.pathname)) return handleTrigger(request, env);
 
   if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {
     if (!customerApiEnabled(env)) return text(404, 'Not Found');

@@ -1,0 +1,48 @@
+{
+  "$schemaVersion": 2,
+  "idTagsFile": "achargex-idtags.json",
+  "baseName": "REPLACED-BY-sim-sap.sh",
+  "fixedName": true,
+  "chargePointModel": "SAP sim AC22",
+  "chargePointVendor": "AChargeX-TEST",
+  "ocppVersion": "1.6",
+  "power": 22000,
+  "powerUnit": "W",
+  "powerSharedByConnectors": false,
+  "currentOutType": "AC",
+  "numberOfPhases": 3,
+  "voltageOut": 230,
+  "numberOfConnectors": 1,
+  "randomConnectors": false,
+  "beginEndMeterValues": false,
+  "Configuration": {
+    "configurationKey": [
+      { "key": "MeterValuesSampledData", "readonly": false, "value": "Energy.Active.Import.Register,Power.Active.Import" },
+      { "key": "MeterValueSampleInterval", "readonly": false, "value": "5" },
+      { "key": "SupportedFeatureProfiles", "readonly": true, "value": "Core,RemoteTrigger" },
+      { "key": "AuthorizeRemoteTxRequests", "readonly": false, "value": "false" },
+      { "key": "WebSocketPingInterval", "readonly": false, "value": "60" }
+    ]
+  },
+  "AutomaticTransactionGenerator": {
+    "enable": true,
+    "minDuration": 15,
+    "maxDuration": 20,
+    "minDelayBetweenTwoTransactions": 5,
+    "maxDelayBetweenTwoTransactions": 10,
+    "probabilityOfStart": 1,
+    "stopAfterHours": 0.25,
+    "requireAuthorize": true
+  },
+  "Connectors": {
+    "0": {},
+    "1": {
+      "bootStatus": "Available",
+      "maximumPower": 22000,
+      "MeterValues": [
+        { "unit": "Wh", "context": "Sample.Periodic", "measurand": "Energy.Active.Import.Register" },
+        { "unit": "W", "context": "Sample.Periodic", "measurand": "Power.Active.Import" }
+      ]
+    }
+  }
+}

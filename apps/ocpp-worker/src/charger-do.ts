@@ -12,6 +12,7 @@ import { type Env, heartbeatInterval } from './env';
 import { type ChargerState, handleCall16 } from './ocpp16';
 import { type RegistryKind, registryCall, registryStartFailed, registryWritable } from './registry';
 import { TX_ACTIONS, handleTx16 } from './transactions16';
+import { OCTT_IDENTITY_RE } from './test-triggers';
 
 /** Headers the Worker sets after validation. Client-supplied copies are stripped. */
 export const H_IDENTITY = 'x-achargex-identity';
@@ -45,7 +46,18 @@ export interface QueuedStop {
 /** An outbound CALL awaiting its reply. Stored before sending, so it survives hibernation. */
 export type PendingCall =
   | { action: 'RemoteStopTransaction'; transactionId: number; sentAt: number; expiresAt: number }
-  | { action: 'RemoteStartTransaction'; sessionId: string; sentAt: number; expiresAt: number };
+  | { action: 'RemoteStartTransaction'; sessionId: string; sentAt: number; expiresAt: number }
+  /** Test-only CALL from the tzi-OCTT trigger API (test-triggers.ts). No business effect. */
+  | { action: 'TestCall'; ocppAction: string; sentAt: number; expiresAt: number };
+
+/** Outcome of a test-only CALL, stored for the waiting trigger request. */
+export type TestCallOutcome =
+  | { outcome: 'result'; payload: Record<string, unknown> }
+  | { outcome: 'error'; code: string; description: string }
+  | { outcome: 'offline' }
+  | { outcome: 'timeout' };
+
+const TESTRES_PREFIX = 'testres:';
 
 /** A session whose RemoteStart was accepted, waiting for the charger's StartTransaction. */
 export interface AwaitStart {
@@ -178,6 +190,7 @@ export class ChargerDO extends DurableObject<Env> {
    * session back to charging; a failed RemoteStart fails the session and voids its hold.
    */
   private async callFailed(identity: string, p: PendingCall, error: string): Promise<void> {
+    if (p.action === 'TestCall') return; // the waiting trigger request reports the timeout itself
     if (p.action === 'RemoteStopTransaction') {
       const r = await registryCall(this.env, identity, 'stop_failed', { transactionId: String(p.transactionId), error });
       if (!r.ok) console.error(`[registry] stop_failed for ${identity} failed: ${r.detail}`);
@@ -214,6 +227,42 @@ export class ChargerDO extends DurableObject<Env> {
       return { ok: false, detail: 'Charger connection lost' };
     }
     return { ok: true };
+  }
+
+  /**
+   * Test-only (tzi-OCTT trigger API): send one CALL to a CF-TEST-OCTT-* charger and
+   * wait for its reply. The correlation record is persisted before sending, like any
+   * other CALL; the reply is stored under its message id and read back here. The
+   * reply has no business effect: no session, payment or registry change.
+   */
+  async testCall(action: string, payload: Record<string, unknown>, timeoutMs: number): Promise<TestCallOutcome> {
+    const state = await this.ctx.storage.get<ChargerState>(STATE_KEY);
+    if (!state || !OCTT_IDENTITY_RE.test(state.identity)) return { outcome: 'offline' };
+    const ws = this.currentSocket(state);
+    if (!ws) return { outcome: 'offline' };
+
+    const id = crypto.randomUUID();
+    const now = Date.now();
+    const pending: PendingCall = { action: 'TestCall', ocppAction: action, sentAt: now, expiresAt: now + Math.min(timeoutMs, CALL_TIMEOUT_MS) };
+    await this.ctx.storage.put(CALL_PREFIX + id, pending);
+    await this.ensureAlarm(pending.expiresAt);
+    try {
+      ws.send(JSON.stringify([CALL, id, action, payload]));
+    } catch {
+      await this.ctx.storage.delete(CALL_PREFIX + id);
+      return { outcome: 'offline' };
+    }
+    // The open request keeps this object in memory; poll storage, where the reply lands.
+    while (Date.now() < pending.expiresAt) {
+      await new Promise((r) => setTimeout(r, 50));
+      const out = await this.ctx.storage.get<TestCallOutcome>(TESTRES_PREFIX + id);
+      if (out) {
+        await this.ctx.storage.delete(TESTRES_PREFIX + id);
+        return out;
+      }
+    }
+    await this.ctx.storage.delete(CALL_PREFIX + id);
+    return { outcome: 'timeout' };
   }
 
   /**
@@ -338,6 +387,13 @@ export class ChargerDO extends DurableObject<Env> {
       const pending = await this.ctx.storage.get<PendingCall>(key);
       if (!pending) return;
       await this.ctx.storage.delete(key);
+      if (pending.action === 'TestCall') {
+        const out: TestCallOutcome = frame.type === CALLRESULT
+          ? { outcome: 'result', payload: frame.payload as Record<string, unknown> }
+          : { outcome: 'error', code: frame.code, description: frame.description };
+        await this.ctx.storage.put(TESTRES_PREFIX + frame.id, out);
+        return;
+      }
       const accepted = frame.type === CALLRESULT && (frame.payload as { status?: unknown }).status === 'Accepted';
       if (!accepted) {
         const why = frame.type === CALLRESULT

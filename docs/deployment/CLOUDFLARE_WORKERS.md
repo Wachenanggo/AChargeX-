@@ -237,6 +237,20 @@ wrong connector, start + retry, meter, limit → stopping once, stop_failed, sto
 disconnect), run inside a transaction that was rolled back (no rows left). Worker tests: 34 + 12 (registry suite,
 `vitest.registry.config.ts`), including a mutation check that a swallowed registry error fails the tests.
 
+### Test harnesses: SAP simulator and tzi-OCTT (2026-12-18, local and CI only)
+
+- **SAP simulator** (Apache-2.0, pinned `92ab426`): `scripts/sim-sap.sh <ws-url> <count> <1.6|2.0.1>` builds it into
+  git-ignored `tools/sap-simulator/` and runs `count` stations named `CF-TEST-SAP-NN` (Worker) or `SIM-SAP-NN`
+  (`SAP_ID_PREFIX=SIM`, Node). Basic-auth password from `SAP_CHARGER_PASSWORD`, never committed.
+- **CI job** `sap-simulator-worker`: registry stub (`scripts/sap/registry-stub.mjs`, loopback only) → `wrangler dev`
+  (development, dev mode) → one SAP station → `scripts/sap/check-run.mjs` checks connect → boot → status → authorize
+  → start → meter → stop and that the meter readings fit between meterStart and meterStop. The Worker accepts an
+  `http://127.0.0.1` registry URL **only** with `ENVIRONMENT=development` and `OCPP_DEV_MODE=true` (`registryUrlAllowed`).
+- **tzi-OCTT trigger API** (`src/test-triggers.ts`): `POST /__octt/<token>/api/octt/1.6/<CF-TEST-OCTT-*>/<action>`.
+  Off unless `OCPP_TEST_TRIGGERS=true`; the Worker refuses to serve at all if that is set with `ENVIRONMENT=production`;
+  needs `OCPP_TEST_TRIGGER_TOKEN` (≥ 32 characters, a secret); 404 for a wrong token. **Not enabled on the deployed
+  test Worker**; running it there needs maintainer approval. Results: `docs/ocpp-conformance.md`.
+
 ## 3. Secrets: how the Worker reads the charger registry
 
 All of these are Worker **secrets**: never in code, `wrangler.jsonc` `vars`, `VITE_*`, Pages

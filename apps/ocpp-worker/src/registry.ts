@@ -5,7 +5,7 @@
  * Worker token; the database derives energy, cost and session state itself.
  * Never logs the token, the key or payloads.
  */
-import type { Env } from './env';
+import { type Env, registryUrlAllowed } from './env';
 
 export type RegistryKind =
   | 'connected' | 'boot' | 'heartbeat' | 'status' | 'disconnected'
@@ -16,7 +16,7 @@ export type RegistryResult = { ok: true; result: Record<string, unknown> } | { o
 /** True when the Worker can write charger events (requires the lookup token). */
 export function registryWritable(env: Env): boolean {
   const key = env.SUPABASE_PUBLISHABLE_KEY ?? env.SUPABASE_SERVICE_ROLE_KEY;
-  return Boolean(env.SUPABASE_URL && /^https:\/\//.test(env.SUPABASE_URL) && key && env.OCPP_LOOKUP_TOKEN && env.OCPP_LOOKUP_TOKEN.length >= 32);
+  return Boolean(registryUrlAllowed(env) && key && env.OCPP_LOOKUP_TOKEN && env.OCPP_LOOKUP_TOKEN.length >= 32);
 }
 
 export async function registryCall(

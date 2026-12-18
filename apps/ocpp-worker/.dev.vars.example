@@ -8,3 +8,7 @@ SUPABASE_SERVICE_ROLE_KEY=
 # Or, instead of the service key (see supabase/migrations/0002_ocpp_worker_lookup.sql):
 SUPABASE_PUBLISHABLE_KEY=
 OCPP_LOOKUP_TOKEN=
+# Test-only tzi-OCTT trigger API (src/test-triggers.ts). Refused when ENVIRONMENT=production.
+# Token: at least 32 random characters, e.g. `openssl rand -hex 24`.
+OCPP_TEST_TRIGGERS=false
+OCPP_TEST_TRIGGER_TOKEN=

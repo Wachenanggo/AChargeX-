@@ -29,6 +29,7 @@ export function loadConfig(env: Record<string, string | undefined>): ServiceConf
     }
     if (!externalUrl) problems.push('PUBLIC_APP_URL must be set to the public https URL of this service');
     if (simulator && !env.SIM_SECRET) problems.push('SIMULATOR=true requires SIM_SECRET');
+    if (env.OCTT_TRIGGERS === 'true') problems.push('OCTT_TRIGGERS=true (test-only tzi-OCTT API) is not allowed in production mode');
     if (allowDemoPaymentOnReal && env.PILOT_DEMO_WALLET !== 'true') {
       problems.push('ALLOW_DEMO_PAYMENT_ON_REAL=true requires PILOT_DEMO_WALLET=true (owner-only demo wallet)');
     }
@@ -37,7 +38,17 @@ export function loadConfig(env: Record<string, string | undefined>): ServiceConf
     }
   }
 
+  let octt: ServiceConfig['octt'];
+  if (env.OCTT_TRIGGERS === 'true') {
+    const token = env.OCTT_TRIGGER_TOKEN ?? '';
+    const chargerPassword = env.OCTT_CHARGER_PASSWORD ?? '';
+    if (token.length < 32) throw new Error('OCTT_TRIGGERS=true requires OCTT_TRIGGER_TOKEN of at least 32 characters');
+    if (chargerPassword.length < 16) throw new Error('OCTT_TRIGGERS=true requires OCTT_CHARGER_PASSWORD of at least 16 characters');
+    octt = { token, chargerPassword };
+  }
+
   return {
+    octt,
     port: Number(env.PORT ?? 8080),
     demoMode,
     simulator,

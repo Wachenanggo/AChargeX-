@@ -39,3 +39,35 @@ jobs:
         run: npm run build -w @achargex/web
       - name: Build all-in-one Render / Docker image
         run: docker build --pull -t achargex:ci .
+
+  sap-simulator-worker:
+    name: SAP simulator → Worker (wrangler dev, 1 station, OCPP 1.6J)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: corepack enable
+      - name: Registry stub (local test double; no Supabase)
+        run: node scripts/sap/registry-stub.mjs 54321 > stub.log 2>&1 &
+      - name: Worker under wrangler dev (development + dev mode, loopback registry stub)
+        working-directory: apps/ocpp-worker
+        run: |
+          npx wrangler dev --port 8787 --ip 127.0.0.1 \
+            --var ENVIRONMENT:development --var OCPP_DEV_MODE:true --var HEARTBEAT_INTERVAL_S:10 \
+            --var SUPABASE_URL:http://127.0.0.1:54321 --var SUPABASE_PUBLISHABLE_KEY:stub-not-a-secret \
+            --var OCPP_LOOKUP_TOKEN:local-stub-token-not-a-secret-0123456789 > ../../wrangler.log 2>&1 &
+          for i in $(seq 1 60); do curl -fs http://127.0.0.1:8787/health && break; sleep 2; done
+      - name: SAP simulator, 1 station (pinned build)
+        run: SAP_RUN_SECONDS=200 scripts/sim-sap.sh ws://127.0.0.1:8787/ocpp 1 1.6 > sap.log 2>&1 &
+      - name: Check boot → status → authorize → start → meter → stop and totals
+        run: node scripts/sap/check-run.mjs http://127.0.0.1:54321 1 190
+      - name: Logs
+        if: always()
+        run: tail -n 60 wrangler.log sap.log stub.log || true

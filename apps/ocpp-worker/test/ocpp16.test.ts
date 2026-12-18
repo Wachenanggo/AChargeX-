@@ -188,3 +188,30 @@ describe('Production safety (shipped wrangler config values)', () => {
     expect(checkConfig({ ...prodEnv, ENVIRONMENT: 'typo', OCPP_DEV_MODE: 'true' })).toMatchObject({ ok: false });
   });
 });
+
+describe('tzi-OCTT trigger API when not switched on', () => {
+  it('does not exist (404), even with a plausible token', async () => {
+    const r = await SELF.fetch('https://ocpp.test/__octt/test-only-trigger-token-0123456789abcdef/api/octt/1.6/CF-TEST-OCTT-16-SP1/reset', {
+      method: 'POST',
+      body: '{"type":"Soft"}',
+    });
+    expect(r.status).toBe(404);
+  });
+});
+
+describe('registry URL policy', () => {
+  it('requires https, except a loopback test stub in development dev mode', async () => {
+    const { registryUrlAllowed } = await import('../src/env');
+    const dev = { ENVIRONMENT: 'development', OCPP_DEV_MODE: 'true' };
+    const ok = (over: Record<string, string>) => registryUrlAllowed({ ...env, ...over } as never);
+    expect(ok({ ...dev, SUPABASE_URL: 'https://x.supabase.co' })).toBe(true);
+    expect(ok({ ...dev, SUPABASE_URL: 'http://127.0.0.1:54321' })).toBe(true);
+    expect(ok({ ...dev, SUPABASE_URL: 'http://localhost:54321/' })).toBe(true);
+    expect(ok({ ...dev, SUPABASE_URL: 'http://localhost.evil.test' })).toBe(false);
+    expect(ok({ ...dev, SUPABASE_URL: 'http://127.0.0.1@evil.test' })).toBe(false);
+    expect(ok({ ...dev, SUPABASE_URL: 'http://x.supabase.co' })).toBe(false);
+    expect(ok({ ENVIRONMENT: 'preview', OCPP_DEV_MODE: 'true', SUPABASE_URL: 'http://127.0.0.1:54321' })).toBe(false);
+    expect(ok({ ENVIRONMENT: 'development', OCPP_DEV_MODE: 'false', SUPABASE_URL: 'http://127.0.0.1:54321' })).toBe(false);
+    expect(ok({ ENVIRONMENT: 'production', OCPP_DEV_MODE: 'false', SUPABASE_URL: 'http://127.0.0.1:54321' })).toBe(false);
+  });
+});

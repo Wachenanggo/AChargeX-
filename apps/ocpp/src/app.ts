@@ -14,6 +14,7 @@ import { createApi } from './api';
 import { SimulatedChargePoint } from './sim/simulator';
 import { startSupabaseMirror } from './supabase-mirror';
 import { createStaticHandler } from './static';
+import { OCTT_IDENTITY_RE, handleOcttTrigger, seedOcttStation, type OcttOptions } from './octt';
 
 export interface OcppServerOptions {
   port: number;
@@ -36,6 +37,8 @@ export interface OcppServerOptions {
   staticDir?: string;
   /** Demo mode: passcode that unlocks staff roles. */
   demoStaffPasscode?: string;
+  /** Test-only tzi-OCTT trigger API and SIM-OCTT-* chargers (octt.ts). Demo mode only. */
+  octt?: OcttOptions;
 }
 
 export function createOcppServer(o: OcppServerOptions) {
@@ -43,6 +46,8 @@ export function createOcppServer(o: OcppServerOptions) {
   const SIM_SECRET = o.simSecret ?? randomBytes(24).toString('hex');
   const store = new Store();
   if (o.demoMode) store.seedDemo();
+  const octt = o.demoMode ? o.octt : undefined; // never outside demo mode (loadConfig refuses it too)
+  if (octt) seedOcttStation(store, octt.chargerPassword);
   const csms = new Csms(store, { allowDemoPaymentOnReal: o.allowDemoPaymentOnReal, heartbeatIntervalS: o.heartbeatS, startTimeoutMs: o.startTimeoutMs });
   let publicOcppUrl = o.publicOcppUrl ?? `ws://localhost:${o.port}/ocpp`;
   const apiCfg = {
@@ -63,6 +68,7 @@ export function createOcppServer(o: OcppServerOptions) {
       res.writeHead(200, { 'Content-Type': 'text/plain' }).end('AChargeX OCPP service — chargers connect to /ocpp/<identity>\n');
       return;
     }
+    if (await handleOcttTrigger(req, res, csms, octt)) return;
     if (serveStatic && (await serveStatic(req, res))) return;
     void api(req, res);
   });
@@ -91,12 +97,15 @@ export function createOcppServer(o: OcppServerOptions) {
     // --- simulator isolation ---
     const simHeader = req.headers['x-achargex-simulator'];
     const isSimId = identity.startsWith('SIM-');
-    const isSim = simHeader === SIM_SECRET;
+    // tzi-OCTT test chargers (demo mode, OCTT on): simulated, but log in with Basic auth below.
+    const isOctt = !!octt && OCTT_IDENTITY_RE.test(identity) && !simHeader;
+    const isSim = simHeader === SIM_SECRET || isOctt;
     if (isSimId && !isSim) return reject(403, 'Forbidden');
     if (!isSimId && simHeader) return reject(403, 'Forbidden');
+    if (isOctt && !store.chargerSecrets.has(identity)) return reject(404, 'Unknown charger');
 
     // --- charger authentication (Security Profile 1) ---
-    if (!isSim) {
+    if (!isSim || isOctt) {
       const registered = store.findCharger(identity);
       if (registered) {
         const auth = req.headers.authorization;
