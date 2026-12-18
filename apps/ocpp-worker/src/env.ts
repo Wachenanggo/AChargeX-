@@ -22,6 +22,10 @@ export interface Env {
   OCPP_LOOKUP_TOKEN?: string;
   /** "true" serves the customer charging API under /api (customer-api.ts). */
   CUSTOMER_API?: string;
+  /** "true" also serves the owner (Network) API under /api (owner-api.ts); needs CUSTOMER_API too. */
+  OWNER_API?: string;
+  /** Public web app origin (https) used to build QR label URLs, e.g. https://app.example.ph. */
+  PUBLIC_APP_URL?: string;
   /** Comma-separated browser origins allowed to call /api (exact scheme://host[:port]). */
   ALLOWED_ORIGINS?: string;
   /** "true" serves the test-only tzi-OCTT trigger API (test-triggers.ts). Refused in production. */

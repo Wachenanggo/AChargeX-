@@ -28,6 +28,19 @@ export const CLOSE_UNSUPPORTED_SUBPROTOCOL = 1002;
 export const CLOSE_STALE = 4002;
 /** No frame from the charger for 3 heartbeat intervals. */
 export const CLOSE_NO_HEARTBEAT = 4003;
+/** The charger's password was rotated: it must reconnect with the new one. */
+export const CLOSE_CREDENTIALS_ROTATED = 4004;
+
+export interface ConnectionInfo {
+  connected: boolean;
+  connectedAt?: string;
+  disconnectedAt?: string;
+  bootedThisConnection: boolean;
+  boot?: { vendor: string; model: string; firmware?: string; at: string };
+  lastHeartbeatAt?: string;
+  lastMessageAt?: string;
+  connectors: Record<string, { status: string; errorCode: string; updatedAt: string }>;
+}
 
 /** Outbound CALLs wait this long for the charger's CALLRESULT/CALLERROR. */
 export const CALL_TIMEOUT_MS = 30_000;
@@ -132,6 +145,40 @@ export class ChargerDO extends DurableObject<Env> {
   /** Read-only snapshot, used by tests via RPC. Not exposed over HTTP. */
   async getState(): Promise<ChargerState | undefined> {
     return this.ctx.storage.get<ChargerState>(STATE_KEY);
+  }
+
+  /**
+   * Live connection facts for the owner/operator API. `bootedThisConnection` is true
+   * only when a BootNotification was accepted on the socket that is open now, which is
+   * what commissioning requires (a boot from an earlier connection does not count).
+   */
+  async connectionInfo(): Promise<ConnectionInfo> {
+    const s = await this.ctx.storage.get<ChargerState>(STATE_KEY);
+    const open = this.ctx.getWebSockets().length > 0;
+    const connected = Boolean(s?.connected && open);
+    return {
+      connected,
+      connectedAt: connected ? s?.connectedAt : undefined,
+      disconnectedAt: s?.disconnectedAt,
+      bootedThisConnection: Boolean(connected && s?.boot && s.connectedAt && s.boot.at >= s.connectedAt),
+      boot: s?.boot ? { vendor: s.boot.vendor, model: s.boot.model, firmware: s.boot.firmware, at: s.boot.at } : undefined,
+      lastHeartbeatAt: s?.lastHeartbeatAt,
+      lastMessageAt: s?.lastMessageAt,
+      connectors: Object.fromEntries(Object.entries(s?.connectors ?? {}).map(([k, c]) => [k, { status: c.status, errorCode: c.errorCode, updatedAt: c.updatedAt }])),
+    };
+  }
+
+  /** Closes the charger's socket(s), e.g. after its password was rotated. Returns how many were open. */
+  async dropConnection(reason: string): Promise<number> {
+    const sockets = this.ctx.getWebSockets();
+    for (const ws of sockets) {
+      try {
+        ws.close(CLOSE_CREDENTIALS_ROTATED, reason.slice(0, 100));
+      } catch {
+        /* already closing */
+      }
+    }
+    return sockets.length;
   }
 
   /** Outbound CALLs awaiting a reply, used by tests via RPC. */

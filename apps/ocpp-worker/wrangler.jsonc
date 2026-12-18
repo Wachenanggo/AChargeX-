@@ -32,6 +32,9 @@
     "OCPP_TEST_CONSOLE": "true",
     // Customer charging API under /api (sessions, stop, payments, stations).
     "CUSTOMER_API": "true",
+    // Owner (Network) API under /api (owner-api.ts). Needs migration 0008 on the
+    // Supabase project first; stays "false" until that migration is applied.
+    "OWNER_API": "false",
     // Browser origins allowed to call /api. Exact origins only, comma-separated.
     "ALLOWED_ORIGINS": "https://wachenanggo.github.io,https://migration-cloudflare.achargex.pages.dev,http://localhost:5173"
   },
