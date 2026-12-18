@@ -4,7 +4,7 @@ import { can, type PaymentTransaction, type PaymentState } from '@achargex/share
 import { Card, DemoBadge, EmptyState, ButtonLink, Notice, SectionTitle, StatusBadge, Skeleton } from '../../ui';
 import { EmptyArt } from '../../assets/illustrations';
 import { useApi } from '../../lib/hooks';
-import { useLive } from '../../lib/live';
+import { useLive, useRefreshOn } from '../../lib/live';
 import { useAuth } from '../../auth/AuthProvider';
 import { useGo } from '../data';
 import { Page } from '../GoLayout';
@@ -26,6 +26,7 @@ export default function Wallet() {
   const { config, offline } = useGo();
   const allowed = !!user && can(user.role, 'payments:own') && !offline;
   const q = useApi<PaymentTransaction[]>(allowed ? '/api/payments' : null, [user?.id]);
+  useRefreshOn(['payment_transactions'], q.reload);
   useLive((e) => {
     if (e.type === 'payment' && e.payment.userId === user?.id) q.setData((l) => (l?.some((p) => p.id === e.payment.id) ? l.map((p) => (p.id === e.payment.id ? e.payment : p)) : [e.payment, ...(l ?? [])]));
   });

@@ -4,7 +4,7 @@ import { ChevronDown, Headset, Info, X, Zap, CheckCircle2, AlertTriangle, Printe
 import { CONNECTOR_LABEL, type ChargingSession, type Connector, type PaymentTransaction } from '@achargex/shared';
 import { Logo, Button, DemoBadge, ConfirmDialog, Notice } from '../../ui';
 import { api } from '../../lib/api';
-import { useLive } from '../../lib/live';
+import { useLive, useRefreshOn } from '../../lib/live';
 import { useNow } from '../../lib/hooks';
 import { duration, formatPhp, kwh, kw, dateTime, cx } from '../../lib/format';
 import { ProgressRing } from '../components/ProgressRing';
@@ -35,10 +35,12 @@ export default function LiveSession() {
 
   useEffect(() => {
     void load();
-    const t = setInterval(() => void load(), 5000); // fallback if SSE drops
+    const t = setInterval(() => void load(), 5000); // fallback if the live connection drops
     return () => clearInterval(t);
   }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Cloudflare: the session row changes only on the charger's meter values, start and stop (SQL).
+  useRefreshOn(['charging_sessions', 'payment_transactions'], () => void load(), (e) => (e.table === 'charging_sessions' ? e.id === id : e.sessionId === id));
   useLive((e) => {
     if (e.type === 'session' && e.session.id === id) setD((x) => (x ? { ...x, session: e.session } : x));
     if (e.type === 'payment' && e.payment.sessionId === id) setD((x) => (x ? { ...x, payment: e.payment } : x));

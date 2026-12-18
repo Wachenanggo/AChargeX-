@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { AlertTriangle, Radio } from 'lucide-react';
 import type { Alert, ChargingSession } from '@achargex/shared';
 import { useApi } from '../../lib/hooks';
-import { useLive } from '../../lib/live';
+import { useLive, useRefreshOn } from '../../lib/live';
 import { Panel, Kpi, PageHead, CtlBadge, th, td } from '../ui';
 import { Notice } from '../../ui';
 import { formatPhp, kwh, kw, timeAgo, cx } from '../../lib/format';
@@ -21,6 +21,11 @@ export default function Overview() {
   const o = useApi<OverviewData>('/api/control/overview');
   const alerts = useApi<Alert[]>('/api/control/alerts');
   const sessions = useApi<ChargingSession[]>('/api/control/sessions');
+  useRefreshOn(['stations', 'chargers', 'connectors', 'charging_sessions', 'alerts'], () => {
+    o.reload();
+    alerts.reload();
+    sessions.reload();
+  });
   useLive((e) => {
     if (e.type === 'alert') alerts.setData((l) => [e.alert, ...(l ?? [])].slice(0, 200));
     if (e.type === 'session') sessions.setData((l) => (l?.some((s) => s.id === e.session.id) ? l.map((s) => (s.id === e.session.id ? e.session : s)) : [e.session, ...(l ?? [])]));

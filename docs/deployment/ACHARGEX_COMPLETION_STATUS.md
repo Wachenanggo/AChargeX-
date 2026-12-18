@@ -66,7 +66,7 @@ Branch: `migration/cloudflare`. CI: `.github/workflows/ci.yml`.
 | Station approval and suspension by staff | Tested (SQL + real-stack E2E) | `0008` transitions; `control-integration.sh` |
 | Onboarding → approval → Find, reset confirmed by the charger | Tested end to end on local services (not deployed, no hardware) | `control-integration.sh` 41/41, CI job |
 | Control web app on the Worker behind `VITE_CONTROL_API_ON_WORKER` | Integration-tested (mocked Worker) | E2E 56/56; screenshots 1440 by eye |
-| Live push to the console on the Worker | Not started (polling meanwhile) | M5 |
+| Live updates for the console on the Cloudflare backend | Tested in the browser against a scripted Realtime socket; not against the real Realtime service | M5, ADR-003 |
 | OCPP frame log, unregistered chargers on the Worker | Not available on this backend; the UI says so | |
 | Migration 0009 on live Supabase; `CONTROL_API` on the test Worker | Awaiting approval | §11 |
 
@@ -74,7 +74,7 @@ Branch: `migration/cloudflare`. CI: `.github/workflows/ci.yml`.
 
 | Milestone | Status | Notes |
 |---|---|---|
-| M5 Live updates (ADR) | Not started | |
+| M5 Live updates (ADR) | Implemented, awaiting 0010 on live Supabase | ADR-003: Supabase Realtime as change signals → reload through the Worker. `0010_cf_realtime.sql` (`realtime_test.sql` 5/5); browser E2E with a scripted Realtime socket (61/61 total). Real Realtime service not exercised. |
 | M6 Driver app completion | Partly done (earlier work) | Customer charging API on the Worker exists; receipts, wallet history etc. not audited yet |
 | M7 Payments provider abstraction | Awaiting credentials | Provider choice is the maintainer's; demo adapter only |
 | M8 RFID, reservations, vouchers, loyalty | Not started | RFID is the main tzi-OCTT failure group |

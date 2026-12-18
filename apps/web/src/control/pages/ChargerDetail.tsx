@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, RotateCcw, Unlock, Settings2, Square, Download, ArrowDownLeft, ArrowUpRight, Loader2 } from 'lucide-react';
 import { can, CONNECTOR_LABEL, type Charger, type Connector, type ChargingSession, type OcppLogEntry, type CommandResult } from '@achargex/shared';
 import { useApi } from '../../lib/hooks';
-import { useLive } from '../../lib/live';
+import { useLive, useRefreshOn } from '../../lib/live';
 import { api } from '../../lib/api';
 import { CONTROL_API_ON_WORKER } from '../../lib/config';
 import { useAuth } from '../../auth/AuthProvider';
@@ -35,6 +35,7 @@ export default function ChargerDetail() {
   const [err, setErr] = useState<string>();
   const [busy, setBusy] = useState(false);
 
+  useRefreshOn(['chargers', 'connectors', 'charging_sessions'], q.reload, (e) => !e.stationId || e.stationId === q.data?.station.id);
   useLive(
     (e) => {
       if (e.type === 'log' && e.entry.chargerIdentity === identity) q.setData((d) => (d?.log ? { ...d, log: [...d.log, e.entry].slice(-200) } : d));

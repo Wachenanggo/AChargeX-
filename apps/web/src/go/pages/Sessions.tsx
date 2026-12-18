@@ -4,7 +4,7 @@ import { can, type ChargingSession } from '@achargex/shared';
 import { Card, DemoBadge, EmptyState, ButtonLink, Skeleton, StatusBadge } from '../../ui';
 import { EmptyArt } from '../../assets/illustrations';
 import { useApi } from '../../lib/hooks';
-import { useLive } from '../../lib/live';
+import { useLive, useRefreshOn } from '../../lib/live';
 import { useAuth } from '../../auth/AuthProvider';
 import { useGo } from '../data';
 import { Page } from '../GoLayout';
@@ -27,6 +27,7 @@ export default function Sessions() {
   const { stations, offline } = useGo();
   const allowed = !!user && can(user.role, 'sessions:own') && !offline;
   const q = useApi<ChargingSession[]>(allowed ? '/api/sessions' : null, [user?.id]);
+  useRefreshOn(['charging_sessions'], q.reload);
   useLive((e) => {
     if (e.type === 'session' && e.session.userId === user?.id) q.setData((l) => (l?.some((s) => s.id === e.session.id) ? l.map((s) => (s.id === e.session.id ? e.session : s)) : [e.session, ...(l ?? [])]));
   });

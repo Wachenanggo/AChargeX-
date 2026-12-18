@@ -6,7 +6,7 @@ import { CONNECTOR_LABEL, can, type StationWithDetail, type QrCode as Qr, type C
 import { Button, Card, Notice, Skeleton, StatusBadge, ConfirmDialog, SectionTitle, DemoBadge, Input, Sheet } from '../../ui';
 import { api } from '../../lib/api';
 import { useApi, useNow } from '../../lib/hooks';
-import { useLive } from '../../lib/live';
+import { useLive, useRefreshOn } from '../../lib/live';
 import { useAuth } from '../../auth/AuthProvider';
 import { CopyField, ListingBadge, type ConnectionCard } from '../shared';
 import { cx, timeAgo, formatPhp } from '../../lib/format';
@@ -33,6 +33,7 @@ export default function StationManage() {
   /** Labels created in this visit, by connector: the only time a hashed (Worker) token can be shown. */
   const [fresh, setFresh] = useState<Record<string, string>>({});
 
+  useRefreshOn(['stations', 'chargers', 'connectors'], st.reload, (e) => (e.table === 'stations' ? e.id === id : e.stationId === id));
   useLive((e) => {
     if (e.type === 'station' && e.station.id === id) st.setData(() => e.station);
     if (e.type === 'connector' && e.stationId === id) st.setData((s) => s && { ...s, connectors: s.connectors.map((c) => (c.id === e.connector.id ? e.connector : c)) });

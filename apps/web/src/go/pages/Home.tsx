@@ -7,7 +7,7 @@ import { VehicleArt, EmptyArt } from '../../assets/illustrations';
 import { useAuth } from '../../auth/AuthProvider';
 import { useGo } from '../data';
 import { useApi } from '../../lib/hooks';
-import { useLive } from '../../lib/live';
+import { useLive, useRefreshOn } from '../../lib/live';
 import { Page } from '../GoLayout';
 import { StationCard } from '../components/StationCard';
 import { summarize } from '../components/station-utils';
@@ -26,6 +26,7 @@ export default function Home() {
   const canSessions = !!user && can(user.role, 'sessions:own') && !offline;
   const sessions = useApi<ChargingSession[]>(canSessions ? '/api/sessions' : null, [user?.id]);
 
+  useRefreshOn(['charging_sessions'], sessions.reload);
   useLive((e) => {
     if (e.type === 'session' && e.session.userId === user?.id) {
       sessions.setData((list) => {

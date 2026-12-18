@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { buildDemoNetwork, type StationWithDetail, type Vehicle, type PaymentProvider } from '@achargex/shared';
 import { api, OfflineError } from '../lib/api';
-import { useLive } from '../lib/live';
+import { useLive, useRefreshOn } from '../lib/live';
 import { useAuth } from '../auth/AuthProvider';
 import { can } from '@achargex/shared';
 
@@ -79,6 +79,7 @@ export function GoDataProvider({ children }: { children: ReactNode }) {
     api<Vehicle[]>('/api/vehicles').then(setVehicles).catch(() => setVehicles([]));
   }, [user?.id, user?.role, vTick, offline]);
 
+  useRefreshOn(['stations', 'chargers', 'connectors'], () => setTick((t) => t + 1));
   useLive((e) => {
     if (e.type === 'connector') {
       setStations((list) =>

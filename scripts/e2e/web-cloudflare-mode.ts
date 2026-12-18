@@ -54,7 +54,7 @@ let session: any = null;
 let payment: any = null;
 let gets = 0;
 const nodeHits: string[] = [];
-const cfCalls: { method: string; path: string; auth: string | null; body?: any }[] = [];
+const cfCalls: { method: string; path: string; auth: string | null; body?: any; at: number }[] = [];
 
 async function cfRoute(route: Route) {
   const req = route.request();
@@ -62,7 +62,7 @@ async function cfRoute(route: Route) {
   const method = req.method();
   const auth = req.headers()['authorization'] ?? null;
   const body = req.postData() ? JSON.parse(req.postData()!) : undefined;
-  cfCalls.push({ method, path: url.pathname + url.search, auth, body });
+  cfCalls.push({ method, path: url.pathname + url.search, auth, body, at: Date.now() });
   const cors = { 'access-control-allow-origin': new URL(APP).origin, 'access-control-allow-headers': 'Authorization, Content-Type, X-Demo-Role, X-Demo-Token', 'access-control-allow-methods': 'GET, POST, PATCH, OPTIONS' };
   const send = (status: number, data: unknown) => route.fulfill({ status, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify(data) });
   if (method === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
@@ -188,7 +188,38 @@ function controlRoute(p: string, method: string, url: URL, body: any, send: (s: 
   return send(404, { error: 'Not found.', code: 'not_found' });
 }
 
+// --- scripted Supabase Realtime socket (phoenix vsn 2.0.0 JSON arrays), per page ---
+type Rt = { joined: boolean; tables: string[]; token?: string; push: (table: string, record: Record<string, unknown>) => void };
+const realtime = new Map<Page, Rt>();
+async function scriptRealtime(page: Page) {
+  const rt: Rt = { joined: false, tables: [], push: () => undefined };
+  realtime.set(page, rt);
+  await page.routeWebSocket(/\/realtime\/v1\/websocket/, (ws) => {
+    let topic = '';
+    let ids: number[] = [];
+    ws.onMessage((raw) => {
+      const [joinRef, ref, t, event, payload] = JSON.parse(String(raw));
+      if (event === 'heartbeat') return ws.send(JSON.stringify([null, ref, 'phoenix', 'phx_reply', { status: 'ok', response: {} }]));
+      if (event === 'phx_join') {
+        topic = t;
+        const filters = (payload.config?.postgres_changes ?? []) as { table: string }[];
+        ids = filters.map((_, i) => 100 + i);
+        rt.tables = filters.map((f) => f.table);
+        rt.token = payload.access_token;
+        rt.joined = true;
+        ws.send(JSON.stringify([joinRef, ref, t, 'phx_reply', { status: 'ok', response: { postgres_changes: filters.map((f, i) => ({ ...f, id: ids[i] })) } }]));
+      }
+    });
+    rt.push = (table, record) => {
+      const id = ids[rt.tables.indexOf(table)];
+      const columns = Object.keys(record).map((name) => ({ name, type: 'text' }));
+      ws.send(JSON.stringify([null, null, topic, 'postgres_changes', { ids: [id], data: { schema: 'public', table, commit_timestamp: new Date().toISOString(), type: 'UPDATE', columns, record, old_record: {}, errors: null } }]));
+    };
+  });
+}
+
 async function setup(page: Page, as: 'driver' | 'owner' | 'admin' = 'driver') {
+  await scriptRealtime(page);
   await page.route(`${CF}/**`, cfRoute);
   await page.route(`${NODE}/**`, (r) => {
     nodeHits.push(new URL(r.request().url()).pathname);
@@ -232,6 +263,31 @@ async function setup(page: Page, as: 'driver' | 'owner' | 'admin' = 'driver') {
   check(true, 'live page shows CONNECTING while starting');
   await page.getByText('CHARGING IN PROGRESS').waitFor({ timeout: 15000 });
   check(true, 'live page switched to CHARGING after the server reported StartTransaction');
+
+  // Realtime (migration 0010): a change to this session reloads it at once; others do not.
+  const rt = realtime.get(page)!;
+  for (let i = 0; i < 50 && !rt.joined; i++) await page.waitForTimeout(100);
+  check(rt.joined && rt.token === JWT, 'Realtime channel joined with the driver token (no Node event stream)');
+  check(['stations', 'chargers', 'connectors', 'charging_sessions', 'payment_transactions', 'alerts'].every((t) => rt.tables.includes(t)), `subscribed to the published tables (${rt.tables.join(', ')})`);
+  const sessionGets = () => cfCalls.filter((c) => c.method === 'GET' && c.path === '/api/sessions/sess-1');
+  const afterPoll = async () => {
+    const n = sessionGets().length;
+    for (let i = 0; i < 80 && sessionGets().length === n; i++) await page.waitForTimeout(100);
+    await page.waitForTimeout(200); // the next 5 s fallback poll is now ~4.8 s away
+  };
+  await afterPoll();
+  let pushedAt = Date.now();
+  rt.push('charging_sessions', { id: 'sess-other', user_id: USER, station_id: 'st-other' });
+  await page.waitForTimeout(1200);
+  check(!sessionGets().some((c) => c.at >= pushedAt), 'a change to another session does not reload this one');
+  await afterPoll();
+  Object.assign(session, { energyWh: 2500, powerW: 7200, costPhp: 50 });
+  pushedAt = Date.now();
+  rt.push('charging_sessions', { id: 'sess-1', user_id: USER, station_id: testStation.id });
+  await page.getByText('2.50', { exact: false }).first().waitFor({ timeout: 1500 });
+  const reloadAt = sessionGets().find((c) => c.at >= pushedAt)?.at;
+  check(!!reloadAt && reloadAt - pushedAt < 1000, `the session change reloaded the live page from the Worker within ${reloadAt ? reloadAt - pushedAt : '?'} ms (meter value shown: 2.50 kWh)`);
+  Object.assign(session, { energyWh: 1500, powerW: 7000, costPhp: 30 });
   await page.screenshot({ path: `${OUT}/live-390.png`, fullPage: true });
 
   // stop
@@ -362,6 +418,7 @@ async function setup(page: Page, as: 'driver' | 'owner' | 'admin' = 'driver') {
   await cp.locator('li', { hasText: 'reset' }).getByText('Accepted').waitFor({ timeout: 15000 });
   check(ctlPolls >= 3, `Accepted shown only after polling the command (${ctlPolls} polls)`);
   await cp.screenshot({ path: `${OUT}/control-reset-accepted-1440.png` });
+  check(realtime.get(cp)?.token === ADMIN_JWT, 'console Realtime channel joined with the admin token');
   const controlOnNode = nodeHits.filter((p) => /^\/api\/(control|stations)/.test(p));
   check(controlOnNode.length === 0, `no Control call went to Node (node hits: ${[...new Set(nodeHits)].join(', ') || 'none'})`);
   check(errors.length === 0, `no page errors in the control phase ${errors.join(' | ')}`);

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Check, X, BadgeCheck } from 'lucide-react';
 import { ALL_ROLES, ROLE_LABEL, can, CONNECTOR_LABEL, type Alert, type AuditLog, type ChargingSession, type PaymentTransaction, type StationWithDetail, type Permission } from '@achargex/shared';
 import { useApi } from '../../lib/hooks';
-import { useLive } from '../../lib/live';
+import { useLive, useRefreshOn } from '../../lib/live';
 import { api } from '../../lib/api';
 import { useAuth } from '../../auth/AuthProvider';
 import { ConfirmDialog, Notice, Segmented } from '../../ui';
@@ -14,6 +14,7 @@ import { dateTime, formatPhp, kwh, timeAgo, cx } from '../../lib/format';
 export function ControlSessions() {
   const q = useApi<ChargingSession[]>('/api/control/sessions');
   const [f, setF] = useState<'all' | 'active' | 'completed' | 'failed'>('all');
+  useRefreshOn(['charging_sessions'], q.reload);
   useLive((e) => {
     if (e.type === 'session') q.setData((l) => (l?.some((s) => s.id === e.session.id) ? l.map((s) => (s.id === e.session.id ? e.session : s)) : [e.session, ...(l ?? [])]));
   });
@@ -79,6 +80,7 @@ export function Approvals() {
   const [err, setErr] = useState<string>();
   const [act, setAct] = useState<{ s: StationWithDetail; to: 'approved' | 'rejected' | 'suspended' } | null>(null);
   const [busy, setBusy] = useState(false);
+  useRefreshOn(['stations', 'chargers'], q.reload);
   useLive((e) => {
     if (e.type === 'station') q.setData((l) => l?.map((s) => (s.id === e.station.id ? e.station : s)));
     if (e.type === 'charger') q.setData((l) => l?.map((s) => (s.id === e.stationId ? { ...s, chargers: s.chargers.map((c) => (c.id === e.charger.id ? { ...c, ...e.charger } : c)) } : s)));
@@ -202,6 +204,7 @@ export function Approvals() {
 export function Alerts() {
   const q = useApi<Alert[]>('/api/control/alerts');
   const [showAck, setShowAck] = useState(false);
+  useRefreshOn(['alerts'], q.reload);
   useLive((e) => {
     if (e.type === 'alert') q.setData((l) => [e.alert, ...(l ?? [])]);
   });
@@ -247,6 +250,7 @@ export function Alerts() {
 // ---------------------------------------------------------------- Payments
 export function Payments() {
   const q = useApi<PaymentTransaction[]>('/api/control/payments');
+  useRefreshOn(['payment_transactions'], q.reload);
   useLive((e) => {
     if (e.type === 'payment') q.setData((l) => (l?.some((p) => p.id === e.payment.id) ? l.map((p) => (p.id === e.payment.id ? e.payment : p)) : [e.payment, ...(l ?? [])]));
   });

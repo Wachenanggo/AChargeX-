@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import { CONNECTOR_LABEL, type Charger, type Connector } from '@achargex/shared';
 import { useApi } from '../../lib/hooks';
-import { useLive } from '../../lib/live';
+import { useLive, useRefreshOn } from '../../lib/live';
 import { Panel, PageHead, CtlBadge, Dot, th, td } from '../ui';
 import { Segmented } from '../../ui';
 import { timeAgo, cx } from '../../lib/format';
@@ -18,6 +18,7 @@ export default function Chargers() {
   const q = useApi<ChargerRow[]>('/api/control/chargers');
   const [f, setF] = useState<'all' | 'online' | 'offline' | 'faulted'>('all');
   const [text, setText] = useState('');
+  useRefreshOn(['chargers', 'connectors'], q.reload);
   useLive((e) => {
     if (e.type === 'connector') q.setData((l) => l?.map((c) => (c.id === e.connector.chargerId ? { ...c, connectors: c.connectors.map((k) => (k.id === e.connector.id ? e.connector : k)) } : c)));
     if (e.type === 'charger') q.setData((l) => l?.map((c) => (c.id === e.charger.id ? { ...c, ...e.charger, live: { ...c.live, connected: e.charger.connected } } : c)));

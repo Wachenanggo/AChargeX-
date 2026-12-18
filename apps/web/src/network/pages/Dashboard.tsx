@@ -4,12 +4,13 @@ import type { StationWithDetail, ChargingSession } from '@achargex/shared';
 import { ButtonLink, Card, EmptyState, Notice, Skeleton, SectionTitle, DemoBadge } from '../../ui';
 import { StationArt } from '../../assets/illustrations';
 import { useApi } from '../../lib/hooks';
-import { useLive } from '../../lib/live';
+import { useLive, useRefreshOn } from '../../lib/live';
 import { ListingBadge } from '../shared';
 import { kwh } from '../../lib/format';
 
 export function useMyStations() {
   const q = useApi<StationWithDetail[]>('/api/stations?scope=mine');
+  useRefreshOn(['stations', 'chargers', 'connectors'], q.reload);
   useLive((e) => {
     if (e.type === 'station') q.setData((l) => (l ? (l.some((s) => s.id === e.station.id) ? l.map((s) => (s.id === e.station.id ? e.station : s)) : l) : l));
     if (e.type === 'connector') q.setData((l) => l?.map((s) => (s.id === e.stationId ? { ...s, connectors: s.connectors.map((c) => (c.id === e.connector.id ? e.connector : c)) } : s)));
