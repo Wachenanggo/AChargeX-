@@ -1,6 +1,6 @@
 # AChargeX Cloudflare OCPP Migration
 
-Status: implementation plan; no production traffic is routed here. Phase 1 slice (connect, BootNotification, Heartbeat, StatusNotification) is implemented in `apps/ocpp-worker` on branch `migration/cloudflare`, together with Phase 2 charger authentication (Security Profile 1; credential hash shared with the Node service). Neither is deployed with authentication. Runbook: `docs/deployment/CLOUDFLARE_WORKERS.md`.
+Status: implementation plan; no production traffic is routed here. Phase 1 slice (connect, BootNotification, Heartbeat, StatusNotification) is implemented in `apps/ocpp-worker` on branch `migration/cloudflare`, together with Phase 2 charger authentication (Security Profile 1; credential hash shared with the Node service), the Supabase status mirror, inbound Authorize/StartTransaction/MeterValues/StopTransaction and a durably correlated RemoteStopTransaction at the spending limit. Deployed to a workers.dev test endpoint only; remote start needs the web API (Phase 4). Runbook: `docs/deployment/CLOUDFLARE_WORKERS.md`.
 
 ## Decision
 

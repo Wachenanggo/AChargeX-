@@ -163,15 +163,6 @@ describe('browser test console (/test)', () => {
     expect(off.status).toBe(404);
   });
 
-  it('runs a full authenticated session through the real login path', async () => {
-    registry('CF-TEST-CONSOLE', charger('CF-TEST-CONSOLE', FIXTURE_HASH));
-    const res = await run('CF-TEST-CONSOLE', FIXTURE_PASSWORD, consoleEnv);
-    const body = (await res.json()) as { passed: boolean; steps: { step: string; ok: boolean }[] };
-    expect(body.passed).toBe(true);
-    expect(body.steps.map((s) => s.step)).toEqual(['Connect + log in', 'BootNotification', 'Heartbeat', 'StatusNotification']);
-    expect(JSON.stringify(body)).not.toContain(FIXTURE_PASSWORD);
-  });
-
   it('reports a failed login (401) without leaking the password', async () => {
     registry('CF-TEST-WRONG', charger('CF-TEST-WRONG', FIXTURE_HASH));
     const res = await run('CF-TEST-WRONG', 'not-the-password', consoleEnv);

@@ -7,3 +7,4 @@ export * from './qr';
 export * from './demo-data';
 export * from './ocpp-rpc';
 export * from './charger-credential';
+export * from './meter16';

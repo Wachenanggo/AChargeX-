@@ -42,7 +42,7 @@ export const V16_STATUSES: readonly ConnectorStatus[] = [
 /** Actions this Worker implements today. Kept explicit so tests and docs can assert on it. */
 export const IMPLEMENTED_V16_ACTIONS = ['BootNotification', 'Heartbeat', 'StatusNotification'] as const;
 
-function requiredString(p: Record<string, unknown>, field: string, maxLen: number): string {
+export function requiredString(p: Record<string, unknown>, field: string, maxLen: number): string {
   const v = p[field];
   if (v === undefined || v === null || v === '') throw new OcppError('OccurenceConstraintViolation', `${field} is required`);
   if (typeof v !== 'string') throw new OcppError('TypeConstraintViolation', `${field} must be a string`);
@@ -50,7 +50,7 @@ function requiredString(p: Record<string, unknown>, field: string, maxLen: numbe
   return v;
 }
 
-function optionalString(p: Record<string, unknown>, field: string, maxLen: number): string | undefined {
+export function optionalString(p: Record<string, unknown>, field: string, maxLen: number): string | undefined {
   if (p[field] === undefined) return undefined;
   return requiredString(p, field, maxLen);
 }

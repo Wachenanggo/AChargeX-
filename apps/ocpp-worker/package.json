@@ -6,7 +6,7 @@
   "description": "AChargeX OCPP on Cloudflare Workers: one Durable Object per charger identity (OCPP 1.6J first). Not routed to real chargers.",
   "scripts": {
     "dev": "wrangler dev",
-    "test": "vitest run",
+    "test": "vitest run && vitest run -c vitest.registry.config.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "check:deploy": "wrangler deploy --dry-run --outdir dist",
     "cf-typegen": "wrangler types"

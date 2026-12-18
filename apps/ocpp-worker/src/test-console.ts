@@ -103,6 +103,9 @@ export async function runTestSession(request: Request, env: Env, handle: Handler
       (r) => r[0] === 3 && (r[2] as { status?: string })?.status === 'Accepted'],
     ['Heartbeat', 'h1', {}, (r) => r[0] === 3 && typeof (r[2] as { currentTime?: string })?.currentTime === 'string'],
     ['StatusNotification', 's1', { connectorId: 1, status: 'Available', errorCode: 'NoError' }, (r) => r[0] === 3],
+    // Round trip through the transaction path in Supabase: an idTag with no session must be refused.
+    ['Authorize', 'a1', { idTag: 'CF-TEST-NO-SESSION' },
+      (r) => r[0] === 3 && (r[2] as { idTagInfo?: { status?: string } })?.idTagInfo?.status === 'Invalid'],
   ];
   for (const [action, id, payload, check] of calls) {
     const sent = [2, id, action, payload];
@@ -141,7 +144,7 @@ export function testConsolePage(): Response {
 </style></head><body><main>
 <h1>AChargeX OCPP 1.6J test console</h1>
 <p class="note">Runs a real charger session against this Cloudflare Worker: registry lookup, password check,
-Durable Object, then BootNotification, Heartbeat and StatusNotification. Test identities (CF-TEST-…) only.
+Durable Object, then BootNotification, Heartbeat, StatusNotification and an Authorize that must be refused. Test identities (CF-TEST-…) only.
 The password is used once and is not stored.</p>
 <form id="f">
   <label for="id">Charger identity</label>

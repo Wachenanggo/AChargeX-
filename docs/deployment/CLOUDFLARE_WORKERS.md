@@ -133,6 +133,7 @@ same `charger_credentials` table.
 |---|---|
 | Station | `st-cf-test-001`, "TEST Cloudflare OCPP (do not approve)", `listing_status = draft`, no owner (hidden from drivers by RLS) |
 | Charger | `ch-cf-test-001`, identity **`CF-TEST-001`**, `is_simulated = false`, `commissioned = false` |
+| Connector | `co-cf-test-001-1`, OCPP connector 1, Type2 AC 7.4 kW, no tariff (so no session can start on it) |
 | Credential | HMAC-SHA256 hash in `charger_credentials`. The password was given to the maintainer once and is not in the repository. |
 
 Never approve this station. Remove it after testing (cascades to the charger and credential):
@@ -140,6 +141,36 @@ Never approve this station. Remove it after testing (cascades to the charger and
 ```sql
 delete from public.stations where id = 'st-cf-test-001';
 ```
+
+### Supabase status mirror and transactions (2026-12-18)
+
+Implemented in `src/registry.ts`, `src/transactions16.ts` and `src/charger-do.ts`; database side in
+`supabase/migrations/0003_ocpp_worker_events.sql`. Deployed to the test endpoint.
+
+All writes go through one token-gated function, `public.ocpp_worker_call(token, identity, kind, data)`,
+`SECURITY DEFINER`, executable by `anon`/`service_role` only with the Worker token. Simulated chargers are refused.
+
+| OCPP 1.6 message | Database effect (one transaction) | Reply if Supabase is down |
+|---|---|---|
+| connect / BootNotification / Heartbeat | `chargers.connected`, `last_heartbeat_at`, vendor/model/firmware | normal reply (mirror is best-effort, logged) |
+| StatusNotification | `connectors.status` (connector 0 only for Unavailable/Faulted); Faulted → critical alert | normal reply |
+| socket close / no frame for 3 heartbeat intervals (DO alarm, close code 4003) | charger offline, its connectors `Offline`; alert if sessions were active | n/a |
+| Authorize | `Accepted` only for an idTag of a `starting`/`charging` session on this charger | CALLERROR InternalError |
+| StartTransaction | matches the `starting` session (same charger, idTag and connector), assigns an integer transaction id from a sequence, state `charging`; a retry with the same meterStart returns the same id; anything else → `Invalid` + warning alert | CALLERROR InternalError |
+| MeterValues | energy = register − meter_start, cost = energy × the session's own tariff; row in `meter_values`; at the limit, state `stopping` once and the Worker sends RemoteStopTransaction | CALLERROR InternalError |
+| StopTransaction | final energy/cost (capped at the limit); demo payment captured (or voided at 0) as in the Node adapter; real providers raise a critical alert instead of pretending to settle; repeat stops are no-ops | CALLERROR InternalError |
+
+RemoteStopTransaction is correlated durably: the pending call is stored in the DO before sending, the
+reply is matched after hibernation, and the DO alarm expires it after 30 s. Rejected, errored or timed-out
+stops put the session back to `charging` with an error and a warning alert (`stop_failed`).
+
+Not here yet: starting a session. Sessions (with their payment hold and idTag) are created by the web API,
+which still runs on the Node service; the Worker gets that API in the next phase (remote start).
+
+Evidence: SQL test as role `anon` covering every kind (wrong token, simulated charger, status, unknown idTag,
+wrong connector, start + retry, meter, limit → stopping once, stop_failed, stop with demo capture, repeat stop,
+disconnect), run inside a transaction that was rolled back (no rows left). Worker tests: 34 + 12 (registry suite,
+`vitest.registry.config.ts`), including a mutation check that a swallowed registry error fails the tests.
 
 ## 3. Secrets: how the Worker reads the charger registry
 

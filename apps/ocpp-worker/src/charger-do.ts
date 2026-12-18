@@ -7,9 +7,11 @@
  * or the socket attachment — never in instance fields, module globals or timers.
  */
 import { DurableObject } from 'cloudflare:workers';
-import { CALL, OcppError, encodeError, encodeResult, parseFrame } from '@achargex/shared';
+import { CALL, CALLRESULT, OcppError, encodeError, encodeResult, parseFrame } from '@achargex/shared';
 import { type Env, heartbeatInterval } from './env';
 import { type ChargerState, handleCall16 } from './ocpp16';
+import { type RegistryKind, registryCall, registryWritable } from './registry';
+import { TX_ACTIONS, handleTx16 } from './transactions16';
 
 /** Headers the Worker sets after validation. Client-supplied copies are stripped. */
 export const H_IDENTITY = 'x-achargex-identity';
@@ -20,6 +22,20 @@ export const H_AUTHENTICATED = 'x-achargex-authenticated';
 
 export const CLOSE_REPLACED = 4001;
 export const CLOSE_STALE = 4002;
+/** No frame from the charger for 3 heartbeat intervals. */
+export const CLOSE_NO_HEARTBEAT = 4003;
+
+/** Outbound CALLs wait this long for the charger's CALLRESULT/CALLERROR. */
+export const CALL_TIMEOUT_MS = 30_000;
+const CALL_PREFIX = 'call:';
+
+/** An outbound CALL awaiting its reply. Stored before sending, so it survives hibernation. */
+export interface PendingCall {
+  action: 'RemoteStopTransaction';
+  transactionId: number;
+  sentAt: number;
+  expiresAt: number;
+}
 
 interface Attachment {
   identity: string;
@@ -47,6 +63,13 @@ interface AuthThrottle {
 }
 
 export class ChargerDO extends DurableObject<Env> {
+  /**
+   * Frames from one charger are processed strictly in order. The DO input gate
+   * does not cover outgoing fetches (registry calls), so ordering is enforced
+   * here. In-memory is fine: an object only hibernates when this chain is idle.
+   */
+  private chain: Promise<void> = Promise.resolve();
+
   /** Returns the lock expiry (ms epoch) if new logins are refused right now, else null. */
   async authLockedUntil(now = Date.now()): Promise<number | null> {
     const t = await this.ctx.storage.get<AuthThrottle>(AUTH_KEY);
@@ -72,6 +95,57 @@ export class ChargerDO extends DurableObject<Env> {
   /** Read-only snapshot, used by tests via RPC. Not exposed over HTTP. */
   async getState(): Promise<ChargerState | undefined> {
     return this.ctx.storage.get<ChargerState>(STATE_KEY);
+  }
+
+  /** Outbound CALLs awaiting a reply, used by tests via RPC. */
+  async pendingCalls(): Promise<Record<string, PendingCall>> {
+    return Object.fromEntries(await this.ctx.storage.list<PendingCall>({ prefix: CALL_PREFIX }));
+  }
+
+  private staleAfterMs(): number {
+    return heartbeatInterval(this.env) * 3 * 1000;
+  }
+
+  /** Make sure the single DO alarm fires no later than `at`. */
+  private async ensureAlarm(at: number): Promise<void> {
+    const current = await this.ctx.storage.getAlarm();
+    if (current === null || current > at) await this.ctx.storage.setAlarm(at);
+  }
+
+  /** Best-effort status mirror to Supabase: never delays or fails an OCPP reply. */
+  private mirror(identity: string, kind: RegistryKind, data: Record<string, unknown> = {}): void {
+    if (!registryWritable(this.env)) return;
+    this.ctx.waitUntil(
+      registryCall(this.env, identity, kind, data).then((r) => {
+        if (!r.ok) console.warn(`[mirror] ${kind} for ${identity} failed: ${r.detail}`);
+      }),
+    );
+  }
+
+  /** Registry call whose failure must reach the charger as a CALLERROR (so it retries). */
+  private async registryOrThrow(identity: string, kind: RegistryKind, data: Record<string, unknown>) {
+    const r = await registryCall(this.env, identity, kind, data);
+    if (!r.ok) {
+      console.error(`[registry] ${kind} for ${identity} failed: ${r.detail}`);
+      throw new OcppError('InternalError', 'Charger registry unavailable; retry later');
+    }
+    return r.result;
+  }
+
+  /** Send a CALL to the charger after persisting its correlation record. */
+  private async sendRemoteStop(ws: WebSocket, transactionId: number): Promise<void> {
+    const id = crypto.randomUUID();
+    const now = Date.now();
+    const pending: PendingCall = { action: 'RemoteStopTransaction', transactionId, sentAt: now, expiresAt: now + CALL_TIMEOUT_MS };
+    await this.ctx.storage.put(CALL_PREFIX + id, pending);
+    await this.ensureAlarm(pending.expiresAt);
+    ws.send(JSON.stringify([CALL, id, 'RemoteStopTransaction', { transactionId }]));
+  }
+
+  /** A RemoteStop that was rejected, errored or timed out puts the session back to charging. */
+  private async remoteStopFailed(identity: string, p: PendingCall, error: string): Promise<void> {
+    const r = await registryCall(this.env, identity, 'stop_failed', { transactionId: String(p.transactionId), error });
+    if (!r.ok) console.error(`[registry] stop_failed for ${identity} failed: ${r.detail}`);
   }
 
   async fetch(request: Request): Promise<Response> {
@@ -115,11 +189,20 @@ export class ChargerDO extends DurableObject<Env> {
     this.ctx.acceptWebSocket(server, [identity]);
     server.serializeAttachment({ identity, epoch } satisfies Attachment);
 
+    this.mirror(identity, 'connected');
+    await this.ensureAlarm(Date.now() + this.staleAfterMs());
+
     // Echo exactly the token the charger offered (e.g. "ocpp1.6").
     return new Response(null, { status: 101, webSocket: client, headers: { 'Sec-WebSocket-Protocol': offered } });
   }
 
   async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
+    const run = this.chain.then(() => this.processMessage(ws, message));
+    this.chain = run.catch(() => undefined);
+    return run;
+  }
+
+  private async processMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
     const att = ws.deserializeAttachment() as Attachment | null;
     if (!att) return ws.close(1011, 'Missing connection metadata');
     const state = await this.load(att.identity);
@@ -138,23 +221,97 @@ export class ChargerDO extends DurableObject<Env> {
       return;
     }
 
+    const at = new Date().toISOString();
+
     if (frame.type !== CALL) {
-      // This slice sends no CALLs to chargers yet, so any CALLRESULT/CALLERROR is
-      // unsolicited. Durable outbound correlation is Phase 1b (see migration doc).
+      // Reply to one of our CALLs. Unknown ids (late, duplicate, unsolicited) are ignored.
+      await this.ctx.storage.put<ChargerState>(STATE_KEY, { ...state, lastMessageAt: at });
+      const key = CALL_PREFIX + frame.id;
+      const pending = await this.ctx.storage.get<PendingCall>(key);
+      if (!pending) return;
+      await this.ctx.storage.delete(key);
+      const accepted = frame.type === CALLRESULT && (frame.payload as { status?: unknown }).status === 'Accepted';
+      if (!accepted) {
+        const why = frame.type === CALLRESULT
+          ? `Charger replied ${String((frame.payload as { status?: unknown }).status ?? 'without a status')}`
+          : `Charger error ${frame.code}`;
+        await this.remoteStopFailed(att.identity, pending, why);
+      }
       return;
     }
 
     try {
+      if (TX_ACTIONS.has(frame.action)) {
+        // Record activity first; never write a state copy loaded before the registry await.
+        await this.ctx.storage.put<ChargerState>(STATE_KEY, { ...state, lastMessageAt: at });
+        const out = await handleTx16(frame.action, frame.payload, (kind, data) => this.registryOrThrow(att.identity, kind, data));
+        ws.send(encodeResult(frame.id, out.result));
+        if (out.remoteStopTransactionId !== undefined) await this.sendRemoteStop(ws, out.remoteStopTransactionId);
+        return;
+      }
+
       const { result, next } = handleCall16(frame.action, frame.payload, state, {
-        now: new Date(),
+        now: new Date(at),
         heartbeatIntervalS: heartbeatInterval(this.env),
       });
       await this.ctx.storage.put<ChargerState>(STATE_KEY, next); // persist, then reply
       ws.send(encodeResult(frame.id, result));
+
+      if (frame.action === 'BootNotification' && next.boot) {
+        this.mirror(att.identity, 'boot', { vendor: next.boot.vendor, model: next.boot.model, firmware: next.boot.firmware });
+      } else if (frame.action === 'Heartbeat') {
+        this.mirror(att.identity, 'heartbeat');
+      } else if (frame.action === 'StatusNotification') {
+        const p = frame.payload as { connectorId: number; status: string; errorCode: string };
+        this.mirror(att.identity, 'status', { connectorId: p.connectorId, status: p.status, errorCode: p.errorCode });
+      }
     } catch (e) {
-      if (e instanceof OcppError) ws.send(encodeError(frame.id, e.code, e.message, e.details));
-      else ws.send(encodeError(frame.id, 'InternalError', 'Internal error'));
+      try {
+        if (e instanceof OcppError) ws.send(encodeError(frame.id, e.code, e.message, e.details));
+        else ws.send(encodeError(frame.id, 'InternalError', 'Internal error'));
+      } catch {
+        /* socket already closed */
+      }
     }
+  }
+
+  /**
+   * Single alarm for this charger: expires unanswered CALLs and closes a
+   * connection that has gone quiet for 3 heartbeat intervals.
+   */
+  async alarm(): Promise<void> {
+    const now = Date.now();
+    const state = await this.ctx.storage.get<ChargerState>(STATE_KEY);
+    const identity = state?.identity;
+    let next = Infinity;
+
+    for (const [key, p] of await this.ctx.storage.list<PendingCall>({ prefix: CALL_PREFIX })) {
+      if (p.expiresAt <= now) {
+        await this.ctx.storage.delete(key);
+        if (identity) await this.remoteStopFailed(identity, p, `Charger did not answer ${p.action}`);
+      } else {
+        next = Math.min(next, p.expiresAt);
+      }
+    }
+
+    if (state?.connected) {
+      const last = Date.parse(state.lastMessageAt ?? state.connectedAt ?? new Date(now).toISOString());
+      if (now - last >= this.staleAfterMs()) {
+        for (const ws of this.ctx.getWebSockets()) {
+          try {
+            ws.close(CLOSE_NO_HEARTBEAT, 'No heartbeat');
+          } catch {
+            /* already closed */
+          }
+        }
+        await this.ctx.storage.put<ChargerState>(STATE_KEY, { ...state, connected: false, disconnectedAt: new Date(now).toISOString() });
+        this.mirror(state.identity, 'disconnected');
+      } else {
+        next = Math.min(next, last + this.staleAfterMs());
+      }
+    }
+
+    if (next !== Infinity) await this.ctx.storage.setAlarm(next);
   }
 
   async webSocketClose(ws: WebSocket, code: number, reason: string): Promise<void> {
@@ -162,8 +319,9 @@ export class ChargerDO extends DurableObject<Env> {
     if (att) {
       const state = await this.load(att.identity);
       // Only the current socket may mark the charger offline.
-      if (att.epoch === state.epoch) {
+      if (att.epoch === state.epoch && state.connected) {
         await this.ctx.storage.put<ChargerState>(STATE_KEY, { ...state, connected: false, disconnectedAt: new Date().toISOString() });
+        this.mirror(att.identity, 'disconnected');
       }
     }
     try {

@@ -104,10 +104,19 @@ describe('OCPP 1.6J on a Durable Object — connect and heartbeat', () => {
 
   it('answers unknown or not-yet-ported actions with NotImplemented, never a fake success', async () => {
     const c = await connect('CP-TEST-NOTIMPL');
-    const r = await c.call('x1', 'StartTransaction', { connectorId: 1, idTag: 'TAG', meterStart: 0, timestamp: new Date().toISOString() });
+    const r = await c.call('x1', 'SignCertificate', { csr: 'x' });
     expect(r[0]).toBe(4);
     expect(r[1]).toBe('x1');
     expect(r[2]).toBe('NotImplemented');
+    c.ws.close(1000);
+  });
+
+  it('never acknowledges a transaction it could not store (no registry → InternalError)', async () => {
+    const c = await connect('CP-TEST-NOREG');
+    const r = await c.call('t1', 'StartTransaction', { connectorId: 1, idTag: 'TAG', meterStart: 0, timestamp: new Date().toISOString() });
+    expect(r.slice(0, 3)).toEqual([4, 't1', 'InternalError']);
+    const a = await c.call('t2', 'Authorize', { idTag: 'TAG' });
+    expect(a.slice(0, 3)).toEqual([4, 't2', 'InternalError']);
     c.ws.close(1000);
   });
 
