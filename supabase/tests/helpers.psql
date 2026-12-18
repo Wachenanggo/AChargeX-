@@ -1,0 +1,29 @@
+-- Shared by supabase/tests/*_test.sql (included with \ir inside the test's transaction).
+-- try_as() runs a statement as a real Supabase role with auth.uid() set, like PostgREST;
+-- chk() records a named expectation; c() reads a fixture value.
+create temp table results (n serial, name text, ok boolean, got text);
+create temp table ctx (k text primary key, v text);
+
+-- Runs p_sql as p_role with auth.uid() = p_uid; returns the first value as text,
+-- or 'ERR <sqlstate> <message>' when it raises.
+create function pg_temp.try_as(p_role text, p_uid text, p_sql text) returns text language plpgsql as $$
+declare v text;
+begin
+  begin
+    perform set_config('request.jwt.claim.sub', coalesce(p_uid, ''), true);
+    execute format('set local role %I', p_role);
+    execute p_sql into v;
+    reset role;
+    return coalesce(v, '<null>');
+  exception when others then
+    return 'ERR ' || sqlstate || ' ' || sqlerrm;
+  end;
+end $$;
+create function pg_temp.chk(p_name text, p_got text, p_like text) returns void language sql as $$
+  insert into results (name, ok, got) values (p_name, p_got like p_like, p_got);
+$$;
+create function pg_temp.c(p_k text) returns text language sql as $$ select v from ctx where k = p_k $$;
+
+-- Worker token used by every test (only its SHA-256 is stored).
+insert into ocpp_private.worker_tokens (name, token_sha256)
+values ('test', sha256(convert_to('tttttttttttttttttttttttttttttttttttttttt', 'UTF8')));

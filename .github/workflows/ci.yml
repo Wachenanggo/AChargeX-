@@ -23,12 +23,12 @@ jobs:
       - run: npm run build
 
   sql-migrations:
-    name: SQL migrations and owner API (local Postgres 16, rolled back)
+    name: SQL migrations, owner and control APIs (local Postgres 16, rolled back)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Apply 0001…latest + seed, run owner API checks as anon/authenticated
-        run: sudo bash supabase/tests/owner_api_check.sh
+      - name: Apply 0001…latest + seed, run every *_test.sql as anon/authenticated
+        run: sudo bash supabase/tests/sql_check.sh
       - name: RLS checks (0001)
         run: sudo bash supabase/tests/rls_check.sh
 

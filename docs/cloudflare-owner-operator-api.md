@@ -2,7 +2,7 @@
 
 Status (2026-12-18): owner slices A and B are implemented on `migration/cloudflare`; the operator slice C and the frontend cutover (slice D) are not yet.
 
-- Slice A: `supabase/migrations/0008_cf_owner_network.sql`, tested on local Postgres 16 with every migration applied and the run rolled back (`supabase/tests/owner_api_check.sh`: 100 checks as anon, driver, owner A, owner B, admin, super_admin; also a CI job). **Not applied to the live Supabase project.**
+- Slice A: `supabase/migrations/0008_cf_owner_network.sql`, tested on local Postgres 16 with every migration applied and the run rolled back (`supabase/tests/sql_check.sh`: 100 checks as anon, driver, owner A, owner B, admin, super_admin; also a CI job). **Not applied to the live Supabase project.**
 - Slice B: `apps/ocpp-worker/src/owner-api.ts`, behind `OWNER_API` (default `"false"` in `wrangler.jsonc` until 0008 is applied). Tests: `apps/ocpp-worker/test/registry/owner-api.test.ts` (mocked Supabase, real Durable Objects).
 - Owner registration (not in the table below): `GET /api/owner/profile`, `POST /api/owner/apply`, admin `GET /api/admin/owner-applications` and `POST /api/admin/owner-applications/:userId` `{ approve, note? }`; approval sets the role to owner.
 - Also added: `GET /api/owner/stations/:id` (with review history) and `GET /api/network/summary?from&to` (revenue from captured non-demo payments, energy, sessions, connector status counts).

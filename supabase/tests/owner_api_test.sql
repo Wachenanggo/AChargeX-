@@ -1,35 +1,12 @@
 -- Owner (Network) API functions from 0008, exercised as anon / driver / owner A /
 -- owner B / admin / super_admin. Everything runs in one transaction and is rolled back.
--- Run through supabase/tests/owner_api_check.sh.
+-- Run through supabase/tests/sql_check.sh.
 \set ON_ERROR_STOP 1
 begin;
 
-create temp table results (n serial, name text, ok boolean, got text);
-create temp table ctx (k text primary key, v text);
-
--- Runs p_sql as p_role with auth.uid() = p_uid; returns the first value as text,
--- or 'ERR <sqlstate> <message>' when it raises.
-create function pg_temp.try_as(p_role text, p_uid text, p_sql text) returns text language plpgsql as $$
-declare v text;
-begin
-  begin
-    perform set_config('request.jwt.claim.sub', coalesce(p_uid, ''), true);
-    execute format('set local role %I', p_role);
-    execute p_sql into v;
-    reset role;
-    return coalesce(v, '<null>');
-  exception when others then
-    return 'ERR ' || sqlstate || ' ' || sqlerrm;
-  end;
-end $$;
-create function pg_temp.chk(p_name text, p_got text, p_like text) returns void language sql as $$
-  insert into results (name, ok, got) values (p_name, p_got like p_like, p_got);
-$$;
-create function pg_temp.c(p_k text) returns text language sql as $$ select v from ctx where k = p_k $$;
+\ir helpers.psql
 
 -- Fixtures ------------------------------------------------------------------
-insert into ocpp_private.worker_tokens (name, token_sha256)
-values ('test', sha256(convert_to('tttttttttttttttttttttttttttttttttttttttt', 'UTF8')));
 insert into ctx values ('T', 'tttttttttttttttttttttttttttttttttttttttt'),
   ('V1', 'hmac-sha256$' || repeat('a', 32) || '$' || repeat('b', 64)),
   ('V2', 'hmac-sha256$' || repeat('c', 32) || '$' || repeat('d', 64)),
@@ -211,7 +188,5 @@ select pg_temp.chk('suspension decommissions chargers', (select bool_or(commissi
 select pg_temp.chk('suspended station QR resolves as not found', pg_temp.try_as('anon', null, format('select public.cf_qr_resolve(%L, %L)::text', pg_temp.c('T'), pg_temp.c('qr3')::jsonb ->> 'token')), '%"ok": false%');
 select pg_temp.chk('owner cannot edit while suspended', pg_temp.try_as('authenticated', pg_temp.c('OA'), format($q$select public.cf_owner_station_update(%L, %L, '{"name":"Back again"}')::text$q$, pg_temp.c('T'), pg_temp.c('stationA'))), 'ERR 55000%');
 
--- Report ---------------------------------------------------------------------------
-select case when ok then 'PASS  ' else 'FAIL  ' end || name || case when ok then '' else '  → got: ' || left(got, 300) end from results order by n;
-select 'RESULT ' || count(*) filter (where ok) || ' passed, ' || count(*) filter (where not ok) || ' failed' from results;
+\ir report.psql
 rollback;

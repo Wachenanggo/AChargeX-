@@ -1,0 +1,3 @@
+-- Prints one PASS/FAIL line per check and the RESULT line sql_check.sh looks for.
+select case when ok then 'PASS  ' else 'FAIL  ' end || name || case when ok then '' else '  → got: ' || left(got, 300) end from results order by n;
+select 'RESULT ' || count(*) filter (where ok) || ' passed, ' || count(*) filter (where not ok) || ' failed' from results;
