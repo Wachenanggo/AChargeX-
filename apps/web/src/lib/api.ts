@@ -1,4 +1,4 @@
-import { API_URL, CHARGING_API_URL } from './config';
+import { API_URL, CHARGING_API_URL, OWNER_API_ON_WORKER } from './config';
 import { supabase } from './supabase';
 import type { Role } from '@achargex/shared';
 
@@ -57,6 +57,11 @@ async function authHeaders(): Promise<Record<string, string>> {
 /** Customer charging calls the Worker serves (see apps/ocpp-worker/src/customer-api.ts). */
 const WORKER_GET = /^\/api\/(config|stations|stations\/[^/?]+|sessions|sessions\/[^/?]+|payments)$/;
 const WORKER_POST = /^\/api\/(sessions|sessions\/[^/?]+\/stop)$/;
+/** Owner (Network) calls the Worker serves when OWNER_API_ON_WORKER (see apps/ocpp-worker/src/owner-api.ts). */
+const OWNER_GET = /^\/api\/(owner\/[^?]+|network\/[^/?]+|stations\/[^/?]+\/qr|stations\/[^/?]+\/chargers\/[^/?]+\/connection|qr\/[^/?]+|admin\/owner-applications)$/;
+const OWNER_POST =
+  /^\/api\/(owner\/apply|stations|stations\/[^/?]+\/(status|qr)|stations\/[^/?]+\/chargers\/[^/?]+\/(rotate-password|commission)|qr\/[^/?]+\/revoke|admin\/owner-applications\/[^/?]+)$/;
+const OWNER_PATCH = /^\/api\/stations\/[^/?]+$/;
 
 /** Which backend serves this call: the Worker when VITE_CHARGING_API_URL is set and it handles the path. */
 export function apiBase(path: string, method = 'GET'): string {
@@ -65,6 +70,12 @@ export function apiBase(path: string, method = 'GET'): string {
   const m = method.toUpperCase();
   if (m === 'GET' && WORKER_GET.test(p) && !new URLSearchParams(qs).has('scope')) return CHARGING_API_URL;
   if (m === 'POST' && WORKER_POST.test(p)) return CHARGING_API_URL;
+  if (OWNER_API_ON_WORKER) {
+    const scope = new URLSearchParams(qs).get('scope');
+    if (m === 'GET' && (OWNER_GET.test(p) || (p === '/api/stations' && scope === 'mine'))) return CHARGING_API_URL;
+    if (m === 'POST' && OWNER_POST.test(p)) return CHARGING_API_URL;
+    if (m === 'PATCH' && OWNER_PATCH.test(p)) return CHARGING_API_URL;
+  }
   return API_URL;
 }
 

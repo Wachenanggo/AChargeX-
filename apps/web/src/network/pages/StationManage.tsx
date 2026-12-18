@@ -10,8 +10,14 @@ import { useLive } from '../../lib/live';
 import { useAuth } from '../../auth/AuthProvider';
 import { CopyField, ListingBadge, type ConnectionCard } from '../shared';
 import { cx, timeAgo, formatPhp } from '../../lib/format';
+import { APP_URL } from '../../lib/config';
 
-type QrWithUrl = Qr & { url: string; reused?: boolean };
+/**
+ * Node returns every label with its token and URL. The Worker stores only a hash, so
+ * its labels carry a 4-character hint and the token/URL appear once, when created.
+ */
+type QrWithUrl = Partial<Qr> & { id?: string; hint?: string; token?: string; url?: string; connectorId?: string; revokedAt?: string; reused?: boolean };
+type QrCreated = QrWithUrl & { token?: string };
 
 export default function StationManage() {
   const { id = '' } = useParams();
@@ -24,6 +30,8 @@ export default function StationManage() {
   const [revoke, setRevoke] = useState<QrWithUrl | null>(null);
   const [cred, setCred] = useState<ConnectionCard | null>(null);
   const [prices, setPrices] = useState<Record<string, string>>({});
+  /** Labels created in this visit, by connector: the only time a hashed (Worker) token can be shown. */
+  const [fresh, setFresh] = useState<Record<string, string>>({});
 
   useLive((e) => {
     if (e.type === 'station' && e.station.id === id) st.setData(() => e.station);
@@ -35,6 +43,11 @@ export default function StationManage() {
   if (st.loading && !s) return <Skeleton className="h-64" />;
   if (!s) return <Notice tone="error">{st.error?.message ?? 'Station not found'}</Notice>;
 
+  // Labels whose code can be printed now: all of them on Node, only those created in this visit on the Worker.
+  const printable = (qrs.data ?? [])
+    .filter((q) => !q.revokedAt)
+    .map((q) => ({ ...q, url: (q.connectorId && fresh[q.connectorId]) || q.url }))
+    .filter((q): q is QrWithUrl & { url: string } => !!q.url);
   const isAdmin = !!user && can(user.role, 'admin:approve_stations');
   const transition = async (to: string) => {
     setErr(undefined);
@@ -50,10 +63,12 @@ export default function StationManage() {
     }
   };
 
-  const genQr = async (connectorId?: string) => {
+  const genQr = async (connectorId: string, forceNew = false) => {
     setErr(undefined);
     try {
-      await api(`/api/stations/${id}/qr`, { method: 'POST', body: { connectorId } });
+      const r = await api<QrCreated>(`/api/stations/${id}/qr`, { method: 'POST', body: { connectorId, forceNew } });
+      const url = r.url ?? (r.token ? `${APP_URL}/q/${r.token}` : undefined);
+      if (url) setFresh((f) => ({ ...f, [connectorId]: url }));
       qrs.reload();
     } catch (e) {
       setErr((e as Error).message);
@@ -145,8 +160,8 @@ export default function StationManage() {
           <section>
             <SectionTitle
               action={
-                qrs.data?.length ? (
-                  <Button variant="secondary" size="sm" icon={<Printer className="h-4 w-4" />} onClick={() => printLabels(s, qrs.data!.filter((q) => !q.revokedAt))}>
+                printable.length ? (
+                  <Button variant="secondary" size="sm" icon={<Printer className="h-4 w-4" />} onClick={() => printLabels(s, printable)}>
                     Print labels
                   </Button>
                 ) : undefined
@@ -159,17 +174,34 @@ export default function StationManage() {
             ) : (
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
                 {s.connectors.map((k) => {
-                  const q = qrs.data?.find((x) => x.connectorId === k.id && !x.revokedAt);
+                  const q = qrs.data?.find((x) => x.connectorId === k.id && !x.revokedAt && (x as { state?: string }).state !== 'expired');
+                  const url = fresh[k.id] ?? q?.url;
                   return (
                     <Card key={k.id} className="flex flex-col items-center gap-2 p-4 text-center">
                       <p className="num text-[13px] font-semibold">{k.label}</p>
-                      {q ? (
+                      {q && url ? (
                         <>
-                          <QrPreview value={q.url} />
-                          <p className="num break-all text-[10px] text-ax-muted">{q.token}</p>
+                          <QrPreview value={url} />
+                          {q.token && <p className="num break-all text-[10px] text-ax-muted">{q.token}</p>}
+                          {!q.token && <p className="text-[11px] text-ax-muted">Download or print it now: the code is shown only once.</p>}
                           <div className="flex gap-2">
-                            <Button size="sm" variant="secondary" icon={<Download className="h-4 w-4" />} onClick={() => downloadPng(q.url, `${k.label}.png`)}>
+                            <Button size="sm" variant="secondary" icon={<Download className="h-4 w-4" />} onClick={() => downloadPng(url, `${k.label}.png`)}>
                               PNG
+                            </Button>
+                            <Button size="sm" variant="ghost" className="text-ax-busy" icon={<Ban className="h-4 w-4" />} onClick={() => setRevoke(q)}>
+                              Revoke
+                            </Button>
+                          </div>
+                        </>
+                      ) : q ? (
+                        <>
+                          <p className="text-[13px]">
+                            Label active <span className="num text-ax-muted">· code {q.hint}…</span>
+                          </p>
+                          <p className="text-[11px] text-ax-muted">For security the code can't be shown again. Reprinting issues a new code and withdraws this one.</p>
+                          <div className="flex gap-2">
+                            <Button size="sm" variant="secondary" icon={<Printer className="h-4 w-4" />} onClick={() => genQr(k.id, true)}>
+                              Reprint
                             </Button>
                             <Button size="sm" variant="ghost" className="text-ax-busy" icon={<Ban className="h-4 w-4" />} onClick={() => setRevoke(q)}>
                               Revoke
@@ -245,7 +277,9 @@ export default function StationManage() {
         onConfirm={async () => {
           if (!revoke) return;
           try {
-            await api(`/api/qr/${revoke.token}/revoke`, { method: 'POST' });
+            await api(`/api/qr/${encodeURIComponent(revoke.token ?? revoke.id ?? '')}/revoke`, { method: 'POST' });
+            const gone = revoke.connectorId;
+            if (gone) setFresh((f) => Object.fromEntries(Object.entries(f).filter(([k]) => k !== gone)));
             qrs.reload();
           } catch (e) {
             setErr((e as Error).message);
@@ -332,7 +366,7 @@ async function downloadPng(value: string, name: string) {
 }
 
 /** Print-ready label sheet (browser Print → Save as PDF). */
-async function printLabels(station: StationWithDetail, codes: QrWithUrl[]) {
+async function printLabels(station: StationWithDetail, codes: (QrWithUrl & { url: string })[]) {
   const labels = await Promise.all(
     codes.map(async (q) => {
       const c = station.connectors.find((k) => k.id === q.connectorId);

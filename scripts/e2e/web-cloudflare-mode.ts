@@ -3,6 +3,9 @@
  * The Worker API is mocked here (fake, checked per request); Node is unreachable.
  * Proves: routing to the Worker, Bearer token sent, no prices sent, honest offline
  * status, start → live → stop → receipt → history → wallet, and layouts at 5 widths.
+ * Owner phase (VITE_OWNER_API_ON_WORKER=true): onboarding with an idempotency key and
+ * no secrets in the request, submit for review, QR shown once then only as a hint,
+ * reprint and revoke, password rotation shown once, and no owner call to Node.
  */
 import { chromium, type Page, type Route } from 'playwright';
 import { mkdirSync } from 'node:fs';
@@ -17,6 +20,8 @@ const SB = 'https://abcdefghijklmnopqrst.supabase.co';
 const USER = '11111111-2222-4333-8444-555555555555';
 const b64url = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const JWT = `${b64url({ alg: 'HS256' })}.${b64url({ sub: USER, role: 'authenticated', exp: Math.floor(Date.now() / 1000) + 3600 })}.sig`;
+const OWNER = '22222222-3333-4444-8555-666666666666';
+const OWNER_JWT = `${b64url({ alg: 'HS256' })}.${b64url({ sub: OWNER, role: 'authenticated', exp: Math.floor(Date.now() / 1000) + 3600 })}.sig`;
 
 const results: string[] = [];
 const fail: string[] = [];
@@ -52,13 +57,14 @@ async function cfRoute(route: Route) {
   const auth = req.headers()['authorization'] ?? null;
   const body = req.postData() ? JSON.parse(req.postData()!) : undefined;
   cfCalls.push({ method, path: url.pathname + url.search, auth, body });
-  const cors = { 'access-control-allow-origin': new URL(APP).origin, 'access-control-allow-headers': 'Authorization, Content-Type, X-Demo-Role, X-Demo-Token', 'access-control-allow-methods': 'GET, POST, OPTIONS' };
+  const cors = { 'access-control-allow-origin': new URL(APP).origin, 'access-control-allow-headers': 'Authorization, Content-Type, X-Demo-Role, X-Demo-Token', 'access-control-allow-methods': 'GET, POST, PATCH, OPTIONS' };
   const send = (status: number, data: unknown) => route.fulfill({ status, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify(data) });
   if (method === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
   const p = url.pathname;
   if (p === '/api/config') return send(200, { demoMode: false, supabaseConfigured: true, backend: 'cloudflare', ocppUrl: 'wss://cf.test/ocpp', demoOnLive: false, paymentProviders: [{ id: 'demo', name: 'DEMO payment (no real money)', short: 'DEMO', enabled: true, isDemo: true }] });
-  if (p === '/api/stations') return send(200, [testStation, offlineStation]);
-  if (p.startsWith('/api/stations/')) return send(200, [testStation, offlineStation].find((s) => p.endsWith(s.id)) ?? null);
+  if (p === '/api/stations' && method === 'GET' && url.searchParams.get('scope') !== 'mine') return send(200, [testStation, offlineStation]);
+  if (/^\/api\/stations\/[^/]+$/.test(p) && method === 'GET') return send(200, [testStation, offlineStation, ...ownerStations()].find((s) => p.endsWith(s.id)) ?? null);
+  if (auth === `Bearer ${OWNER_JWT}`) return ownerRoute(p, method, url, body, send);
   if (auth !== `Bearer ${JWT}`) return send(401, { error: 'Sign in to continue.', code: 'unauthenticated' });
   if (p === '/api/sessions' && method === 'POST') {
     payment = { id: 'pay-1', userId: USER, sessionId: 'sess-1', provider: 'demo', state: 'authorized', holdAmount: body.limitPhp, idempotencyKey: 'u:x', isDemo: true, createdAt: now, updatedAt: now };
@@ -84,20 +90,80 @@ async function cfRoute(route: Route) {
   return send(404, { error: 'Not found.', code: 'not_found' });
 }
 
-async function setup(page: Page) {
+
+// --- fake Worker: owner (Network) routes ---
+const QR_TOKEN = 'QrTokenE2E0123456789abcd';
+const QR_TOKEN_2 = 'QrTokenE2E2zyxwvutsrqpo';
+let draft: any = null;
+let qrLabels: any[] = [];
+let qrCreates = 0;
+const liveStation = {
+  ...testStation, id: 'stn-e2e-live', name: 'Owner live station', listingStatus: 'approved', isDemo: false, testOnly: undefined, access: 'public', ownerId: OWNER,
+  chargers: [{ id: 'chg-e2e-live', stationId: 'stn-e2e-live', ocppIdentity: 'AX-E2E0LIVE', isSimulated: false, connected: true, commissioned: true, ocppVersion: '1.6' }],
+  connectors: [{ ...testStation.connectors[0], id: 'con-e2e-live-1', chargerId: 'chg-e2e-live', label: 'AX-E2E0LIVE-1', tariffId: 'trf-live' }],
+  tariffs: [{ id: 'trf-live', pricePerKwh: 26 }],
+};
+const ownerStations = () => [liveStation, ...(draft ? [draft] : [])];
+const card = (identity: string, password?: string) => ({ identity, url: `wss://cf.test/ocpp/${identity}`, password, supportedVersions: ['OCPP 1.6J'], security: 'Security Profile 1: HTTP Basic auth over TLS (username = charge point identity).' });
+
+function ownerRoute(p: string, method: string, url: URL, body: any, send: (s: number, d: unknown) => Promise<void>) {
+  if (p === '/api/stations' && method === 'GET' && url.searchParams.get('scope') === 'mine') return send(200, ownerStations());
+  if (p === '/api/network/sessions') return send(200, []);
+  if (p === '/api/stations' && method === 'POST') {
+    draft = {
+      ...testStation, id: 'stn-e2e-draft', name: body.name, address: body.address, city: body.city, listingStatus: 'draft', isDemo: false, testOnly: undefined, ownerId: OWNER,
+      chargers: [{ id: 'chg-e2e-1', stationId: 'stn-e2e-draft', ocppIdentity: 'AX-E2E00001', isSimulated: false, connected: false, commissioned: false }],
+      connectors: [{ ...testStation.connectors[0], id: 'con-e2e-1', chargerId: 'chg-e2e-1', label: 'AX-E2E00001-1', status: 'Unknown', tariffId: 'trf-e2e' }],
+      tariffs: [{ id: 'trf-e2e', pricePerKwh: body.chargers?.[0]?.connectors?.[0]?.pricePerKwh ?? 28 }],
+    };
+    return send(200, { station: draft, credentials: [{ chargerId: 'chg-e2e-1', ...card('AX-E2E00001', 'E2eOnceOnlyPassw0rd_') }], replayed: false });
+  }
+  if (p === '/api/stations/stn-e2e-draft/status' && method === 'POST') {
+    draft.listingStatus = body.to;
+    return send(200, draft);
+  }
+  const conn = p.match(/^\/api\/stations\/[^/]+\/chargers\/([^/]+)\/connection$/);
+  if (conn) {
+    const ch = ownerStations().flatMap((s: any) => s.chargers).find((c: any) => c.id === conn[1]);
+    return send(200, { ...card(ch.ocppIdentity), hasPassword: true, commissioned: ch.commissioned, live: { connected: ch.connected, bootedThisConnection: ch.connected, connectors: {} } });
+  }
+  if (/^\/api\/stations\/[^/]+\/chargers\/[^/]+\/rotate-password$/.test(p) && method === 'POST') return send(200, { chargerId: 'chg-e2e-live', ...card('AX-E2E0LIVE', 'E2eRotatedPassw0rd_x'), disconnected: 1 });
+  if (p === '/api/stations/stn-e2e-live/qr' && method === 'GET') return send(200, qrLabels.map(({ token: _t, ...l }) => l));
+  if (p === '/api/stations/stn-e2e-live/qr' && method === 'POST') {
+    const active = qrLabels.find((l) => l.connectorId === body.connectorId && !l.revokedAt);
+    if (active && !body.forceNew) return send(200, { ...active, token: undefined, reused: true });
+    if (active) active.revokedAt = now;
+    const token = qrCreates++ === 0 ? QR_TOKEN : QR_TOKEN_2;
+    const label = { id: `0f0e0d0c-0b0a-4908-8706-05040302010${qrCreates}`, hint: token.slice(0, 4), stationId: 'stn-e2e-live', connectorId: body.connectorId ?? null, createdAt: now, state: 'active', token };
+    qrLabels.push(label);
+    return send(200, { ...label, reused: false });
+  }
+  const rev = p.match(/^\/api\/qr\/([^/]+)\/revoke$/);
+  if (rev && method === 'POST') {
+    const l = qrLabels.find((x) => x.id === decodeURIComponent(rev[1]));
+    if (!l) return send(404, { error: 'QR label not found.', code: 'not_found' });
+    l.revokedAt = now;
+    l.state = 'revoked';
+    const { token: _t, ...out } = l;
+    return send(200, out);
+  }
+  return send(404, { error: 'Not found.', code: 'not_found' });
+}
+
+async function setup(page: Page, as: 'driver' | 'owner' = 'driver') {
   await page.route(`${CF}/**`, cfRoute);
   await page.route(`${NODE}/**`, (r) => {
     nodeHits.push(new URL(r.request().url()).pathname);
     return r.abort('connectionrefused');
   });
   await page.route(`${SB}/**`, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
-  await page.addInitScript(([jwt, user]) => {
+  await page.addInitScript(([jwt, user, role]) => {
     localStorage.setItem('ax.onboarded', '1');
     localStorage.setItem('sb-abcdefghijklmnopqrst-auth-token', JSON.stringify({
       access_token: jwt, token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: 'r',
-      user: { id: user, aud: 'authenticated', role: 'authenticated', email: 'driver@example.test', app_metadata: { role: 'driver' }, user_metadata: { full_name: 'Test Driver' } },
+      user: { id: user, aud: 'authenticated', role: 'authenticated', email: `${role}@example.test`, app_metadata: { role }, user_metadata: { full_name: `Test ${role}` } },
     }));
-  }, [JWT, USER]);
+  }, as === 'owner' ? [OWNER_JWT, OWNER, 'owner'] : [JWT, USER, 'driver']);
 }
 
 (async () => {
@@ -173,6 +239,68 @@ async function setup(page: Page) {
       await page.screenshot({ path: `${OUT}/${name}-${w}.png` });
     }
   }
+
+  // ---------------- owner (Network) on the Worker ----------------
+  const octx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const op = await octx.newPage();
+  op.on('pageerror', (e) => errors.push(e.message));
+  await setup(op, 'owner');
+  const ownerCalls = () => cfCalls.filter((c) => c.auth === `Bearer ${OWNER_JWT}`);
+
+  await op.goto(`${APP}/network`);
+  await op.getByText('Owner live station').first().waitFor({ timeout: 15000 });
+  check(ownerCalls().some((c) => c.path === '/api/stations?scope=mine'), 'owner dashboard: station list from the Worker with the owner token');
+  check(ownerCalls().some((c) => c.path === '/api/network/sessions'), 'owner dashboard: sessions from the Worker');
+
+  await op.goto(`${APP}/network/stations/new`);
+  await op.getByLabel('Station name').fill('E2E Owner Hub');
+  await op.getByLabel('Street address').fill('Km 9 Lanang');
+  for (let i = 0; i < 3; i++) await op.getByRole('button', { name: /Continue/ }).click();
+  await op.getByRole('button', { name: 'Save draft station' }).click();
+  await op.getByText('Connect your chargers').waitFor({ timeout: 10000 });
+  const create = ownerCalls().find((c) => c.method === 'POST' && c.path === '/api/stations');
+  check(!!create && /^ik_[0-9a-f]{24}$/.test(create.body.idempotencyKey), 'onboarding POST went to the Worker with an idempotency key');
+  check(!!create && !/password|verifier|hash|owner_?id|listing_?status/i.test(JSON.stringify(create.body)), 'onboarding body carries no password, verifier, owner or listing state');
+  check(((await op.textContent('main')) ?? '').includes('AX-E2E00001'), 'server-generated identity shown on the connection card');
+  await op.screenshot({ path: `${OUT}/owner-credentials-1440.png`, fullPage: true });
+  await op.getByRole('button', { name: 'Continue to station' }).click();
+  await op.getByRole('button', { name: 'Submit for review' }).click();
+  await op.getByText('Pending review').first().waitFor({ timeout: 10000 });
+  check(ownerCalls().some((c) => c.method === 'POST' && c.path === '/api/stations/stn-e2e-draft/status' && c.body.to === 'pending'), 'submit for review sent to the Worker');
+
+  await op.goto(`${APP}/network/stations/stn-e2e-live`);
+  await op.getByRole('button', { name: 'Generate QR' }).click();
+  await op.getByText('the code is shown only once').waitFor({ timeout: 10000 });
+  check(ownerCalls().some((c) => c.method === 'POST' && c.path === '/api/stations/stn-e2e-live/qr' && c.body.connectorId === 'con-e2e-live-1' && c.body.forceNew === false), 'QR create sent to the Worker for the connector');
+  check(await op.getByRole('button', { name: 'PNG' }).isVisible(), 'new QR label downloadable right after creation');
+  await op.screenshot({ path: `${OUT}/owner-qr-new-1440.png`, fullPage: true });
+  await op.reload();
+  await op.getByText(/code QrTo/).waitFor({ timeout: 10000 });
+  check(!((await op.textContent('main')) ?? '').includes(QR_TOKEN), 'after reload only the 4-character hint is shown, never the token');
+  await op.getByRole('button', { name: 'Reprint' }).click();
+  await op.getByText('the code is shown only once').waitFor({ timeout: 10000 });
+  check(ownerCalls().some((c) => c.method === 'POST' && c.path === '/api/stations/stn-e2e-live/qr' && c.body.forceNew === true), 'reprint asks the Worker for a new code (forceNew)');
+  await op.getByRole('button', { name: 'Revoke' }).first().click();
+  await op.getByRole('button', { name: 'Revoke' }).last().click();
+  await op.getByRole('button', { name: 'Generate QR' }).waitFor({ timeout: 10000 });
+  check(ownerCalls().some((c) => c.method === 'POST' && /^\/api\/qr\/0f0e0d0c-[0-9a-f-]+\/revoke$/.test(c.path)), 'revoke sent to the Worker by label id');
+
+  await op.getByRole('button', { name: /Reset password/ }).click();
+  await op.getByText('New charger password').waitFor({ timeout: 10000 });
+  check(ownerCalls().some((c) => c.method === 'POST' && c.path === '/api/stations/stn-e2e-live/chargers/chg-e2e-live/rotate-password'), 'password rotation sent to the Worker');
+  check(await op.getByText('shown only once').first().isVisible(), 'rotated password marked as shown once');
+
+  for (const w of [390, 1440]) {
+    await op.setViewportSize({ width: w, height: w < 768 ? 844 : 900 });
+    await op.goto(`${APP}/network/stations/stn-e2e-live`);
+    await op.getByText('Owner live station').first().waitFor({ timeout: 10000 });
+    const overflow = await op.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    check(overflow <= 1, `owner station @${w}px: no horizontal overflow (${overflow}px)`);
+    await op.screenshot({ path: `${OUT}/owner-station-${w}.png`, fullPage: true });
+  }
+  const ownerOnNode = nodeHits.filter((p) => /^\/api\/(stations|network|qr|owner)/.test(p));
+  check(ownerOnNode.length === 0, `no owner call went to Node (node hits: ${[...new Set(nodeHits)].join(', ') || 'none'})`);
+  check(errors.length === 0, `no page errors in the owner phase ${errors.join(' | ')}`);
 
   await browser.close();
   console.log(results.map((r) => `PASS ${r}`).join('\n'));

@@ -5,7 +5,7 @@ import L from 'leaflet';
 import { Plus, Trash2, LocateFixed, ArrowLeft, ArrowRight, KeyRound, FileUp } from 'lucide-react';
 import { CONNECTOR_LABEL, type ConnectorType, type StationWithDetail } from '@achargex/shared';
 import { Button, Card, Input, Select, Notice, Chip } from '../../ui';
-import { api } from '../../lib/api';
+import { api, idempotencyKey } from '../../lib/api';
 import { useAuth } from '../../auth/AuthProvider';
 import { cx } from '../../lib/format';
 import { CopyField, type ConnectionCard } from '../shared';
@@ -48,6 +48,8 @@ export default function StationForm() {
   const [err, setErr] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [created, setCreated] = useState<{ station: StationWithDetail; credentials: ConnectionCard[] }>();
+  // One key per form: a retried submit (e.g. after a network error) cannot create a second station.
+  const [submitKey] = useState(idempotencyKey);
 
   const valid = [
     d.name.trim().length > 2 && d.address.trim().length > 3 && d.city.trim().length > 1,
@@ -62,7 +64,7 @@ export default function StationForm() {
     try {
       const r = await api<{ station: StationWithDetail; credentials: ConnectionCard[] }>('/api/stations', {
         method: 'POST',
-        body: { ...d, lat: loc.lat, lng: loc.lng, chargers: chargers.map((c) => ({ ...c, ocppVersion: c.ocppVersion || undefined })) },
+        body: { ...d, lat: loc.lat, lng: loc.lng, chargers: chargers.map((c) => ({ ...c, ocppVersion: c.ocppVersion || undefined })), idempotencyKey: submitKey },
       });
       setCreated(r);
     } catch (e) {
