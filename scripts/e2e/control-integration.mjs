@@ -373,6 +373,33 @@ check(r.status === 200 && r.data.length === 1, 'driver lists their card');
 r = await call('owner', 'GET', '/api/id-tags');
 check(r.status === 200 && r.data.length === 0, 'another account sees none');
 
+// 11. Reservations (migration 0015): free reservation, ReserveNow, held only after the charger answers.
+await cp2.send('StatusNotification', { connectorId: 1, errorCode: 'NoError', status: 'Available', timestamp: new Date().toISOString() });
+await sleep(300);
+r = await call('driver', 'POST', '/api/reservations', { connectorId, idempotencyKey: 'e2e-resv-0001' });
+const rv = r.data;
+check(r.status === 200 && rv.state === 'requested' && rv.feePhp === 0 && !/AR[0-9A-F]{12}/.test(JSON.stringify(rv)), `reserve: requested, no idTag leaked (${r.status} ${rv?.state})`);
+const rn = await cp2.nextCall('ReserveNow');
+check(rn && /^AR[0-9A-F]{12}$/.test(rn[3]?.idTag) && rn[3].connectorId === 1 && rn[3].reservationId >= 1001, 'charger gets ReserveNow with the reservation idTag');
+r = await call('driver', 'GET', '/api/reservations');
+check(r.data?.[0]?.state === 'requested', 'still requested until the charger answers');
+cp2.reply(rn, { status: 'Accepted' });
+await sleep(500);
+r = await call('driver', 'GET', '/api/reservations');
+check(r.data?.[0]?.state === 'active', `charger Accepted → active (${r.data?.[0]?.state})`);
+r = await call('owner', 'POST', '/api/reservations', { connectorId, idempotencyKey: 'e2e-resv-0002' });
+check(r.status === 409, `another account cannot reserve the held connector (${r.status})`);
+r = await call('driver', 'POST', `/api/reservations/${rv.id}/cancel`);
+check(r.status === 200 && r.data.state === 'active' && r.data.cancelRequested === true, 'cancel asks the charger; still active');
+const cn = await cp2.nextCall('CancelReservation');
+check(cn && cn[3].reservationId === rn[3].reservationId, 'charger gets CancelReservation');
+cp2.reply(cn, { status: 'Accepted' });
+await sleep(500);
+r = await call('driver', 'GET', '/api/reservations');
+check(r.data?.[0]?.state === 'cancelled', `charger answered → cancelled (${r.data?.[0]?.state})`);
+r = await call('admin', 'GET', '/api/control/audit');
+check(r.data?.some((x) => x.action === 'reservation.cancelled') && r.data?.some((x) => x.action === 'reservation.active'), 'audit has the reservation events');
+
 cp2.close();
 if (process.env.E2E_STATE) {
   const { writeFileSync } = await import('node:fs');

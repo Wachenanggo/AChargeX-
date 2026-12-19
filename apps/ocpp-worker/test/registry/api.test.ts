@@ -91,10 +91,10 @@ describe('customer API: access control', () => {
 
 describe('customer API: catalog', () => {
   it('config offers only the DEMO method and passes the billing switch through', async () => {
-    sb('POST', '/rest/v1/rpc/cf_public_config', { allowDemoOnLive: false });
+    sb('POST', '/rest/v1/rpc/cf_public_config', { allowDemoOnLive: false, reservationFeePhp: '30.00', reservationMinutes: 15 });
     const r = await api('/api/config', { auth: false });
     const c = (await r.json()) as Record<string, unknown>;
-    expect(c).toMatchObject({ backend: 'cloudflare', demoOnLive: false, ocppUrl: 'wss://ocpp.test/ocpp' });
+    expect(c).toMatchObject({ backend: 'cloudflare', demoOnLive: false, ocppUrl: 'wss://ocpp.test/ocpp', reservation: { feePhp: 30, minutes: 15 } });
     expect(c.paymentProviders).toEqual([{ id: 'demo', name: 'DEMO payment (no real money)', short: 'DEMO', enabled: true, isDemo: true }]);
   });
 

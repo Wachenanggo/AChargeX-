@@ -227,6 +227,29 @@ export interface IdTag {
   createdAt: string;
 }
 
+/** A connector reservation (Cloudflare backend, migration 0015). The idTag stays server-side. */
+export interface Reservation {
+  id: string;
+  /** authorizing: waiting for the fee payment · requested: asked the charger · active: the charger holds it. */
+  state: 'authorizing' | 'requested' | 'active' | 'used' | 'cancelled' | 'expired' | 'failed';
+  stationId: string;
+  stationName?: string;
+  connectorId: string;
+  ocppConnectorId: number;
+  minutes: number;
+  feePhp: number;
+  expiresAt?: string;
+  /** The driver asked to cancel; waiting for the charger's answer. */
+  cancelRequested: boolean;
+  error?: string;
+  isTest: boolean;
+  createdAt: string;
+  endedAt?: string;
+  payment?: { id: string; provider: PaymentProvider; state: PaymentState; isDemo: boolean; holdAmount: number; capturedAmount?: number };
+  /** Only right after creating one that needs a gateway checkout. */
+  checkoutUrl?: string;
+}
+
 export interface PaymentRefund {
   id: string;
   amount: number;

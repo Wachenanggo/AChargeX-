@@ -12,6 +12,7 @@ import { ConnectorCard } from '../components/ConnectorCard';
 import { summarize } from '../components/station-utils';
 import { directionsUrl, fmtKm, timeAgo, cx } from '../../lib/format';
 import { Page } from '../GoLayout';
+import { ReservationCard, ReserveAction, useMyReservations } from '../Reservations';
 
 export default function StationDetails() {
   const { id = '' } = useParams();
@@ -30,6 +31,7 @@ export default function StationDetails() {
 
   const [selected, setSelected] = useState<string | undefined>(params.get('connector') ?? undefined);
   const sum = useMemo(() => (station ? summarize(station, location) : undefined), [station, location]);
+  const resv = useMyReservations();
 
   if (!station) {
     return (
@@ -52,7 +54,17 @@ export default function StationDetails() {
   const chargerOf = (cid: string) => station.chargers.find((c) => c.id === cid);
   const lastUpdate = station.connectors.reduce((a, c) => (c.statusUpdatedAt > a ? c.statusUpdatedAt : a), station.updatedAt);
   const selConnector = station.connectors.find((c) => c.id === selected);
-  const elig = selConnector ? canStartCharging(station, chargerOf(selConnector.chargerId), selConnector) : undefined;
+  // The charger holds a connector for the driver who reserved it (0015): they may start on it.
+  const mine = resv.open?.state === 'active' && resv.open.stationId === station.id ? resv.open : undefined;
+  const heldForMe = (cid: string) => mine?.connectorId === cid;
+  const eligFor = (c: (typeof station.connectors)[number]) => {
+    const e = canStartCharging(station, chargerOf(c.chargerId), c);
+    return !e.ok && heldForMe(c.id) && chargerOf(c.chargerId)?.connected && c.status === 'Reserved' ? ({ ok: true } as const) : e;
+  };
+  const elig = selConnector ? eligFor(selConnector) : undefined;
+  // The newest reservation at this station, shown while open or for a minute after it ended.
+  const latest = resv.list.find((r) => r.stationId === station.id);
+  const showResv = latest && (latest === resv.open || (latest.endedAt && Date.now() - Date.parse(latest.endedAt) < 60_000));
   const signedInDriver = !!user && can(user.role, 'sessions:start');
   const compatible = (t: string) => (selectedVehicle ? selectedVehicle.connectors.includes(t as never) : undefined);
 
@@ -153,7 +165,7 @@ export default function StationDetails() {
             <div className="mt-3 flex flex-col gap-2.5" role="radiogroup" aria-label="Choose a connector">
               {station.connectors.map((c) => {
                 const ch = chargerOf(c.chargerId);
-                const ok = !offline && canStartCharging(station, ch, c).ok;
+                const ok = !offline && eligFor(c).ok;
                 return (
                   <ConnectorCard
                     key={c.id}
@@ -168,6 +180,10 @@ export default function StationDetails() {
                 );
               })}
             </div>
+            {resv.enabled && showResv && latest && <ReservationCard r={latest} onChange={(r) => resv.setList((l) => l.map((x) => (x.id === r.id ? r : x)))} />}
+            {resv.enabled && !resv.open && signedInDriver && selConnector && !offline && elig?.ok && selConnector.status === 'Available' && (
+              <ReserveAction station={station} connector={selConnector} onReserved={(r) => resv.setList((l) => [r, ...l])} />
+            )}
             {selConnector && selectedVehicle && !selectedVehicle.connectors.includes(selConnector.type) && (
               <Notice tone="warn" className="mt-3">
                 Your {selectedVehicle.make} {selectedVehicle.model} doesn't list {selConnector.type}. Make sure your car or adapter supports it.

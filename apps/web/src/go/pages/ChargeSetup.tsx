@@ -13,6 +13,7 @@ import { cardEnding } from '../RfidCards';
 import { useAuth } from '../../auth/AuthProvider';
 import { Page } from '../GoLayout';
 import { Header } from './StationDetails';
+import { useMyReservations } from '../Reservations';
 
 export default function ChargeSetup() {
   const { connectorId = '' } = useParams();
@@ -57,7 +58,14 @@ export default function ChargeSetup() {
   const chosen = usable.find((p) => p.id === (provider ?? usable[0]?.id));
   const cardOk = chosen?.id === 'demo' && cards.length > 0;
   const tapCard = cardOk ? cards.find((c) => c.id === cardId) : undefined;
-  const elig = useMemo(() => (station && connector ? canStartCharging(station, charger, connector) : { ok: false as const, reason: 'Connector not found' }), [station, charger, connector]);
+  const resv = useMyReservations();
+  const heldForMe = resv.open?.state === 'active' && resv.open.connectorId === connectorId && !resv.open.cancelRequested;
+  const elig = useMemo(() => {
+    if (!station || !connector) return { ok: false as const, reason: 'Connector not found' };
+    const e = canStartCharging(station, charger, connector);
+    // A connector the charger holds for this driver (0015) is theirs to start on.
+    return !e.ok && heldForMe && charger?.connected && connector.status === 'Reserved' ? ({ ok: true } as const) : e;
+  }, [station, charger, connector, heldForMe]);
 
   if (!station || !connector || !tariff) {
     return (

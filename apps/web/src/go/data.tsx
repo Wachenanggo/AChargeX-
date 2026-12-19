@@ -16,6 +16,8 @@ export interface ServiceConfig {
   backend?: string;
   /** Cloudflare backend: the owner allowed DEMO payments on live chargers (pilot only). */
   demoOnLive?: boolean;
+  /** Cloudflare backend (0015): reservation length and fee, shown before a driver reserves. */
+  reservation?: { feePhp: number; minutes: number };
 }
 
 interface GoCtx {

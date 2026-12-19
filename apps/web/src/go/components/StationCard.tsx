@@ -8,7 +8,7 @@ import type { StationSummary } from './station-utils';
 export function availabilityText(sum: StationSummary, offline: boolean) {
   if (offline) return { text: 'Not live', cls: 'text-ax-muted' };
   if (sum.allOffline) return { text: 'Offline', cls: 'text-ax-muted' };
-  return { text: `${sum.available} of ${sum.total}`, cls: sum.available > 0 ? 'text-ax-green-text' : 'text-ax-busy' };
+  return { text: `${sum.available} of ${sum.total}${sum.reserved ? ` · ${sum.reserved} reserved` : ''}`, cls: sum.available > 0 ? 'text-ax-green-text' : 'text-ax-busy' };
 }
 
 /** Compact station card used in lists and the selected-station sheet. */

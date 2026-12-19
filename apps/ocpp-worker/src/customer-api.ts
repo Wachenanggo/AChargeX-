@@ -10,6 +10,7 @@
  *   POST /api/sessions               { connectorId, limitPhp, provider, idempotencyKey }
  *   POST /api/sessions/:id/stop
  *   GET  /api/payments               the signed-in customer's payments
+ *   GET/POST /api/reservations, POST /api/reservations/:id/cancel   (reservations.ts, 0015)
  *
  * Payments (migration 0012): 'demo' starts at once. Gateway methods (gcash, maya, card, qrph)
  * create a pending payment and an 'authorizing' session; the Worker creates the checkout with
@@ -37,6 +38,7 @@ import { gatewayAdapter } from './payments';
 import { toCentavos } from './payments/gateway';
 import { registryRpc } from './registry';
 import { controlApiEnabled, operatorRoute } from './operator-api';
+import { reservationRoute } from './reservations';
 
 import { ApiError, type Caller, type Json, bearer, mapConnector, mapPayment, mapSession, mapStation, opt, readJsonBody, requireCaller, rest } from './api-common';
 
@@ -213,7 +215,7 @@ async function startSession(env: Env, request: Request, caller: Caller): Promise
  * (no adapter, adapter error, bad return URL) fails the payment and cancels the session in
  * the database, so nothing is left waiting and nothing is charged.
  */
-async function createCheckout(env: Env, request: Request, r: Json, returnUrl: string): Promise<string | undefined> {
+export async function createCheckout(env: Env, request: Request, r: Json, returnUrl: string): Promise<string | undefined> {
   const paymentId = String(r.paymentId);
   const gateway = String(r.gateway);
   const adapter = gatewayAdapter(env, gateway);
@@ -280,7 +282,7 @@ async function route(request: Request, env: Env, path: string): Promise<unknown>
     if (control !== undefined) return control;
   }
   if (path === '/api/config' && m === 'GET') {
-    const cfg = (await rest(env, 'rpc/cf_public_config', { method: 'POST', body: {} })) as { allowDemoOnLive?: boolean };
+    const cfg = (await rest(env, 'rpc/cf_public_config', { method: 'POST', body: {} })) as { allowDemoOnLive?: boolean; reservationFeePhp?: unknown; reservationMinutes?: unknown };
     const host = new URL(request.url).host;
     return {
       demoMode: false,
@@ -289,6 +291,10 @@ async function route(request: Request, env: Env, path: string): Promise<unknown>
       ocppUrl: `wss://${host}/ocpp`,
       demoOnLive: cfg?.allowDemoOnLive === true,
       paymentProviders: await paymentProviders(env),
+      // Reservation terms (0015), shown before a driver reserves; absent on a database without them.
+      ...(cfg?.reservationMinutes !== undefined
+        ? { reservation: { feePhp: Number(cfg.reservationFeePhp ?? 0), minutes: Number(cfg.reservationMinutes) } }
+        : {}),
     };
   }
   if (path === '/api/stations' && m === 'GET') {
@@ -351,6 +357,10 @@ async function route(request: Request, env: Env, path: string): Promise<unknown>
       jwt: c.jwt, method: 'POST',
       body: { p_token: env.OCPP_LOOKUP_TOKEN, p_id: p[1], p_status: status, p_label: typeof b.label === 'string' ? b.label.slice(0, 80) : null },
     });
+  }
+  if (path.startsWith('/api/reservations')) {
+    const out = await reservationRoute(request, env, path, () => requireCaller(request), (r, ret) => createCheckout(env, request, r, ret));
+    if (out !== undefined) return out;
   }
   if (path === '/api/payments' && m === 'GET') {
     const c = requireCaller(request);

@@ -1,7 +1,7 @@
 /**
  * Payment jobs, run by the Worker's scheduled() handler (cron every 5 minutes) when
  * PAYMENT_JOBS = "true":
- *   1. ocpp_worker_payment_sweep       expire unpaid checkouts
+ *   1. ocpp_worker_payment_sweep       expire unpaid checkouts (+ card and reservation sweeps)
  *   2. ocpp_worker_settlements_due     → adapter.settle → ocpp_worker_payment_settled
  *   3. ocpp_worker_refunds_due         → adapter.refund → ocpp_worker_refund_result
  * The database claims rows (attempt count + backoff), so overlapping runs do not double-send,
@@ -20,6 +20,7 @@ export function paymentJobsEnabled(env: Env): boolean {
 export interface JobReport {
   ran: boolean;
   cardSweep?: unknown;
+  reservationSweep?: unknown;
   sweep?: Record<string, unknown>;
   settled: number;
   settleFailed: number;
@@ -48,6 +49,11 @@ export async function runPaymentJobs(env: Env): Promise<JobReport> {
   const cards = await registryRpc(env, 'ocpp_worker_card_sweep', {});
   if (cards.ok) report.cardSweep = cards.result;
   else report.errors.push(`card_sweep: ${cards.detail}`);
+  // Reservations (0015) the DO alarm did not end, and unpaid reservation checkouts; runs before
+  // the settlements so a fee released or kept here is settled in the same run.
+  const resv = await registryRpc(env, 'ocpp_worker_reservation_sweep', {});
+  if (resv.ok) report.reservationSweep = resv.result;
+  else report.errors.push(`reservation_sweep: ${resv.detail}`);
 
   const due = await registryRpcList(env, 'ocpp_worker_settlements_due', { p_limit: 20 });
   if (!due.ok) report.errors.push(`settlements_due: ${due.detail}`);

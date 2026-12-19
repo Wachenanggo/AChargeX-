@@ -47,6 +47,13 @@ export function registryCommandResult(env: Env, commandId: string, status: strin
   return registryRpc(env, 'ocpp_worker_command_result', { p_command_id: commandId, p_status: status, p_detail: detail ?? null });
 }
 
+export type ReservationEventKind = 'accepted' | 'rejected' | 'cancelled' | 'cancel_failed' | 'expired';
+
+/** What the charger answered about a reservation (migration 0015). Only that charger may report. */
+export function registryReservationEvent(env: Env, identity: string, reservationId: string, kind: ReservationEventKind, detail?: string): Promise<RegistryResult> {
+  return registryRpc(env, 'ocpp_worker_reservation_event', { p_identity: identity, p_reservation_id: reservationId, p_kind: kind, p_detail: detail ? detail.slice(0, 200) : null });
+}
+
 /** A Worker-only function (Worker token) that returns a JSON array, e.g. the payment job queues. */
 export async function registryRpcList(env: Env, fn: string, args: Record<string, unknown> = {}): Promise<{ ok: true; rows: Record<string, unknown>[] } | { ok: false; detail: string }> {
   const r = await registryRpc(env, fn, args, 8000, true);

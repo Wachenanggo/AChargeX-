@@ -114,6 +114,7 @@ describe('charger side', () => {
   it('the jobs expire armed card sessions', async () => {
     sb('POST', '/rest/v1/rpc/ocpp_worker_payment_sweep', { cancelled: 0, failed: 0 }, { body: withToken });
     sb('POST', '/rest/v1/rpc/ocpp_worker_card_sweep', { expired: 2 }, { body: withToken });
+    sb('POST', '/rest/v1/rpc/ocpp_worker_reservation_sweep', { expired: 0, cancelled: 0 }, { body: withToken });
     sb('POST', '/rest/v1/rpc/ocpp_worker_settlements_due', []);
     sb('POST', '/rest/v1/rpc/ocpp_worker_refunds_due', []);
     const report = await runPaymentJobs(env);

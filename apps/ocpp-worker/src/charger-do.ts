@@ -10,7 +10,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { CALL, CALLRESULT, OcppError, encodeError, encodeResult, parseFrame } from '@achargex/shared';
 import { type Env, heartbeatInterval } from './env';
 import { type ChargerState, handleCall16 } from './ocpp16';
-import { type RegistryKind, registryCall, registryCommandResult, registryStartFailed, registryWritable } from './registry';
+import { type RegistryKind, type ReservationEventKind, registryCall, registryCommandResult, registryReservationEvent, registryStartFailed, registryWritable } from './registry';
 import { TX_ACTIONS, handleTx16 } from './transactions16';
 import { OCTT_IDENTITY_RE } from './test-triggers';
 import { type CommandRecord, type OperatorCommand, buildCall16, isOperatorCommand, resultStatus16 } from './commands16';
@@ -65,6 +65,9 @@ export type PendingCall =
   | { action: 'RemoteStartTransaction'; sessionId: string; sentAt: number; expiresAt: number }
   /** Operator command (commands16.ts); its record lives under CMD_PREFIX + commandId. */
   | { action: 'Command'; commandId: string; command: OperatorCommand; sentAt: number; expiresAt: number }
+  /** Reservation CALLs (migration 0015). Only the charger's answer changes the reservation. */
+  | { action: 'ReserveNow'; reservationId: string; sentAt: number; expiresAt: number }
+  | { action: 'CancelReservation'; reservationId: string; sentAt: number; expiresAt: number }
   /** Test-only CALL from the tzi-OCTT trigger API (test-triggers.ts). No business effect. */
   | { action: 'TestCall'; ocppAction: string; sentAt: number; expiresAt: number };
 
@@ -76,6 +79,23 @@ export type TestCallOutcome =
   | { outcome: 'timeout' };
 
 const TESTRES_PREFIX = 'testres:';
+/** Reservations this charger accepted or was asked for, keyed by reservation id, for the expiry alarm. */
+const RESV_PREFIX = 'resv:';
+
+/** A reservation's expiry, reported to the registry by the alarm (the payment job is the backstop). */
+export interface ReservationExpiry {
+  reservationId: string;
+  ocppReservationId: number;
+  expiresAt: number;
+}
+
+export interface ReserveRequest {
+  reservationId: string;
+  ocppReservationId: number;
+  connectorId: number;
+  idTag: string;
+  expiresAt: string;
+}
 const CMD_PREFIX = 'cmd:';
 /** Command records older than this are pruned when a new command is issued. */
 export const COMMAND_RETENTION_MS = 7 * 24 * 60 * 60_000;
@@ -182,11 +202,12 @@ export class ChargerDO extends DurableObject<Env> {
   }
 
   /** Outbound CALLs awaiting a reply, used by tests via RPC. */
-  async pendingCalls(): Promise<Record<string, PendingCall | AwaitStart | QueuedStop>> {
+  async pendingCalls(): Promise<Record<string, PendingCall | AwaitStart | QueuedStop | ReservationExpiry>> {
     return Object.fromEntries([
       ...(await this.ctx.storage.list<PendingCall>({ prefix: CALL_PREFIX })),
       ...(await this.ctx.storage.list<AwaitStart>({ prefix: AWAIT_PREFIX })),
       ...(await this.ctx.storage.list<QueuedStop>({ prefix: STOPQ_PREFIX })),
+      ...(await this.ctx.storage.list<ReservationExpiry>({ prefix: RESV_PREFIX })),
     ]);
   }
 
@@ -251,6 +272,10 @@ export class ChargerDO extends DurableObject<Env> {
       await this.finishCommand(p.commandId, 'timeout', { message: error });
       return;
     }
+    if (p.action === 'ReserveNow' || p.action === 'CancelReservation') {
+      await this.reservationEvent(identity, p.reservationId, p.action === 'ReserveNow' ? 'rejected' : 'cancel_failed', error);
+      return;
+    }
     if (p.action === 'RemoteStopTransaction') {
       const r = await registryCall(this.env, identity, 'stop_failed', { transactionId: String(p.transactionId), error });
       if (!r.ok) console.error(`[registry] stop_failed for ${identity} failed: ${r.detail}`);
@@ -282,6 +307,67 @@ export class ChargerDO extends DurableObject<Env> {
     await this.ensureAlarm(pending.expiresAt);
     try {
       ws.send(JSON.stringify([CALL, id, 'RemoteStartTransaction', { connectorId, idTag }]));
+    } catch {
+      await this.ctx.storage.delete(CALL_PREFIX + id);
+      return { ok: false, detail: 'Charger connection lost' };
+    }
+    return { ok: true };
+  }
+
+  private async reservationEvent(identity: string, reservationId: string, kind: ReservationEventKind, detail?: string): Promise<void> {
+    if (kind !== 'accepted' && kind !== 'cancel_failed') await this.ctx.storage.delete(RESV_PREFIX + reservationId);
+    const r = await registryReservationEvent(this.env, identity, reservationId, kind, detail);
+    if (!r.ok) console.error(`[reservation] ${kind} for ${identity} not recorded: ${r.detail}`);
+  }
+
+  /**
+   * ReserveNow for a reservation the registry created ('requested'). The correlation and the
+   * expiry record are stored before sending; the reply (or none) is reported to the registry.
+   * Returns ok only if the CALL was sent; an offline charger is refused, never queued.
+   */
+  async reserveNow(req: ReserveRequest): Promise<{ ok: boolean; detail?: string }> {
+    const expires = Date.parse(req.expiresAt);
+    if (!UUID_RE.test(req.reservationId) || !Number.isInteger(req.ocppReservationId) || req.ocppReservationId < 1
+        || !Number.isInteger(req.connectorId) || req.connectorId < 1 || req.connectorId > 99
+        || !/^AR[0-9A-F]{12}$/.test(req.idTag) || !(expires > Date.now())) {
+      return { ok: false, detail: 'Invalid reservation request' };
+    }
+    const state = await this.ctx.storage.get<ChargerState>(STATE_KEY);
+    const ws = this.currentSocket(state);
+    if (!state || !ws) return { ok: false, detail: 'Charger is offline' };
+
+    const id = crypto.randomUUID();
+    const now = Date.now();
+    const pending: PendingCall = { action: 'ReserveNow', reservationId: req.reservationId, sentAt: now, expiresAt: now + CALL_TIMEOUT_MS };
+    const expiry: ReservationExpiry = { reservationId: req.reservationId, ocppReservationId: req.ocppReservationId, expiresAt: expires };
+    await this.ctx.storage.put({ [CALL_PREFIX + id]: pending, [RESV_PREFIX + req.reservationId]: expiry });
+    await this.ensureAlarm(pending.expiresAt);
+    try {
+      ws.send(JSON.stringify([CALL, id, 'ReserveNow', {
+        connectorId: req.connectorId,
+        expiryDate: new Date(expires).toISOString(),
+        idTag: req.idTag,
+        reservationId: req.ocppReservationId,
+      }]));
+    } catch {
+      await this.ctx.storage.delete([CALL_PREFIX + id, RESV_PREFIX + req.reservationId]);
+      return { ok: false, detail: 'Charger connection lost' };
+    }
+    return { ok: true };
+  }
+
+  /** CancelReservation; the reservation ends only when the charger answers. */
+  async cancelReservation(reservationId: string, ocppReservationId: number): Promise<{ ok: boolean; detail?: string }> {
+    if (!UUID_RE.test(reservationId) || !Number.isInteger(ocppReservationId) || ocppReservationId < 1) return { ok: false, detail: 'Invalid reservation' };
+    const ws = this.currentSocket(await this.ctx.storage.get<ChargerState>(STATE_KEY));
+    if (!ws) return { ok: false, detail: 'Charger is offline' };
+    const id = crypto.randomUUID();
+    const now = Date.now();
+    const pending: PendingCall = { action: 'CancelReservation', reservationId, sentAt: now, expiresAt: now + CALL_TIMEOUT_MS };
+    await this.ctx.storage.put(CALL_PREFIX + id, pending);
+    await this.ensureAlarm(pending.expiresAt);
+    try {
+      ws.send(JSON.stringify([CALL, id, 'CancelReservation', { reservationId: ocppReservationId }]));
     } catch {
       await this.ctx.storage.delete(CALL_PREFIX + id);
       return { ok: false, detail: 'Charger connection lost' };
@@ -535,6 +621,27 @@ export class ChargerDO extends DurableObject<Env> {
         await this.ctx.storage.put(TESTRES_PREFIX + frame.id, out);
         return;
       }
+      const replied = frame.type === CALLRESULT ? String((frame.payload as { status?: unknown }).status ?? '') : '';
+      if (pending.action === 'ReserveNow') {
+        if (replied === 'Accepted') {
+          const exp = await this.ctx.storage.get<ReservationExpiry>(RESV_PREFIX + pending.reservationId);
+          if (exp) await this.ensureAlarm(exp.expiresAt);
+          await this.reservationEvent(att.identity, pending.reservationId, 'accepted');
+        } else {
+          const why = frame.type === CALLRESULT ? `Charger replied ${replied || 'without a status'}` : `Charger error ${frame.code}`;
+          await this.reservationEvent(att.identity, pending.reservationId, 'rejected', why);
+        }
+        return;
+      }
+      if (pending.action === 'CancelReservation') {
+        // Rejected means the charger holds no such reservation (OCPP 1.6 §6.5): the connector is not held.
+        if (frame.type === CALLRESULT && (replied === 'Accepted' || replied === 'Rejected')) {
+          await this.reservationEvent(att.identity, pending.reservationId, 'cancelled', `Charger replied ${replied}`);
+        } else {
+          await this.reservationEvent(att.identity, pending.reservationId, 'cancel_failed', frame.type === CALLRESULT ? `Charger replied ${replied || 'without a status'}` : `Charger error ${frame.code}`);
+        }
+        return;
+      }
       const accepted = frame.type === CALLRESULT && (frame.payload as { status?: unknown }).status === 'Accepted';
       if (!accepted) {
         const why = frame.type === CALLRESULT
@@ -610,6 +717,16 @@ export class ChargerDO extends DurableObject<Env> {
         if (identity) await this.startFailed(identity, w.sessionId, 'Charger accepted the start but never started a transaction');
       } else {
         next = Math.min(next, w.expiresAt);
+      }
+    }
+
+    // Reservation expiry: the registry ends it ('expired', or 'failed' if never confirmed).
+    for (const [key, r] of await this.ctx.storage.list<ReservationExpiry>({ prefix: RESV_PREFIX })) {
+      if (r.expiresAt <= now) {
+        await this.ctx.storage.delete(key);
+        if (identity) await this.reservationEvent(identity, r.reservationId, 'expired');
+      } else {
+        next = Math.min(next, r.expiresAt);
       }
     }
 

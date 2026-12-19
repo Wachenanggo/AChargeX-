@@ -146,7 +146,7 @@ export async function sandboxCheckout(
   if (request.method === 'GET') {
     return page(200, 'Sandbox checkout',
       `<h1>Sandbox checkout</h1><p class="muted">No real money moves. This page stands in for a payment gateway while none is chosen.</p>
-<div class="amt">₱${esc(fromCentavos(p.amount))}</div><p class="muted">Charging session ${esc(p.session.slice(0, 8))} · reference ${esc(p.ref)}</p>
+<div class="amt">₱${esc(fromCentavos(p.amount))}</div><p class="muted">AChargeX order ${esc(p.session.slice(0, 8))} · reference ${esc(p.ref)}</p>
 <form method="post"><button class="pay" name="outcome" value="paid">Pay ₱${esc(fromCentavos(p.amount))} (DEMO)</button><button class="fail" name="outcome" value="failed">Fail payment</button></form>${back}`,
       new URL(p.ret).origin);
   }

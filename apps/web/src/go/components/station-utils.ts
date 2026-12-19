@@ -3,6 +3,8 @@ import { distanceKm } from '../../lib/format';
 
 export interface StationSummary {
   available: number;
+  /** Connectors a charger holds for a reservation (0015). */
+  reserved: number;
   total: number;
   maxKw: number;
   hasDc: boolean;
@@ -17,11 +19,13 @@ export function summarize(s: StationWithDetail, from?: { lat: number; lng: numbe
   const connected = new Set(s.chargers.filter((c) => c.connected).map((c) => c.id));
   const live = s.connectors.filter((c) => connected.has(c.chargerId));
   const available = live.filter((c) => c.status === 'Available').length;
+  const reserved = live.filter((c) => c.status === 'Reserved').length;
   const maxKw = Math.max(0, ...s.connectors.map((c) => c.powerKw));
   const prices = s.tariffs.map((t) => t.pricePerKwh);
   const allOffline = live.length === 0 || live.every((c) => ['offline', 'unknown'].includes(connectorTone(c.status)));
   return {
     available,
+    reserved,
     total: s.connectors.length,
     maxKw,
     hasDc: s.connectors.some((c) => c.current === 'DC'),

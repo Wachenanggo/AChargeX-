@@ -8,12 +8,14 @@
  *   answers 5xx so the gateway retries; a reference the database does not know yet answers
  *   409 (also retried). On 'start' the charger's Durable Object sends RemoteStart; if that
  *   fails the session is failed and the payment queued for release (registryStartFailed).
+ *   On 'reserve' (a reservation fee, 0015) it sends ReserveNow the same way.
  * - Never logs bodies, references or amounts.
  */
 import type { Env } from '../env';
 import { registryRpc, registryStartFailed } from '../registry';
 import { fromCentavos } from './gateway';
 import { gatewayAdapter } from './index';
+import { sendReserveNow } from '../reservations';
 
 export const WEBHOOK_MAX_BYTES = 64 * 1024;
 const GATEWAY_RE = /^[a-z][a-z0-9_]{1,31}$/;
@@ -67,6 +69,11 @@ export async function paymentWebhook(request: Request, env: Env, gateway: string
       if (!f.ok) console.error(`[payments] start_failed for ${identity} failed: ${f.detail}`);
       return reply(200, { received: true, result: 'start_failed' });
     }
+  }
+  if (r.result.action === 'reserve') {
+    // Reservation fee paid (0015): the charger's DO sends ReserveNow; if it cannot, the reservation fails and the fee is released.
+    const sent = await sendReserveNow(env, r.result);
+    if (!sent) return reply(200, { received: true, result: 'reserve_failed' });
   }
   return reply(200, { received: true, result });
 }
