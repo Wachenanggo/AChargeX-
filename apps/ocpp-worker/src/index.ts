@@ -9,7 +9,8 @@
  *   POST /__octt/<token>/api/octt/… test-only tzi-OCTT trigger API, off by default (test-triggers.ts)
  *   POST /api/payments/webhook/:gateway  signed gateway notifications (payments/webhook.ts; no CORS)
  *   GET|POST /pay/sandbox/:ref     sandbox checkout page, development only (payments/sandbox.ts)
- *   scheduled()                    payment jobs every 5 minutes when PAYMENT_JOBS = "true" (payments/jobs.ts)
+ *   scheduled()                    payment jobs every 5 minutes when PAYMENT_JOBS = "true" (payments/jobs.ts),
+ *                                  notification delivery when NOTIFICATION_JOBS = "true" (notifications.ts)
  */
 import { type Env, checkConfig, registryMode } from './env';
 import { CLOSE_UNSUPPORTED_SUBPROTOCOL, H_AUTHENTICATED, H_IDENTITY, H_OFFERED, H_PROTOCOL } from './charger-do';
@@ -23,6 +24,7 @@ import { paymentWebhook, webhookGateway } from './payments/webhook';
 import { sandboxCheckout } from './payments/sandbox';
 import { sandboxGateway } from './payments';
 import { runPaymentJobs } from './payments/jobs';
+import { runNotificationJobs } from './notifications';
 import { allowedReturnUrl } from './customer-api';
 
 export { ChargerDO } from './charger-do';
@@ -188,5 +190,6 @@ export default {
   async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext) {
     if (!checkConfig(env).ok) return;
     ctx.waitUntil(runPaymentJobs(env).then(() => undefined));
+    ctx.waitUntil(runNotificationJobs(env).then(() => undefined));
   },
 } satisfies ExportedHandler<Env>;

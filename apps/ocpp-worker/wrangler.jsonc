@@ -43,6 +43,9 @@
     // Needs migration 0012 on the Supabase project; stays "false" until the maintainer
     // approves applying it and turning the jobs on. The cron itself then does nothing.
     "PAYMENT_JOBS": "false",
+    // Notification delivery in the same cron (needs migration 0017). "log" sends nothing.
+    "NOTIFICATION_JOBS": "false",
+    "EMAIL_PROVIDER": "log",
     // Browser origins allowed to call /api. Exact origins only, comma-separated.
     "ALLOWED_ORIGINS": "https://wachenanggo.github.io,https://migration-cloudflare.achargex.pages.dev,https://achargex.pages.dev"
   },
@@ -72,6 +75,8 @@
         "OWNER_API": "false",
         "CONTROL_API": "false",
         "PAYMENT_JOBS": "false",
+        "NOTIFICATION_JOBS": "false",
+        "EMAIL_PROVIDER": "log",
         "ALLOWED_ORIGINS": "https://achargex.pages.dev"
       },
       "triggers": { "crons": ["*/5 * * * *"] },

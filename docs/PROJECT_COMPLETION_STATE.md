@@ -22,7 +22,7 @@
 | Payments (gateway-neutral, sandbox) | TESTED | No real gateway chosen; 0012 not live. |
 | Stored-value wallet ledger | BLOCKED | Product/legal decision: `docs/payments/WALLET_SCOPE_AND_LEDGER_GATE.md`. Per-session prepaid checkout is the current model. |
 | RFID cards, reservations, vouchers | TESTED | 0013–0016 not live. |
-| Notifications (email/SMS/push) | NOT STARTED | Next large module. |
+| Notifications (email/SMS/push) | IN PROGRESS | Backend TESTED: migration 0017 (outbox, preferences, in-app inbox, triggers for welcome/charging started/completed/failed, station approved/rejected, refund, maintenance alert), Worker delivery job (`src/notifications.ts`, providers `log` default + `resend`), flag `NOTIFICATION_JOBS=false`. Not built: web inbox/preferences UI, SMS/push providers, low-balance/top-up (no wallet). 0017 not applied live; no sender domain/key. |
 | Privacy policy / terms / PH legal | NOT STARTED | Needs legal review; never claim compliance. |
 | CI (typecheck, tests, SQL/RLS, E2E, Docker, visual audit) | VERIFIED | Green on GitHub Actions. |
 
@@ -39,10 +39,10 @@
 
 ## Deployment
 
-- Test Worker `achargex-ocpp.achargex.workers.dev`: deployed (older bundle; this session's change NOT redeployed).
+- Test Worker `achargex-ocpp.achargex.workers.dev`: deployed with an older bundle. Redeploy approved 2026-12-19 but BLOCKED: the saved Cloudflare API token is valid for the account but lacks Workers Scripts: Edit ("No access to the specified resource").
 - Pages previews on; production deployments, routes, DNS off.
 - Production Worker env defined, not deployed.
 
 ## Manual approvals required
 
-Applying migrations 0008–0016 live; turning on OWNER/CONTROL/PAYMENT flags; redeploying the test Worker (now ENVIRONMENT=test); production deploy/DNS; leaked-password protection; payment gateway credentials; DOE dataset permission; any physical charger.
+Applying migrations 0008–0017 live; a Cloudflare token with Workers Scripts: Edit; email sender domain + Resend key (or another provider); turning on OWNER/CONTROL/PAYMENT flags; redeploying the test Worker (now ENVIRONMENT=test); production deploy/DNS; leaked-password protection; payment gateway credentials; DOE dataset permission; any physical charger.

@@ -41,6 +41,14 @@ export interface Env {
   PAYMENT_SANDBOX_SECRET?: string;
   /** "true" lets the scheduled() handler run the payment jobs (sweep, settlements, refunds). */
   PAYMENT_JOBS?: string;
+  /** "true" lets the scheduled() handler send queued notifications (src/notifications.ts). */
+  NOTIFICATION_JOBS?: string;
+  /** "log" (default: records, sends nothing) or "resend" (needs RESEND_API_KEY and EMAIL_FROM). */
+  EMAIL_PROVIDER?: string;
+  /** Worker secret for the Resend email API. */
+  RESEND_API_KEY?: string;
+  /** Verified sender, e.g. "AChargeX <no-reply@mail.example.ph>". */
+  EMAIL_FROM?: string;
 }
 
 export type RegistryMode = 'service_key' | 'lookup_token' | null;
