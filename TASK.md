@@ -5,7 +5,7 @@
 ## Active task
 
 ### AX-CF-001 — Cloudflare migration: Pages frontend + OCPP 1.6J on Durable Objects
-- **Status:** In progress on `migration/cloudflare`. Worker deployed as a test endpoint on workers.dev (no route, domain or DNS). Pages project `achargex` Git-connected, previews on, production off.
+- **Status:** Core Cloudflare OCPP 1.6J and customer API are implemented and deployed to the test endpoint; owner/operator APIs are implemented and integration-tested but their Worker flags remain off pending live migrations and release approval. Pages preview is available; production deployments, routes, custom domain and DNS remain off.
 - **Priority:** P1
 - **Scope:** Cloudflare Pages project (preview builds only); `apps/ocpp-worker` with one Durable Object per charger identity; OCPP 1.6J connect/boot/heartbeat/status; Supabase credentials as Worker secrets only. GitHub Pages stays live and the Node OCPP service stays the fallback.
 - **Acceptance criteria:**
@@ -32,7 +32,8 @@
   - [x] Offline RemoteStop is queued in the DO (24 h) and sent on the next frame (test covers it).
   - [x] Real bug found by E2E and fixed: DEMO-paid session on a non-simulated charger had no DEMO receipt label (`isDemoPayment`).
   - [x] Security: `profiles` write grants reduced (migration 0007, applied; verified). Review: `docs/security/CLOUDFLARE_SECURITY_REVIEW.md`.
-  - [ ] Operator commands, onboarding/QR on the Worker; OCPP 2.0.1 (after 1.6 is physically verified).
+  - [x] Owner onboarding/QR and operator commands on the Worker implemented and integration-tested (M7 slices C/D); production flags remain off pending live migrations 0008/0009 and release approval.
+  - [ ] OCPP 2.0.1 on the Worker; keep Node CSMS as the 2.0.1 path until a physical 1.6J pilot passes.
   - [x] Owner/Operator migration contract added: `docs/cloudflare-owner-operator-api.md` (route parity, SQL trust rules, transaction requirements, authorization matrix, test cases and release gates). This is a specification only; route implementation remains open.
   - [ ] Physical charger pilot: `docs/deployment/PILOT_ACCEPTANCE.md` (Blocked: no hardware yet).
 - **Evidence (2026-12-17, local):** baseline before changes: typecheck OK, `npm test` 59/59, `npm run build` OK. After changes: typecheck OK (all workspaces), `npm test` 59/59, `npm run test:worker` 12/12, `npm run build` OK, `wrangler deploy --dry-run` bundles 11.1 KiB with the DO binding. No existing dependency version changed in the lockfile.
@@ -90,7 +91,7 @@
   - `0015_cf_reservations.sql` (`dd120ea`): ReserveNow/CancelReservation on the DO with the correlation + expiry record stored before sending, one alarm; connector shown Reserved only after the charger accepts; holder-only start (other drivers refused); fee only through the payment backbone (kept once the charger confirmed, released otherwise); default fee 0. `reservations_test` 54, workerd 10, real stack E2E 105.
   - `0016_cf_vouchers.sql` (`ed0106c`): fixed/percent (cap), start/expiry, max uses, one per user, checked at session create, discount derived at stop from the stored voucher, capture = min(cost − discount, hold); redemption freed if the session never charges. `vouchers_test` 29, workerd 102, real stack E2E **113/113**.
   - **Loyalty: deferred** (any points-for-discount scheme adds a second money path beside vouchers).
-- **Next action:** CI for `ed0106c`; M8 wallet (behind `WALLET_ENABLED`, off) then DOE layer (blocked on owner confirming dataset terms: `docs/research/DOE_EVCS_DATASET.md`); then M9, M10.
+- **Next action:** finish M8 wallet only after deciding whether this means a regulated stored-value balance or the existing per-session prepaid checkout; no `WALLET_ENABLED` implementation or stored-value ledger is present in the current tree. Prepare the DOE layer only after the owner supplies a source file and written reuse terms. Then proceed to M9/M10. See `docs/research/DOE_EVCS_DATASET.md`.
 - **Runbook:** `docs/deployment/CLOUDFLARE_WORKERS.md`; plan: `docs/cloudflare-ocpp-migration.md`.
 
 ### AX-ENG-001 — Establish engineering controls, CI and dual-host deployment configuration
@@ -188,12 +189,12 @@
 - **Done when:** successful, failed, cancelled, timeout and revoked-QR paths have tests.
 
 ### AX-OPS-001 — Milestone 7: Network and Control
-- **Status:** Partly done (2026-12-06)
+- **Status:** Core flows implemented and integration-tested; final live migration/production verification pending (2026-12-19)
 - **Evidence:**
   - `e2e.mjs` UI flow: owner wizard → connection card (OCPP URL + identity) → submit for review → admin approves in Control → station visible to drivers.
   - Role enforcement: owner can't self-approve; operator can't reset; staff lock.
   - Charger-confirmed command results: Control reset, and getConfig in tests.
-- **Open:** audit-event assertions; QR label generate/revoke through the UI; commissioning with a connected real charger through the UI.
+- **Open:** verify audit-event and QR label lifecycle in the latest browser E2E suite; complete connected physical charger commissioning; apply migrations 0008/0009 to the intended live project only after approval.
 - **Priority:** P1
 - Verify owner onboarding, station review states, QR label lifecycle, OCPP monitoring, session management, remote commands and administration.
 - **Done when:** ownership/role enforcement, audit events and charger-confirmed command results are tested.
