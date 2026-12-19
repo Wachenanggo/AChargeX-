@@ -141,7 +141,7 @@ try {
   // RFID card (migration 0013): link it in Account, start with "Tap my card", tap on the charger.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${APP}/account`);
-  await page.getByText('Charging cards').waitFor({ timeout: 15000 });
+  await page.getByRole('heading', { name: 'Charging cards', exact: true }).waitFor({ timeout: 15000 });
   await page.getByLabel('Card number').fill('04 e2 e2 02');
   await page.getByLabel('Name (optional)').fill('Blue card');
   await page.getByRole('button', { name: 'Link card' }).click();
