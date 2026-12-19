@@ -16,12 +16,12 @@
 | OCPP 1.6J on Worker/DO (boot, heartbeat, status, authorize, start/meter/stop, remote cmds, reservations) | TESTED | Live test endpoint passed boot/heartbeat/status (VERIFIED for those). tzi-OCTT 62/76 (not certification). |
 | OCPP 2.0.1 | IMPLEMENTED (Node CSMS only) | Not on the Worker. |
 | Go driver app (Cloudflare mode) | TESTED | Browser E2E 92+; real-stack E2E. Live browser call pending Pages variable. |
-| Network owner portal (Worker API) | TESTED | `OWNER_API=false` live; migration 0008 not applied live. |
-| Control CSMS (Worker API) | TESTED | `CONTROL_API=false` live; migration 0009 not applied live. |
-| Live updates (Realtime) | TESTED | Not verified on real Realtime. |
-| Payments (gateway-neutral, sandbox) | TESTED | No real gateway chosen; 0012 not live. |
+| Network owner portal (Worker API) | TESTED, live backend ready | 0008 live and schema-verified; `OWNER_API=true` on test Worker v12. No owner account live yet. |
+| Control CSMS (Worker API) | TESTED, live backend ready | 0009 live and schema-verified; `CONTROL_API=true` on v12. No staff account live yet. |
+| Live updates (Realtime) | TESTED | 0010 live; not verified on real Realtime. |
+| Payments (gateway-neutral, sandbox) | TESTED | No real gateway chosen; 0012 live (verified). `allow_demo_on_live=true` on the test project (free DEMO charging; revert before real money). |
 | Stored-value wallet ledger | BLOCKED | Product/legal decision: `docs/payments/WALLET_SCOPE_AND_LEDGER_GATE.md`. Per-session prepaid checkout is the current model. |
-| RFID cards, reservations, vouchers | TESTED | 0013–0016 not live. |
+| RFID cards, reservations, vouchers | TESTED | 0013–0016 live (verified). |
 | Notifications (email/SMS/push) | TESTED (email path; `log` provider) | Inbox + email on/off in Account (browser E2E). Backend: migration 0017 (outbox, preferences, in-app inbox, triggers for welcome/charging started/completed/failed, station approved/rejected, refund, maintenance alert), Worker delivery job (`src/notifications.ts`, providers `log` default + `resend`), flag `NOTIFICATION_JOBS=false`. Not built: SMS/push providers, low-balance/top-up (no wallet). 0017 not applied live; no sender domain/key. |
 | Privacy notice / terms | IMPLEMENTED (draft) | `/privacy`, `/terms` with a "not in force" banner; linked from sign-up and Account. Legal review required. |
 | PH compliance checklist | IMPLEMENTED | `docs/legal/PH_COMPLIANCE_CHECKLIST.md` (DPA, BIR invoicing, BSP stored value, EVIDA/DOE, consumer). Nothing claimed. |
@@ -45,12 +45,21 @@
 | 6 | No secrets in frontend bundle | TESTED earlier (see security review). |
 | 7 | Server-side owner/Control authorization | TESTED — SQL 100/100 + 50/50, Worker tests. |
 
+## Live schema
+
+- Live Supabase (`kxdoqropsbecmzjygwef`) has 0001–0023 plus the former live-only `harden_functions` (now repo 0024)
+  and a test toggle `0024_live_test_free_demo`. Schema fingerprint equal to the repo on all 9 object kinds
+  (2026-12-19): `docs/deployment/LIVE_STATE_VERIFICATION.md`.
+
 ## Deployment
 
-- Test Worker `achargex-ocpp.achargex.workers.dev`: deployed with an older bundle. Redeploy approved 2026-12-19 but BLOCKED: the saved Cloudflare API token is valid for the account but lacks Workers Scripts: Edit ("No access to the specified resource").
+- Test Worker `achargex-ocpp.achargex.workers.dev`: version 12 (2026-12-19 07:38 UTC, uploaded by API, current routes)
+  with hand-set vars (ENVIRONMENT=production, OWNER/CONTROL on). The session proxy token is read-only for Workers;
+  the Cloudflare MCP connector has Workers Scripts write. Exact permissions and the two deploy paths:
+  `LIVE_STATE_VERIFICATION.md` §3. `wrangler.jsonc` now has OWNER/CONTROL on to match.
 - Pages previews on; production deployments, routes, DNS off.
 - Production Worker env defined, not deployed.
 
 ## Manual approvals required
 
-Applying migrations 0008–0023 live; a Cloudflare token with Workers Scripts: Edit; email sender domain + Resend key (or another provider); turning on OWNER/CONTROL/PAYMENT flags; redeploying the test Worker (now ENVIRONMENT=test); production deploy/DNS; leaked-password protection; payment gateway credentials; DOE dataset permission; any physical charger.
+Whether the test Worker runs ENVIRONMENT=test (console on) or production (as v12); a Cloudflare session token with Workers Scripts: Edit (or deploy via the MCP connector); creating/promoting live owner and admin test accounts; reverting `allow_demo_on_live` before real money; email sender domain + Resend key (or another provider); turning on OWNER/CONTROL/PAYMENT flags; redeploying the test Worker (now ENVIRONMENT=test); production deploy/DNS; leaked-password protection; payment gateway credentials; DOE dataset permission; any physical charger.

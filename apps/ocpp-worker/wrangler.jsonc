@@ -34,11 +34,12 @@
     "OCPP_TEST_CONSOLE": "true",
     // Customer charging API under /api (sessions, stop, payments, stations).
     "CUSTOMER_API": "true",
-    // Owner (Network) API under /api (owner-api.ts). Needs migration 0008 on the
-    // Supabase project first; stays "false" until that migration is applied.
-    "OWNER_API": "false",
-    // Operator console (Control) API (operator-api.ts). Needs migration 0009 first.
-    "CONTROL_API": "false",
+    // Owner (Network) API under /api (owner-api.ts). Needs migration 0008: applied to the live
+    // project on 2026-12-19 and verified against the repo (docs/deployment/LIVE_STATE_VERIFICATION.md).
+    // Already "true" on the deployed test Worker (version 12).
+    "OWNER_API": "true",
+    // Operator console (Control) API (operator-api.ts). Needs migration 0009 (live, verified as above).
+    "CONTROL_API": "true",
     // Payment jobs (sweep, settlements, refunds; src/payments/jobs.ts) in the cron below.
     // Needs migration 0012 on the Supabase project; stays "false" until the maintainer
     // approves applying it and turning the jobs on. The cron itself then does nothing.

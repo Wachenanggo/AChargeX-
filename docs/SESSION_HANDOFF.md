@@ -1,14 +1,17 @@
 # Session handoff
 
-1. **Last completed tasks (2026-12-19 session):** console/CORS hardening; notifications (0017, Worker job, inbox UI); draft privacy/terms + PH checklist; account deletion (0018); meter anomaly alerts (0019); profile + PH mobile (0020); owner CSV export; ChangeAvailability for Control (0021) and owners (0022); operator troubleshooting guide.
-2. **Base commit:** c58f4d8 on `migration/cloudflare` (the handoff commit follows it).
-3. **Files modified:** see `git log --stat ef8cef3^..HEAD`.
-4. **Tests run (local, last pass):** typecheck; `npm test`; `npm run test:worker`; `bash supabase/tests/sql_check.sh` (14 suites); `rls_check.sh`; mock browser E2E `scripts/e2e/web-cloudflare-mode.ts`; real stack `WEB_E2E=1 bash scripts/e2e/control-integration.sh`.
-5. **Results:** all green — Node 92; Worker 71 + 117 + 10; SQL all suites 0 failed; mock browser 121/121; real stack 120/120 + 24/24; mock browser 123/123. CI: green on 0e7d88f; later commits pending at handoff time.
-6. **Unfinished:** test Worker redeploy (Cloudflare token lacks Workers Scripts: Edit).
-7. **Next steps:** (a) Control notification health view (queued/failed counts, last errors) (queued/failed counts); (c) OCPP 2.0.1 on the Worker remains deferred until a 1.6J pilot passes; (d) wallet ledger stays gated by the owner/legal decision.
-8. **Blockers / approvals:** see PROJECT_COMPLETION_STATE.md → Manual approvals required.
-9. **Resume:** `git fetch origin migration/cloudflare && git checkout migration/cloudflare && npm ci && npm run typecheck && npm test && npm run test:worker && bash supabase/tests/sql_check.sh`
-10. **Uncommitted work:** none.
-
-Note: a local real-stack run once failed with 503s on every call because a leftover proxy/wrangler process held a port; killing stray `rest-prefix-proxy` and `wrangler dev` processes and rerunning passed. Not a code failure.
+1. **Last completed (2026-12-19, second session):** live state reconciled. Found that another session had already
+   applied 0008–0023 to the live project (plus test toggle `0024_live_test_free_demo`) and uploaded Worker v12.
+   Built a schema fingerprint (`supabase/tests/schema_fingerprint.sql`, `schema_drift.sh`); repo ≡ live on all
+   9 object kinds after adding the former live-only hardening as `0024_harden_legacy_functions.sql`.
+   Cloudflare: proxy token read-only for Workers; MCP connector has Workers Scripts write.
+   `wrangler.jsonc` OWNER/CONTROL flags now `true` to match live. Record: `docs/deployment/LIVE_STATE_VERIFICATION.md`.
+2. **Base commit:** 3badb24.
+3. **Tests run:** typecheck; `npm test` 92; Worker 71 + 118 + 10; `sql_check.sh` 15 suites, 0 failed (555 checks);
+   `rls_check.sh` 13/13; schema drift vs live: equal.
+4. **Unfinished / next:** see the priority list in the user's brief: API contract verification of Go/Network/Control
+   against Worker routes, payment sandbox + reconciliation gaps, E2E, pilot prep.
+5. **Blockers / approvals:** ENVIRONMENT for the test Worker redeploy (test vs production); live owner/admin test
+   accounts; revert `allow_demo_on_live` before real money; payment gateway; physical charger.
+6. **Resume:** `git fetch origin migration/cloudflare && git checkout migration/cloudflare && npm ci && npm run typecheck && npm test && npm run test:worker && bash supabase/tests/sql_check.sh`
+7. **Uncommitted work:** none.
