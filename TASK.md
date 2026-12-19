@@ -36,7 +36,7 @@
   - [x] Owner/Operator migration contract added: `docs/cloudflare-owner-operator-api.md` (route parity, SQL trust rules, transaction requirements, authorization matrix, test cases and release gates). This is a specification only; route implementation remains open.
   - [ ] Physical charger pilot: `docs/deployment/PILOT_ACCEPTANCE.md` (Blocked: no hardware yet).
 - **Evidence (2026-12-17, local):** baseline before changes: typecheck OK, `npm test` 59/59, `npm run build` OK. After changes: typecheck OK (all workspaces), `npm test` 59/59, `npm run test:worker` 12/12, `npm run build` OK, `wrangler deploy --dry-run` bundles 11.1 KiB with the DO binding. No existing dependency version changed in the lockfile.
-- **Current branch verification (2026-12-19):** GitHub branch head is `22b96f6482065b8c17ce6120e5d680dca1b50370`. Push-triggered CI run [50248659855](https://github.com/Wachenanggo/AChargeX-/actions/runs/50248659855) for this exact commit completed with conclusion `success`. The workflow executes `npm ci --no-audit --no-fund`, `npm run typecheck`, `npm test`, `npm run test:worker`, `npm run build`, plus frontend/Docker build validation. This is CI evidence; no local commands or visual inspection were performed in this session.
+- **Current branch verification (2026-12-19):** GitHub branch head before the route audit was `d6cd6649fb78e107a888306626d9c37646f50b0b`. Push-triggered CI run [50417791382](https://github.com/Wachenanggo/AChargeX-/actions/runs/50417791382) for that exact commit completed with conclusion `success`. The workflow executes `npm ci --no-audit --no-fund`, `npm run typecheck`, `npm test`, `npm run test:worker`, `npm run build`, plus frontend/Docker build validation. The route/integration audit is documented in `docs/architecture/ROUTE_AND_INTEGRATION_AUDIT.md`; its new commit still requires CI. No local commands or fresh screenshots were run in this session.
 - **Charge checkout follow-up (superseded by the M0 entry above):** commit `22b96f6` adds the battery-based estimate UI in `apps/web/src/go/pages/ChargeSetup.tsx`; it is included in the successful CI run above. No dedicated planner-specific test or viewport screenshot evidence was found in the inspected change. The displayed 90% efficiency is an estimate assumption, not measured vehicle performance. The feature label remains pending an owner naming decision; do not reuse another vendor's name.
 - **M0 baseline (2026-12-18, local, head `67d90e9`):** `npm ci` OK; `npm run typecheck` OK; `npm test` 65/65; `npm run test:worker` 40/40 + 31/31; `npm run build` OK. CI run 50346298052 for `67d90e9`: success.
 - **M0 charge checkout follow-up (2026-12-18):** the battery-based estimate (`22b96f6`) is renamed **"Battery budget estimate"** (original, descriptive AChargeX wording; the previous label is gone from the code). Its maths and the custom-amount rule (`0a53617`) moved to `packages/shared/src/tariff.ts` (`estimateBatteryBudget`, `normalizeChargeLimit`, `ESTIMATE_CHARGING_EFFICIENCY`). The same ₱1–₱1,500 rule (rounded to centavos) now applies in the Node CSMS (before: any value > 0, so ₱0.50 was accepted) and the Worker (before: any finite number reached SQL, which already refused it). Tests: `packages/shared/src/charge-limit.test.ts` (6), Node sub-peso refusal in `csms.test.ts`, Worker refusal of 0.5 and 1500.01 before any database call. Counts: `npm test` 71/71, Worker 40/40 + 31/31. Screenshots (local, not committed; `screenshots/` is gitignored): `screens.mjs` route `charge-estimate`, which opens the panel and applies the estimate, at 320/360/390/430/768/1024/1440: 0 overflow, 0 console errors; 320, 390, 768 and 1440 inspected by eye. The 90% efficiency is an assumption, labelled in the UI.
@@ -137,12 +137,13 @@
 ## Backlog — ordered by master plan
 
 ### AX-UI-001 — Milestone 1: repository and rendered-route audit
-- **Status:** In progress / partial
+- **Status:** Partially completed; source route/integration audit committed, screenshot baseline still pending
 - **Priority:** P0
-- Trace Go Home and Find routes from `apps/web/src/App.tsx` to rendered components.
-- Explain why the mobile layout remains desktop-like and why the map may show a provider/key error.
-- Inventory auth, map, station, session, payment, QR, OCPP, tests and build commands.
-- Update architecture/CLAUDE docs with verified implementation, not assumptions.
+- [x] Trace Go Home and Find routes from `apps/web/src/App.tsx` to rendered components.
+- [x] Explain the responsive shell/breakpoint behavior and replace the obsolete Google-key diagnosis with the actual Leaflet + OpenStreetMap implementation and tile-failure behavior.
+- [x] Inventory auth, map, station, session, payment, QR, OCPP, backend-selection flags and build commands.
+- [x] Record verified gaps and release dependencies in `docs/architecture/ROUTE_AND_INTEGRATION_AUDIT.md`.
+- [ ] Capture and inspect a fresh screenshot baseline for Go, Network and Control at 320/390/768/1024/1440px, including iPad portrait/landscape.
 - **Done when:** route map, dependency map, current screenshot baseline, known gaps and exact files are recorded.
 
 ### AX-UI-002 — Milestone 2: design system audit
