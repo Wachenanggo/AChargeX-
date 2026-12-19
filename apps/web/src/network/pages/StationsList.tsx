@@ -24,10 +24,10 @@ export default function StationsList() {
           <table className="hidden w-full text-left text-[14px] md:table">
             <thead className="bg-ax-surface text-[11px] uppercase tracking-[1.2px] text-ax-muted">
               <tr>
-                <th className="px-4 py-3 font-semibold">Station</th>
-                <th className="px-4 py-3 font-semibold">Listing</th>
-                <th className="px-4 py-3 font-semibold">Chargers</th>
-                <th className="px-4 py-3 font-semibold">Connectors</th>
+                <th scope="col" className="px-4 py-3 font-semibold">Station</th>
+                <th scope="col" className="px-4 py-3 font-semibold">Listing</th>
+                <th scope="col" className="px-4 py-3 font-semibold">Chargers</th>
+                <th scope="col" className="px-4 py-3 font-semibold">Connectors</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-ax-border">
