@@ -81,6 +81,7 @@ Control has a separate dark-workspace primitive set in `apps/web/src/control/ui.
 
 - `apps/web/src/ui/index.tsx`: strengthened the shared `Sheet` overlay with focus entry, keyboard focus containment, focus restoration, and a heading-based accessible name. This also improves `ConfirmDialog`, which is built on `Sheet`.
 - `Segmented` now implements roving tab focus and arrow/Home/End keyboard navigation while keeping the selected value controlled by its parent.
+- Shared `Select` now accepts a caller-supplied stable `id` (or generates one), associates its visible label correctly, and supports the same hint/error description and `aria-invalid` contract as `Input`.
 - No brand, layout, or color-token changes were made. Existing screenshot evidence is retained as the visual baseline.
 
 ## Remaining verification
