@@ -84,5 +84,13 @@ select pg_temp.chk('prefs set on', pg_temp.as_('D2', 'select public.cf_notificat
 select pg_temp.chk('prefs null refused', pg_temp.as_('D2', 'select public.cf_notification_prefs_set(null)::text'), 'ERR 22023%');
 select pg_temp.chk('anon cannot set prefs', pg_temp.try_as('anon', null, 'select public.cf_notification_prefs_set(true)::text'), 'ERR 42501%');
 
+-- Staff health view (0023)
+insert into ctx values ('OP', 'c0000000-0000-0000-0000-000000000051');
+insert into auth.users (id, email) values (pg_temp.c('OP')::uuid, 'op@ntf.test.ph');
+update public.profiles set role = 'operator' where id = pg_temp.c('OP')::uuid;
+select pg_temp.chk('driver cannot read delivery health', pg_temp.as_('D', format('select public.cf_control_notification_health(%L)::text', pg_temp.c('T'))), 'ERR 42501%');
+select pg_temp.chk('operator sees failed count', pg_temp.as_('OP', format('select public.cf_control_notification_health(%L) -> ''counts'' ->> ''failed''', pg_temp.c('T'))), '2');
+select pg_temp.chk('failures show domain only, never the full address', (pg_temp.as_('OP', format('select public.cf_control_notification_health(%L)::text', pg_temp.c('T'))) not like '%@ntf.test.ph%')::text, 'true');
+
 \ir report.psql
 rollback;

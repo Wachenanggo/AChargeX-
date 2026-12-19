@@ -30,6 +30,7 @@
 | Meter validation alerts | TESTED | 0019: backwards, implausible jump, charger clock ahead → warning alert; billing unchanged. |
 | ChangeAvailability (out of service) | TESTED | 0021 Control (operator/admin) + 0022 Network (owner, own chargers only); real-stack round trips incl. Scheduled and Rejected. |
 | Owner CSV report | TESTED | Network → Session records → Download CSV (Manila time, formula-safe). |
+| Notification delivery health | TESTED | 0023: Control panel with counts and recent failures (email domain only). |
 | Operator troubleshooting guide | IMPLEMENTED | `docs/operations/TROUBLESHOOTING.md`. |
 | CI (typecheck, tests, SQL/RLS, E2E, Docker, visual audit) | VERIFIED | Green on GitHub Actions. |
 
@@ -52,4 +53,4 @@
 
 ## Manual approvals required
 
-Applying migrations 0008–0021 live; a Cloudflare token with Workers Scripts: Edit; email sender domain + Resend key (or another provider); turning on OWNER/CONTROL/PAYMENT flags; redeploying the test Worker (now ENVIRONMENT=test); production deploy/DNS; leaked-password protection; payment gateway credentials; DOE dataset permission; any physical charger.
+Applying migrations 0008–0023 live; a Cloudflare token with Workers Scripts: Edit; email sender domain + Resend key (or another provider); turning on OWNER/CONTROL/PAYMENT flags; redeploying the test Worker (now ENVIRONMENT=test); production deploy/DNS; leaked-password protection; payment gateway credentials; DOE dataset permission; any physical charger.

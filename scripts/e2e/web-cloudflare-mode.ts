@@ -227,6 +227,7 @@ let ctlPolls = 0;
 const ctlCharger = { id: 'chg-ctl', stationId: 'stn-e2e-live', ocppIdentity: CTL_ID, vendor: 'E2E', model: 'Scripted-1', ocppVersion: '1.6', isSimulated: false, connected: true, commissioned: true };
 function controlRoute(p: string, method: string, url: URL, body: any, send: (s: number, d: unknown) => Promise<void>) {
   if (p === '/api/control/account-deletions') return send(200, deletionRequests);
+  if (p === '/api/control/notifications') return send(200, { counts: { sent: 4, failed: 1 }, oldestQueuedAt: null, recentFailures: [{ id: 'f1', event: 'welcome', attempts: 6, error: 'resend HTTP 422', emailDomain: 'example.ph', createdAt: now }] });
   const dm = p.match(/^\/api\/control\/account-deletions\/([^/]+)\/complete$/);
   if (dm && method === 'POST') {
     deletionCompletes.push(dm[1]);
@@ -586,6 +587,7 @@ async function setup(page: Page, as: 'driver' | 'owner' | 'admin' = 'driver') {
   // Payments & reconciliation (migration 0012): new kinds, refunds column, two-step admin refund.
   await cp.goto(`${APP}/control/access`);
   await cp.getByText('leaving@example.test · Leaving Driver').waitFor({ timeout: 10000 });
+  check(await cp.getByText(/Sent 4 · queued 0 · failed 1/).isVisible() && await cp.getByText(/resend HTTP 422/).isVisible(), 'Control shows notification delivery counts and the failure reason');
   await cp.getByRole('button', { name: 'Delete account' }).first().click();
   check(deletionCompletes.length === 0, 'nothing deleted before the admin confirms');
   await cp.waitForTimeout(400);

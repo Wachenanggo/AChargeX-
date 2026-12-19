@@ -230,6 +230,7 @@ export async function operatorRoute(request: Request, env: Env, path: string): P
     if (reason.length < 3 || reason.length > 200) throw new ApiError(400, 'A reason (3-200 characters) is required.', 'invalid');
     return rpc(env, 'cf_admin_id_tag_block', caller, { p_tag: tag, p_blocked: b.blocked, p_reason: reason });
   }
+  if (path === '/api/control/notifications' && m === 'GET') return rpc(env, 'cf_control_notification_health', caller, {});
   if (path === '/api/control/account-deletions' && m === 'GET') return rpc(env, 'cf_admin_account_deletions', caller, {});
   const del = path.match(/^\/api\/control\/account-deletions\/([^/]+)\/complete$/);
   if (del && m === 'POST') {

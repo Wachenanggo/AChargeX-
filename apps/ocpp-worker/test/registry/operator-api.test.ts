@@ -249,3 +249,11 @@ describe('control API: account deletions (0018)', () => {
     expect(r.status).toBe(409);
   });
 });
+
+describe('control API: notification health (0023)', () => {
+  it('reads through the staff function with the token and the caller JWT', async () => {
+    const h = { counts: { sent: 3, failed: 1 }, oldestQueuedAt: null, recentFailures: [] };
+    sb('POST', rpcPath('cf_control_notification_health'), h, { headers: asUser, body: withToken });
+    expect(await (await api('/api/control/notifications')).json()).toEqual(h);
+  });
+});

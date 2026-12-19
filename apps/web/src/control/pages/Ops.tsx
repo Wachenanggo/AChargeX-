@@ -631,6 +631,35 @@ function CardBlock() {
   );
 }
 
+/** Notification delivery health (0023): counts and recent failures, no message content. */
+function NotificationHealth() {
+  const q = useApi<{ counts: Record<string, number>; oldestQueuedAt: string | null; recentFailures: { id: string; event: string; attempts: number; error: string | null; emailDomain: string; createdAt: string }[] }>('/api/control/notifications');
+  const c = q.data?.counts ?? {};
+  return (
+    <Panel>
+      <h2 className="text-[14px] font-semibold text-white">Notification delivery</h2>
+      {q.error && <p className="mt-2 text-[12px] text-ax-deal">{q.error.message}</p>}
+      {q.data && (
+        <>
+          <p className="mt-1 text-[12px] text-ctl-sub">
+            Sent {c.sent ?? 0} · queued {(c.queued ?? 0) + (c.sending ?? 0)} · failed {c.failed ?? 0} · email off {c.skipped ?? 0}
+            {q.data.oldestQueuedAt && ` · oldest waiting since ${dateTime(q.data.oldestQueuedAt)}`}
+          </p>
+          {q.data.recentFailures.length > 0 && (
+            <ul className="mt-2 divide-y divide-ctl-line text-[12px]">
+              {q.data.recentFailures.map((f) => (
+                <li key={f.id} className="py-1.5 text-ctl-sub">
+                  <span className="font-semibold text-white">{f.event}</span> · {f.attempts} attempt{f.attempts === 1 ? '' : 's'} · @{f.emailDomain} · {f.error ?? 'no error recorded'} · {dateTime(f.createdAt)}
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </Panel>
+  );
+}
+
 const BLOCKER_LABEL: Record<string, string> = { active_session: 'active charging session', active_reservation: 'open reservation', owns_stations: 'still owns stations (suspend or transfer them first)' };
 
 /** Account deletion requests (0018): admin completes; personal data removed, financial records kept. */
@@ -781,6 +810,7 @@ export function Access() {
       {CONTROL_API_ON_WORKER && can(user?.role, 'admin:approve_stations') && <CardBlock />}
       {CONTROL_API_ON_WORKER && can(user?.role, 'admin:approve_stations') && <Vouchers />}
       {CONTROL_API_ON_WORKER && can(user?.role, 'admin:approve_stations') && <AccountDeletions />}
+      {CONTROL_API_ON_WORKER && can(user?.role, 'control:view') && <NotificationHealth />}
       <Notice dark title="Assigning roles">
         {mode === 'demo'
           ? 'Demo mode: switch roles from Account → Demo mode in AChargeX Go.'
