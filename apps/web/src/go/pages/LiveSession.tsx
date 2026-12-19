@@ -342,6 +342,12 @@ function Receipt({ d }: { d: Detail }) {
               </div>
             </div>
             <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2.5 text-[13px]">
+              {s.discountPhp ? (
+                <>
+                  <dt className="text-ax-muted">Voucher</dt>
+                  <dd className="num text-right font-semibold">−{formatPhp(s.discountPhp)} off {formatPhp(s.costPhp)} of energy</dd>
+                </>
+              ) : null}
               <dt className="text-ax-muted">Station</dt>
               <dd className="text-right font-semibold">{d.station?.name}</dd>
               <dt className="text-ax-muted">Connector</dt>

@@ -12,6 +12,7 @@
  *   GET  /api/control/payments                      (admin) with refunds and the refundable amount
  *   POST /api/control/payments/:id/refund           (admin) { amount, reason, idempotencyKey } (0012)
  *   POST /api/control/id-tags/block                 (admin) { tag, blocked, reason } (0014)
+ *   GET/POST /api/control/vouchers, POST /api/control/vouchers/off   (admin) (0016)
  *   GET  /api/control/alerts
  *   POST /api/control/alerts/:id/ack
  *   GET  /api/control/audit                         (admin)
@@ -209,6 +210,29 @@ export async function operatorRoute(request: Request, env: Env, path: string): P
     if (typeof b.blocked !== 'boolean') throw new ApiError(400, 'blocked must be true or false.', 'invalid');
     if (reason.length < 3 || reason.length > 200) throw new ApiError(400, 'A reason (3-200 characters) is required.', 'invalid');
     return rpc(env, 'cf_admin_id_tag_block', caller, { p_tag: tag, p_blocked: b.blocked, p_reason: reason });
+  }
+  if (path === '/api/control/vouchers' && m === 'GET') return rpc(env, 'cf_admin_vouchers', caller, {});
+  if (path === '/api/control/vouchers' && m === 'POST') {
+    const b = await readBody(request);
+    const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 100) / 100 : null);
+    const code = typeof b.code === 'string' ? b.code.trim().toUpperCase() : '';
+    const amount = num(b.amount);
+    const cap = b.capPhp === undefined || b.capPhp === null ? null : num(b.capPhp);
+    const max = b.maxRedemptions === undefined || b.maxRedemptions === null ? null : b.maxRedemptions;
+    const expires = typeof b.expiresAt === 'string' && !Number.isNaN(Date.parse(b.expiresAt)) ? new Date(b.expiresAt).toISOString() : '';
+    if (!/^[A-Z0-9]{4,20}$/.test(code)) throw new ApiError(400, 'Code must be 4-20 letters or digits.', 'invalid');
+    if (b.kind !== 'fixed' && b.kind !== 'percent') throw new ApiError(400, 'Kind must be fixed or percent.', 'invalid');
+    if (amount === null || amount <= 0 || (b.kind === 'fixed' ? amount > 500 : amount > 100)) throw new ApiError(400, 'Amount is out of range.', 'invalid');
+    if (b.kind === 'percent' && (cap === null || cap <= 0 || cap > 1500)) throw new ApiError(400, 'A percent voucher needs a cap of up to PHP 1500.', 'invalid');
+    if (!expires) throw new ApiError(400, 'Expiry is required.', 'invalid');
+    if (max !== null && !(typeof max === 'number' && Number.isInteger(max) && max > 0 && max <= 100000)) throw new ApiError(400, 'Max redemptions must be a whole number.', 'invalid');
+    return rpc(env, 'cf_admin_voucher_create', caller, { p_code: code, p_kind: b.kind, p_amount: amount, p_cap: b.kind === 'percent' ? cap : null, p_expires: expires, p_max: max });
+  }
+  if (path === '/api/control/vouchers/off' && m === 'POST') {
+    const b = await readBody(request);
+    const code = typeof b.code === 'string' ? b.code.trim().toUpperCase() : '';
+    if (!/^[A-Z0-9]{4,20}$/.test(code)) throw new ApiError(400, 'Code must be 4-20 letters or digits.', 'invalid');
+    return rpc(env, 'cf_admin_voucher_off', caller, { p_code: code });
   }
   if (path === '/api/control/alerts' && m === 'GET') {
     return ((await rpc(env, 'cf_control_alerts', caller, {})) as Json[]).map((a) => ({

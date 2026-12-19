@@ -36,6 +36,7 @@ export default function ChargeSetup() {
   const [targetSoc, setTargetSoc] = useState('80');
   const [provider, setProvider] = useState<string | undefined>(usable[0]?.id);
   const [agree, setAgree] = useState(false);
+  const [voucher, setVoucher] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string>();
   const key = useRef(idempotencyKey());
@@ -86,6 +87,7 @@ export default function ChargeSetup() {
         body: {
           connectorId, limitPhp: limitAmount, provider: chosen?.id, idempotencyKey: key.current, returnUrl: `${APP_URL}/session/{sessionId}`,
           ...(tapCard ? { startMode: 'card', idTagId: tapCard.id } : {}),
+          ...(voucher.trim() ? { voucher: voucher.trim() } : {}),
         },
       });
       if (s.state === 'authorizing' && s.checkoutUrl) {
@@ -301,6 +303,14 @@ export default function ChargeSetup() {
             )}
           </span>
         </div>
+        {CHARGING_API_URL && user && user.role !== 'guest' && !offline && (
+          <label className="mt-3 flex flex-col gap-1 text-[13px] text-ax-muted">
+            Voucher code (optional)
+            <input value={voucher} onChange={(e) => setVoucher(e.target.value.toUpperCase())} maxLength={24} autoComplete="off" spellCheck={false}
+              className="num h-11 rounded-[12px] border border-ax-border bg-white px-3 text-[15px] text-ax-navy" aria-describedby="voucher-hint" />
+            <span id="voucher-hint" className="text-[12px]">Checked when you start. It lowers what you pay for the energy used, never the hold.</span>
+          </label>
+        )}
         <label className="mt-3 flex items-start gap-3 text-[13px] text-ax-muted">
           <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-0.5 h-5 w-5 accent-[#00BF80]" />
           <span>I've plugged in my vehicle and agree to the hold and the station's tariff{station.tariffs.some((t) => t.idleFeePerMin) ? ', including overstay fees' : ''}.</span>

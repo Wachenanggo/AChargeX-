@@ -14,7 +14,7 @@ export function receiptFigures(d: ReceiptData) {
   const ms = s.startedAt && s.stoppedAt ? new Date(s.stoppedAt).getTime() - new Date(s.startedAt).getTime() : 0;
   // Gateway payments are captured by a background job after the session ends ('authorized' until then).
   const settling = Boolean(d.payment?.gateway && d.payment.state === 'authorized');
-  const charged = d.payment?.capturedAmount ?? (settling ? (d.payment?.settleAmount ?? s.costPhp) : s.costPhp);
+  const charged = d.payment?.capturedAmount ?? (settling ? (d.payment?.settleAmount ?? s.costPhp - (s.discountPhp ?? 0)) : s.costPhp - (s.discountPhp ?? 0));
   const released = d.payment ? Math.max(0, d.payment.holdAmount - charged) : 0;
   const isDemo = Boolean(s.isSimulated || s.isDemoPayment || d.payment?.isDemo);
   const stopReason = s.stopReason === 'LimitReached' ? 'Limit reached' : s.stopReason === 'Remote' ? 'Stopped in app' : (s.stopReason ?? '—');
@@ -57,6 +57,7 @@ export function receiptText(d: ReceiptData): string {
   const rows: [string, string][] = [
     ['Total charged', formatPhp(f.charged)],
     ['Energy', `${kwh(s.energyWh)} kWh`],
+    ...(s.discountPhp ? ([['Voucher', `−${formatPhp(s.discountPhp)}`]] as [string, string][]) : []),
     ['Duration', duration(f.ms)],
     ['Rate', `${formatPhp(s.pricePerKwh)} per kWh`],
     ['Station', [d.station?.name, d.station?.city].filter(Boolean).join(', ') || '—'],

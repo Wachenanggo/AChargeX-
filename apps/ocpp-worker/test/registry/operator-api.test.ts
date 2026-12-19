@@ -213,3 +213,25 @@ describe('control API: card blocking', () => {
     expect((await post({ tag: 'FFFF9999', blocked: true, reason: 'reported stolen' })).status).toBe(404);
   });
 });
+
+describe('control API: vouchers', () => {
+  const post = (path: string, body: unknown) => api(path, { method: 'POST', body });
+  it('validates terms before calling SQL and passes a clean voucher through', async () => {
+    const ok = { code: 'fix10off', kind: 'fixed', amount: 10, expiresAt: '2030-01-01T00:00:00Z' };
+    expect((await post('/api/control/vouchers', { ...ok, code: 'a b' })).status).toBe(400);
+    expect((await post('/api/control/vouchers', { ...ok, amount: 900 })).status).toBe(400);
+    expect((await post('/api/control/vouchers', { ...ok, kind: 'percent', amount: 20 })).status).toBe(400); // no cap
+    expect((await post('/api/control/vouchers', { ...ok, expiresAt: 'soon' })).status).toBe(400);
+    expect((await post('/api/control/vouchers', { ...ok, maxRedemptions: 1.5 })).status).toBe(400);
+    sb('POST', rpcPath('cf_admin_voucher_create'), { code: 'FIX10OFF', active: true }, {
+      headers: asUser, body: (b) => withToken(b) && b.p_code === 'FIX10OFF' && b.p_kind === 'fixed' && b.p_amount === 10 && b.p_cap === null && b.p_max === null,
+    });
+    expect(await (await post('/api/control/vouchers', ok)).json()).toEqual({ code: 'FIX10OFF', active: true });
+    sb('POST', rpcPath('cf_admin_voucher_off'), { code: 'FIX10OFF', active: false }, { headers: asUser, body: (b) => b.p_code === 'FIX10OFF' });
+    expect((await post('/api/control/vouchers/off', { code: 'fix10off' })).status).toBe(200);
+  });
+  it('a non-admin gets the SQL refusal as 403', async () => {
+    sb('POST', rpcPath('cf_admin_vouchers'), sqlError('42501', 'administrators only'), { headers: asUser, status: 403 });
+    expect((await api('/api/control/vouchers')).status).toBe(403);
+  });
+});

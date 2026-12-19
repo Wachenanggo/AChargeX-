@@ -226,3 +226,13 @@ describe('fee through the payment backbone', () => {
     expect(report.errors).toEqual([]);
   });
 });
+
+describe('voucher on session start', () => {
+  it('only the code is sent; a malformed code is refused before the database', async () => {
+    expect((await api('/api/sessions', { method: 'POST', body: { connectorId: 'co-1', limitPhp: 100, provider: 'demo', idempotencyKey: 'vch-key-0001', voucher: '<script>' } })).status).toBe(400);
+    sb('POST', '/rest/v1/rpc/cf_session_create', { code: '22023', message: 'voucher has expired' }, { headers: asUser, status: 400, body: (b) => b.p_voucher === 'FIX10OFF' });
+    const r = await api('/api/sessions', { method: 'POST', body: { connectorId: 'co-1', limitPhp: 100, provider: 'demo', idempotencyKey: 'vch-key-0002', voucher: 'FIX10OFF' } });
+    expect(r.status).toBe(400);
+    expect(((await r.json()) as { error: string }).error).toContain('voucher has expired');
+  });
+});

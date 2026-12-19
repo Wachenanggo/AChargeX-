@@ -631,6 +631,66 @@ function CardBlock() {
   );
 }
 
+/** Create and switch off vouchers (cf_admin_voucher_*, 0016). The Worker backend only; the database validates everything. */
+function Vouchers() {
+  const q = useApi<{ id: string; code: string; kind: 'fixed' | 'percent'; amount: number; capPhp?: number; expiresAt: string; maxRedemptions?: number; active: boolean; redeemed: number }[]>('/api/control/vouchers');
+  const [f, setF] = useState({ code: '', kind: 'fixed' as 'fixed' | 'percent', amount: '', cap: '', days: '30', max: '' });
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string>();
+  const field = 'rounded-[10px] border border-ctl-line bg-ctl-bg px-3 py-2 text-white';
+  const create = async () => {
+    setBusy(true);
+    setErr(undefined);
+    try {
+      await api('/api/control/vouchers', {
+        method: 'POST',
+        body: {
+          code: f.code, kind: f.kind, amount: Number(f.amount), expiresAt: new Date(Date.now() + Number(f.days) * 86_400_000).toISOString(),
+          ...(f.kind === 'percent' ? { capPhp: Number(f.cap) } : {}), ...(f.max ? { maxRedemptions: Number(f.max) } : {}),
+        },
+      });
+      setF({ ...f, code: '', amount: '', cap: '', max: '' });
+      q.reload();
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const off = async (code: string) => {
+    await api('/api/control/vouchers/off', { method: 'POST', body: { code } }).catch((e) => setErr((e as Error).message));
+    q.reload();
+  };
+  const ok = /^[A-Za-z0-9]{4,20}$/.test(f.code) && Number(f.amount) > 0 && Number(f.days) >= 1 && (f.kind === 'fixed' || Number(f.cap) > 0);
+  return (
+    <Panel>
+      <h2 className="text-[14px] font-semibold text-white">Vouchers</h2>
+      <p className="mt-1 text-[12px] text-ctl-sub">A voucher lowers the energy cost at the end of a session; one use per driver. Fixed up to ₱500; percent needs a cap.</p>
+      <div className="mt-3 flex flex-wrap items-end gap-3 text-[12px]">
+        <label className="flex flex-col gap-1"><span className="text-ctl-sub">Code</span><input value={f.code} maxLength={20} onChange={(e) => setF({ ...f, code: e.target.value.toUpperCase() })} className={cx(field, 'num w-36')} /></label>
+        <label className="flex flex-col gap-1"><span className="text-ctl-sub">Kind</span>
+          <select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as 'fixed' | 'percent' })} className={field}><option value="fixed">Fixed ₱</option><option value="percent">Percent %</option></select></label>
+        <label className="flex flex-col gap-1"><span className="text-ctl-sub">{f.kind === 'fixed' ? 'Amount ₱' : 'Percent'}</span><input inputMode="decimal" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} className={cx(field, 'num w-20')} /></label>
+        {f.kind === 'percent' && <label className="flex flex-col gap-1"><span className="text-ctl-sub">Cap ₱</span><input inputMode="decimal" value={f.cap} onChange={(e) => setF({ ...f, cap: e.target.value })} className={cx(field, 'num w-20')} /></label>}
+        <label className="flex flex-col gap-1"><span className="text-ctl-sub">Valid days</span><input inputMode="numeric" value={f.days} onChange={(e) => setF({ ...f, days: e.target.value })} className={cx(field, 'num w-20')} /></label>
+        <label className="flex flex-col gap-1"><span className="text-ctl-sub">Max uses</span><input inputMode="numeric" value={f.max} placeholder="any" onChange={(e) => setF({ ...f, max: e.target.value })} className={cx(field, 'num w-20')} /></label>
+        <CtlButton tone="primary" disabled={!ok || busy} onClick={create}>Create voucher</CtlButton>
+      </div>
+      {err && <p className="mt-2 text-[12px] text-ax-deal">{err}</p>}
+      <ul className="mt-3 divide-y divide-ctl-line text-[12px]">
+        {(q.data ?? []).map((v) => (
+          <li key={v.id} className="flex flex-wrap items-center gap-3 py-2">
+            <span className="num font-semibold text-white">{v.code}</span>
+            <span className="text-ctl-sub">{v.kind === 'fixed' ? `₱${v.amount} off` : `${v.amount}% off, max ₱${v.capPhp}`} · until {dateTime(v.expiresAt)} · used {v.redeemed}{v.maxRedemptions ? `/${v.maxRedemptions}` : ''}</span>
+            <span className="flex-1" />
+            {v.active ? <CtlButton onClick={() => off(v.code)}>Switch off</CtlButton> : <CtlBadge tone="muted">off</CtlBadge>}
+          </li>
+        ))}
+      </ul>
+    </Panel>
+  );
+}
+
 export function Access() {
   const { mode, user } = useAuth();
   return (
@@ -667,6 +727,7 @@ export function Access() {
         </div>
       </Panel>
       {CONTROL_API_ON_WORKER && can(user?.role, 'admin:approve_stations') && <CardBlock />}
+      {CONTROL_API_ON_WORKER && can(user?.role, 'admin:approve_stations') && <Vouchers />}
       <Notice dark title="Assigning roles">
         {mode === 'demo'
           ? 'Demo mode: switch roles from Account → Demo mode in AChargeX Go.'

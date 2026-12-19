@@ -161,6 +161,8 @@ export interface ChargingSession {
   startMode?: 'card';
   /** Card mode: the card must be tapped before this time. */
   cardTapExpiresAt?: string;
+  /** What a voucher took off the energy cost (0016); the amount paid is costPhp − discountPhp. */
+  discountPhp?: number;
   isSimulated: boolean;
   /**
    * Paid with the DEMO method (no real money), also possible on a real charger

@@ -168,6 +168,9 @@ async function startSession(env: Env, request: Request, caller: Caller): Promise
   const returnTemplate = typeof body.returnUrl === 'string' && body.returnUrl.length <= 300 ? body.returnUrl : '';
   // "Tap my card" (migration 0013): wait for the driver's RFID card instead of sending RemoteStart.
   const cardId = body.startMode === 'card' ? (typeof body.idTagId === 'string' && UUID.test(body.idTagId) ? body.idTagId : null) : undefined;
+  // Voucher code (0016): only a code is sent; the database decides if it applies and what it is worth.
+  const voucher = typeof body.voucher === 'string' && body.voucher.trim() ? body.voucher.trim() : null;
+  if (voucher !== null && !/^[A-Za-z0-9 -]{4,24}$/.test(voucher)) throw new ApiError(400, 'That voucher code is not valid.', 'invalid');
   if (cardId === null) throw new ApiError(400, 'Choose a linked card to tap.', 'invalid');
   if (!connectorId) throw new ApiError(400, 'connectorId is required.', 'invalid');
   if (limitPhp === null) throw new ApiError(400, 'Charging limit must be between PHP 1 and PHP 1500.', 'invalid');
@@ -176,7 +179,7 @@ async function startSession(env: Env, request: Request, caller: Caller): Promise
   const r = (await rest(env, 'rpc/cf_session_create', {
     jwt: caller.jwt,
     method: 'POST',
-    body: { p_token: env.OCPP_LOOKUP_TOKEN, p_connector_id: connectorId, p_limit_php: limitPhp, p_provider: provider, p_idempotency_key: key },
+    body: { p_token: env.OCPP_LOOKUP_TOKEN, p_connector_id: connectorId, p_limit_php: limitPhp, p_provider: provider, p_idempotency_key: key, ...(voucher ? { p_voucher: voucher } : {}) },
   })) as Json;
 
   const sessionId = String(r.sessionId);

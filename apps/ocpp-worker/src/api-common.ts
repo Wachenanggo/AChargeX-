@@ -199,6 +199,7 @@ export function mapSession(r: Json): Json {
     isSimulated: Boolean(r.is_simulated),
     startMode: r.start_mode === 'card' ? 'card' : undefined,
     cardTapExpiresAt: r.start_mode === 'card' ? opt(r.card_tap_expires_at) : undefined,
+    discountPhp: Number(r.discount_php ?? 0) > 0 ? Number(r.discount_php) : undefined,
     isDemoPayment: r.payment ? Boolean((r.payment as Json).is_demo) : undefined,
     createdAt: r.created_at,
     error: opt(r.error),

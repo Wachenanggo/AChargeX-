@@ -400,6 +400,30 @@ check(r.data?.[0]?.state === 'cancelled', `charger answered → cancelled (${r.d
 r = await call('admin', 'GET', '/api/control/audit');
 check(r.data?.some((x) => x.action === 'reservation.cancelled') && r.data?.some((x) => x.action === 'reservation.active'), 'audit has the reservation events');
 
+// 12. Vouchers (migration 0016): admin creates, driver redeems at start, discount lowers the capture.
+r = await call('driver', 'POST', '/api/control/vouchers', { code: 'E2E10OFF', kind: 'fixed', amount: 10, expiresAt: new Date(Date.now() + 86_400_000).toISOString() });
+check(r.status === 403, `driver cannot create a voucher (${r.status})`);
+r = await call('admin', 'POST', '/api/control/vouchers', { code: 'E2E10OFF', kind: 'fixed', amount: 10, expiresAt: new Date(Date.now() + 86_400_000).toISOString(), maxRedemptions: 5 });
+check(r.status === 200 && r.data.code === 'E2E10OFF', `admin creates a voucher (${r.status})`);
+r = await call('driver', 'POST', '/api/sessions', { connectorId, limitPhp: 100, provider: 'demo', idempotencyKey: 'e2e-vch-0001', voucher: 'NOPE0000' });
+check(r.status === 400 && /voucher/.test(r.data?.error ?? ''), `unknown code refused (${r.status} ${r.data?.error})`);
+r = await call('driver', 'POST', '/api/sessions', { connectorId, limitPhp: 100, provider: 'demo', idempotencyKey: 'e2e-vch-0002', voucher: 'e2e10off' });
+const vs = r.data;
+check(r.status === 200 && vs.state === 'starting', `start with the voucher (${r.status} ${vs?.state})`);
+const vrs = await cp2.nextCall('RemoteStartTransaction');
+cp2.reply(vrs, { status: 'Accepted' });
+const vtx = await cp2.send('StartTransaction', { connectorId: 1, idTag: vrs[3].idTag, meterStart: 10000, timestamp: new Date().toISOString() });
+await cp2.send('StopTransaction', { transactionId: vtx[2].transactionId, meterStop: 12000, timestamp: new Date().toISOString(), reason: 'Local' });
+d = await detailOf(vs.id);
+check(d?.session?.costPhp === 48 && d.session.discountPhp === 10 && d.payment?.state === 'captured' && d.payment.capturedAmount === 38,
+  `2 kWh = ₱48, voucher −₱10, captured ₱38 (${d?.session?.costPhp} ${d?.session?.discountPhp} ${d?.payment?.capturedAmount})`);
+r = await call('driver', 'POST', '/api/sessions', { connectorId, limitPhp: 100, provider: 'demo', idempotencyKey: 'e2e-vch-0003', voucher: 'E2E10OFF' });
+check(r.status === 400 && /already used/.test(r.data?.error ?? ''), `one use per driver (${r.status} ${r.data?.error})`);
+r = await call('admin', 'GET', '/api/control/reconciliation');
+check(r.status === 200 && !r.data.some((x) => x.kind === 'capture_differs_from_cost' && x.sessionId === vs.id), 'reconciliation agrees with cost − discount');
+r = await call('admin', 'POST', '/api/control/vouchers/off', { code: 'E2E10OFF' });
+check(r.status === 200 && r.data.active === false, 'admin switches it off');
+
 cp2.close();
 if (process.env.E2E_STATE) {
   const { writeFileSync } = await import('node:fs');
