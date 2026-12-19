@@ -167,7 +167,8 @@ const card = (identity: string, password?: string) => ({ identity, url: `wss://c
 
 function ownerRoute(p: string, method: string, url: URL, body: any, send: (s: number, d: unknown) => Promise<void>) {
   if (p === '/api/stations' && method === 'GET' && url.searchParams.get('scope') === 'mine') return send(200, ownerStations());
-  if (p === '/api/network/sessions') return send(200, []);
+  if (p === '/api/network/sessions') return send(200, [{ id: 'ns-1', stationId: 'stn-e2e-live', connectorId: 'c1', chargerIdentity: '=CMD()', state: 'completed', limitPhp: 100, pricePerKwh: 20,
+    energyWh: 2500, powerW: 0, costPhp: 50, createdAt: '2026-12-18T16:30:00Z', startedAt: '2026-12-18T16:30:00Z', stoppedAt: '2026-12-18T17:00:00Z', isSimulated: true }]);
   if (p === '/api/stations' && method === 'POST') {
     draft = {
       ...testStation, id: 'stn-e2e-draft', name: body.name, address: body.address, city: body.city, listingStatus: 'draft', isDemo: false, testOnly: undefined, ownerId: OWNER,
@@ -533,6 +534,12 @@ async function setup(page: Page, as: 'driver' | 'owner' | 'admin' = 'driver') {
   }
   const ownerOnNode = nodeHits.filter((p) => /^\/api\/(stations|network|qr|owner)/.test(p));
   check(ownerOnNode.length === 0, `no owner call went to Node (node hits: ${[...new Set(nodeHits)].join(', ') || 'none'})`);
+  // downloadable session report (CSV, Manila time, formula-safe)
+  await op.goto(`${APP}/network/sessions`);
+  const [csvDl] = await Promise.all([op.waitForEvent('download'), op.getByRole('button', { name: 'Download CSV' }).click()]);
+  const csv = await (await import('node:fs/promises')).readFile((await csvDl.path())!, 'utf8');
+  check(/^\uFEFF"Started \(Asia\/Manila\)"/.test(csv) && csv.includes('"2026-12-19 00:30"') && csv.includes('"2.500","50.00","DEMO"'), 'owner CSV: Manila time, kWh, PHP, DEMO marked');
+  check(csv.includes(`"'=CMD()"`), 'owner CSV neutralises a formula-like value');
   check(errors.length === 0, `no page errors in the owner phase ${errors.join(' | ')}`);
 
   // ---------------- operator console (Control) on the Worker ----------------
