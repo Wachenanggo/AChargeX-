@@ -22,12 +22,12 @@ export default function NetworkSessions() {
           <table className="w-full min-w-[640px] text-left text-[13px]">
             <thead className="bg-ax-surface text-[11px] uppercase tracking-[1.2px] text-ax-muted">
               <tr>
-                <th className="px-4 py-3">Started</th>
-                <th className="px-4 py-3">Station</th>
-                <th className="px-4 py-3">Charger</th>
-                <th className="px-4 py-3">State</th>
-                <th className="px-4 py-3 text-right">Energy</th>
-                <th className="px-4 py-3 text-right">Amount</th>
+                <th scope="col" className="px-4 py-3">Started</th>
+                <th scope="col" className="px-4 py-3">Station</th>
+                <th scope="col" className="px-4 py-3">Charger</th>
+                <th scope="col" className="px-4 py-3">State</th>
+                <th scope="col" className="px-4 py-3 text-right">Energy</th>
+                <th scope="col" className="px-4 py-3 text-right">Amount</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-ax-border">
