@@ -2,7 +2,7 @@
 
 **Audited:** 2026-12-19  
 **Branch:** `migration/cloudflare`  
-**Status:** Source inventory complete; component adoption and visual consistency review still required.
+**Status:** Initial source audit complete; overlay focus behavior improved; broader form, table and page-level accessibility verification remains open.
 
 ## Foundations
 
@@ -64,7 +64,7 @@ Control has a separate dark-workspace primitive set in `apps/web/src/control/ui.
 1. **Semantic typography scale:** define a small set of named heading/body/label styles and migrate only repeated patterns; avoid a large token taxonomy.
 2. **Semantic state contract:** standardize available/busy/offline/reserved/fault and success/warning/error presentation across Go, Network and Control. Do not use color alone to communicate status.
 3. **Form consistency:** audit label, hint, error, disabled, required and focus behavior for Input/Select and any page-local fields.
-4. **Overlay accessibility:** inspect focus entry/return, Escape behavior, background inertness, screen-reader labeling and mobile viewport behavior for Sheet and ConfirmDialog.
+4. **Overlay accessibility:** `Sheet` now moves focus into the dialog, traps Tab/Shift+Tab, restores focus to the invoking element on close, retains Escape dismissal and exposes its visible heading through `aria-labelledby`. `ConfirmDialog` inherits this behavior. Still verify with keyboard and screen readers in a real browser; background inertness and nested-overlay behavior remain open.
 5. **Responsive tables:** Control tables use intentional minimum widths and horizontal scrolling; verify that the most important actions/columns remain discoverable on small screens.
 6. **One-off styles:** identify repeated arbitrary hex values, radii and spacing before promoting them to tokens.
 7. **Visual regression baseline:** capture and inspect Home, Find, Station Details, Charge Setup, Live Session, Network onboarding/management and Control at 320/390/768/1024/1440px plus iPad portrait/landscape.
@@ -77,4 +77,13 @@ Control has a separate dark-workspace primitive set in `apps/web/src/control/ui.
 4. Migrate page-local duplicates to shared primitives.
 5. Re-run typecheck, unit/Worker tests, build, browser E2E and viewport screenshots.
 
-No design-system code was changed by this audit. The goal is to avoid replacing working primitives or changing the brand direction without screenshot evidence.
+## Changes made
+
+- `apps/web/src/ui/index.tsx`: strengthened the shared `Sheet` overlay with focus entry, keyboard focus containment, focus restoration, and a heading-based accessible name. This also improves `ConfirmDialog`, which is built on `Sheet`.
+- No brand, layout, or color-token changes were made. Existing screenshot evidence is retained as the visual baseline.
+
+## Remaining verification
+
+- Run the full CI suite after the overlay change.
+- Verify keyboard-only operation and screen-reader announcements in a real browser; automated screenshot checks do not establish WCAG conformance.
+- Continue auditing page-local forms, responsive data tables, icon-only controls and status announcements before closing AX-UI-002.
