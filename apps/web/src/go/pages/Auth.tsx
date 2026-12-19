@@ -135,9 +135,9 @@ export function SignUp() {
   return (
     <AuthShell title="Create your account" sub="Charge at AChargeX stations across the Philippines." back="/signin">
       <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
-        <Input label="Full name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} leading={<UserRound className="h-4 w-4 text-ax-muted" />} />
-        <Input label="Email" type="email" autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} leading={<Mail className="h-4 w-4 text-ax-muted" />} />
-        <Input label="Password" type="password" autoComplete="new-password" hint="At least 8 characters" value={pw} onChange={(e) => setPw(e.target.value)} leading={<Lock className="h-4 w-4 text-ax-muted" />} />
+        <Input label="Full name" autoComplete="name" required value={name} onChange={(e) => setName(e.target.value)} leading={<UserRound className="h-4 w-4 text-ax-muted" />} />
+        <Input label="Email" type="email" autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} leading={<Mail className="h-4 w-4 text-ax-muted" />} required />
+        <Input label="Password" type="password" autoComplete="new-password" minLength={8} required hint="At least 8 characters" value={pw} onChange={(e) => setPw(e.target.value)} leading={<Lock className="h-4 w-4 text-ax-muted" />} />
         {err && <Notice tone="error">{err}</Notice>}
         <Button type="submit" size="lg" block loading={busy}>
           Create account
