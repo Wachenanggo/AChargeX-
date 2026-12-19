@@ -66,6 +66,9 @@ const inbox: any = {
   ],
 };
 const inboxBodies: any[] = [];
+let deletion: any = { status: 'none', blockers: [] };
+const deletionCompletes: string[] = [];
+const deletionRequests: any[] = [{ id: '99999999-aaaa-4bbb-8ccc-dddddddddddd', email: 'leaving@example.test', name: 'Leaving Driver', requestedAt: now, reason: 'moving', blockers: [] }];
 let payment: any = null;
 let gets = 0;
 const nodeHits: string[] = [];
@@ -109,6 +112,10 @@ async function cfRoute(route: Route) {
   }
   if (p === '/api/sessions' && method === 'GET') return send(200, session ? [{ ...session, isDemoPayment: true }] : []);
   if (p === '/api/payments') return send(200, payment ? [payment] : []);
+  if (p === '/api/account/deletion') {
+    if (method === 'POST') deletion = { status: body.action === 'request' ? 'requested' : 'cancelled', requestedAt: now, blockers: ['active_session'] };
+    return send(200, deletion);
+  }
   if (p === '/api/notifications' && method === 'GET') return send(200, { ...inbox, unread: inbox.items.filter((n: any) => !n.readAt).length });
   if (p === '/api/notifications/read' && method === 'POST') {
     inboxBodies.push(body);
@@ -200,6 +207,14 @@ let ctlCommand: any = null;
 let ctlPolls = 0;
 const ctlCharger = { id: 'chg-ctl', stationId: 'stn-e2e-live', ocppIdentity: CTL_ID, vendor: 'E2E', model: 'Scripted-1', ocppVersion: '1.6', isSimulated: false, connected: true, commissioned: true };
 function controlRoute(p: string, method: string, url: URL, body: any, send: (s: number, d: unknown) => Promise<void>) {
+  if (p === '/api/control/account-deletions') return send(200, deletionRequests);
+  const dm = p.match(/^\/api\/control\/account-deletions\/([^/]+)\/complete$/);
+  if (dm && method === 'POST') {
+    deletionCompletes.push(dm[1]);
+    deletionRequests.length = 0;
+    return send(200, { id: dm[1], status: 'completed' });
+  }
+  if (p === '/api/control/vouchers') return send(200, []);
   if (p === '/api/control/overview') return send(200, { stations: { total: 1, approved: 1, pending: 0 }, chargers: { total: 1, online: 1, simulated: 0 }, connectors: { available: 1, charging: 0, faulted: 0, offline: 0 }, sessions: { active: 0, completed: 0, energyKwh: 0 }, alerts: 0 });
   if (p === '/api/control/alerts' || p === '/api/control/sessions') return send(200, []);
   if (p === '/api/control/payments' && method === 'GET') return send(200, [ctlPayment]);
@@ -401,6 +416,13 @@ async function setup(page: Page, as: 'driver' | 'owner' | 'admin' = 'driver') {
   check(cfCalls.filter((c) => c.path.startsWith('/api/notifications')).every((c) => c.auth === `Bearer ${JWT}`), 'every inbox call carries the user token');
   check(!nodeHits.some((p) => p.startsWith('/api/notifications')), 'inbox never called the Node service');
 
+  // account deletion request (migration 0018)
+  await page.getByRole('button', { name: 'Request account deletion' }).click();
+  await page.getByRole('button', { name: 'Request deletion' }).click();
+  await page.getByText('Deletion requested').waitFor({ timeout: 5000 });
+  check(await page.getByText(/finish your active charging session/).isVisible(), 'deletion request shows what still blocks it');
+  check(cfCalls.some((c) => c.method === 'POST' && c.path === '/api/account/deletion' && c.body.action === 'request' && c.auth === `Bearer ${JWT}`), 'deletion request sent to the Worker with the user token');
+
   // draft legal pages (direct load = SPA refresh) and the sign-up link
   await page.goto(`${APP}/privacy`);
   await page.getByRole('heading', { name: 'Privacy notice' }).waitFor({ timeout: 10000 });
@@ -520,6 +542,14 @@ async function setup(page: Page, as: 'driver' | 'owner' | 'admin' = 'driver') {
   check(realtime.get(cp)?.token === ADMIN_JWT, 'console Realtime channel joined with the admin token');
 
   // Payments & reconciliation (migration 0012): new kinds, refunds column, two-step admin refund.
+  await cp.goto(`${APP}/control/access`);
+  await cp.getByText('leaving@example.test · Leaving Driver').waitFor({ timeout: 10000 });
+  await cp.getByRole('button', { name: 'Delete account' }).first().click();
+  check(deletionCompletes.length === 0, 'nothing deleted before the admin confirms');
+  await cp.waitForTimeout(400);
+  await cp.getByRole('dialog').getByRole('button', { name: 'Delete account' }).click();
+  await cp.getByText(/Account leaving@example.test deleted/).waitFor({ timeout: 5000 });
+  check(deletionCompletes.length === 1 && deletionCompletes[0] === '99999999-aaaa-4bbb-8ccc-dddddddddddd', 'admin completes the deletion once, after confirming');
   await cp.goto(`${APP}/control/payments`);
   await cp.getByText('Settlement retrying').waitFor({ timeout: 10000 });
   check(await cp.getByText('Paid after failure').isVisible(), 'reconciliation shows the new kinds (settlement retrying, paid after failure)');

@@ -278,3 +278,14 @@ describe('customer API: notification inbox (migration 0017)', () => {
     expect((await api('/api/notifications/preferences', { method: 'POST', body: { email: 'yes' } })).status).toBe(400);
   });
 });
+
+describe('customer API: account deletion request (0018)', () => {
+  it('needs sign-in, validates, and passes the action with the user token only', async () => {
+    expect((await api('/api/account/deletion', { auth: false })).status).toBe(401);
+    expect((await api('/api/account/deletion', { method: 'POST', body: { action: 'complete' } })).status).toBe(400);
+    sb('POST', '/rest/v1/rpc/cf_account_deletion', { status: 'requested', blockers: [] }, { headers: asUser, body: (b) => b.p_action === 'request' && b.p_reason === 'bye' && !('p_token' in b) });
+    expect(await (await api('/api/account/deletion', { method: 'POST', body: { action: 'request', reason: 'bye' } })).json()).toEqual({ status: 'requested', blockers: [] });
+    sb('POST', '/rest/v1/rpc/cf_account_deletion', { status: 'none', blockers: [] }, { headers: asUser, body: (b) => b.p_action === 'status' });
+    expect((await api('/api/account/deletion')).status).toBe(200);
+  });
+});

@@ -235,3 +235,17 @@ describe('control API: vouchers', () => {
     expect((await api('/api/control/vouchers')).status).toBe(403);
   });
 });
+
+describe('control API: account deletions (0018)', () => {
+  const REQ = '88888888-9999-4aaa-8bbb-cccccccccccc';
+  it('lists and completes with the admin token; bad ids never reach SQL; refusals mapped', async () => {
+    sb('POST', rpcPath('cf_admin_account_deletions'), [], { headers: asUser, body: withToken });
+    expect(await (await api('/api/control/account-deletions')).json()).toEqual([]);
+    expect((await api('/api/control/account-deletions/nope/complete', { method: 'POST' })).status).toBe(404);
+    sb('POST', rpcPath('cf_admin_account_delete_complete'), { id: REQ, status: 'completed' }, { headers: asUser, body: (b) => withToken(b) && b.p_request === REQ });
+    expect((await api(`/api/control/account-deletions/${REQ}/complete`, { method: 'POST' })).status).toBe(200);
+    sb('POST', rpcPath('cf_admin_account_delete_complete'), sqlError('55000', 'cannot delete yet: active_session'), { headers: asUser, status: 400 });
+    const r = await api(`/api/control/account-deletions/${REQ}/complete`, { method: 'POST' });
+    expect(r.status).toBe(409);
+  });
+});

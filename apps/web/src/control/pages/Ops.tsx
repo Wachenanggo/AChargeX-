@@ -631,6 +631,58 @@ function CardBlock() {
   );
 }
 
+const BLOCKER_LABEL: Record<string, string> = { active_session: 'active charging session', active_reservation: 'open reservation', owns_stations: 'still owns stations (suspend or transfer them first)' };
+
+/** Account deletion requests (0018): admin completes; personal data removed, financial records kept. */
+function AccountDeletions() {
+  const q = useApi<{ id: string; email: string; name: string | null; requestedAt: string; reason: string | null; blockers: string[] }[]>('/api/control/account-deletions');
+  const [confirm, setConfirm] = useState<{ id: string; email: string }>();
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string }>();
+  const complete = async () => {
+    if (!confirm) return;
+    setBusy(true);
+    setMsg(undefined);
+    try {
+      await api(`/api/control/account-deletions/${confirm.id}/complete`, { method: 'POST' });
+      setMsg({ ok: true, text: `Account ${confirm.email} deleted. Sessions and payments are kept without the name.` });
+      q.reload();
+    } catch (e) {
+      setMsg({ ok: false, text: (e as Error).message });
+    } finally {
+      setBusy(false);
+      setConfirm(undefined);
+    }
+  };
+  return (
+    <Panel>
+      <h2 className="text-[14px] font-semibold text-white">Account deletion requests</h2>
+      <p className="mt-1 text-[12px] text-ctl-sub">Completing removes name, email, vehicles, cards and notifications and blocks sign-in. Charging and payment records are kept for accounting.</p>
+      {q.error && <p className="mt-2 text-[12px] text-ax-deal">{q.error.message}</p>}
+      {q.data && q.data.length === 0 && <p className="mt-2 text-[12px] text-ctl-sub">No open requests.</p>}
+      {q.data && q.data.length > 0 && (
+        <ul className="mt-3 divide-y divide-ctl-line text-[12px]">
+          {q.data.map((d) => (
+            <li key={d.id} className="flex flex-wrap items-center gap-3 py-2">
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold text-white">{d.email}{d.name ? ` · ${d.name}` : ''}</p>
+                <p className="text-ctl-sub">Requested {dateTime(d.requestedAt)}{d.reason ? ` · “${d.reason}”` : ''}</p>
+                {d.blockers.length > 0 && <p className="text-ax-deal">Cannot delete yet: {d.blockers.map((b) => BLOCKER_LABEL[b] ?? b).join(', ')}</p>}
+              </div>
+              <CtlButton tone="danger" disabled={d.blockers.length > 0 || busy} onClick={() => setConfirm({ id: d.id, email: d.email })}>
+                Delete account
+              </CtlButton>
+            </li>
+          ))}
+        </ul>
+      )}
+      {msg && <p className={cx('mt-2 text-[12px]', msg.ok ? 'text-ax-green' : 'text-ax-deal')}>{msg.text}</p>}
+      <ConfirmDialog dark danger open={!!confirm} busy={busy} title="Delete this account?" confirmLabel="Delete account"
+        body={`${confirm?.email ?? ''}: personal data is removed and cannot be restored.`} onConfirm={complete} onCancel={() => setConfirm(undefined)} />
+    </Panel>
+  );
+}
+
 /** Create and switch off vouchers (cf_admin_voucher_*, 0016). The Worker backend only; the database validates everything. */
 function Vouchers() {
   const q = useApi<{ id: string; code: string; kind: 'fixed' | 'percent'; amount: number; capPhp?: number; expiresAt: string; maxRedemptions?: number; active: boolean; redeemed: number }[]>('/api/control/vouchers');
@@ -728,6 +780,7 @@ export function Access() {
       </Panel>
       {CONTROL_API_ON_WORKER && can(user?.role, 'admin:approve_stations') && <CardBlock />}
       {CONTROL_API_ON_WORKER && can(user?.role, 'admin:approve_stations') && <Vouchers />}
+      {CONTROL_API_ON_WORKER && can(user?.role, 'admin:approve_stations') && <AccountDeletions />}
       <Notice dark title="Assigning roles">
         {mode === 'demo'
           ? 'Demo mode: switch roles from Account → Demo mode in AChargeX Go.'

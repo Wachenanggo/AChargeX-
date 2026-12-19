@@ -11,6 +11,7 @@ import { cx } from '../../lib/format';
 import { CHARGING_API_URL } from '../../lib/config';
 import { RfidCards } from '../RfidCards';
 import { NotificationsPanel } from '../NotificationsPanel';
+import { AccountDeletion } from '../AccountDeletion';
 
 const DEMO_ROLES: Role[] = ['driver', 'owner', 'operator', 'admin'];
 const STAFF: Role[] = ['owner', 'operator', 'admin', 'super_admin'];
@@ -48,6 +49,7 @@ export default function Account() {
 
       {/* Notification inbox exists on the Cloudflare backend only (migration 0017). */}
       {CHARGING_API_URL && user && user.role !== 'guest' && !offline && <NotificationsPanel />}
+      {CHARGING_API_URL && user && user.role !== 'guest' && !user.isDemo && !offline && <AccountDeletion />}
 
       {mode === 'demo' && (
         <>

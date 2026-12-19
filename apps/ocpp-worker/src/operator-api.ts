@@ -12,6 +12,8 @@
  *   GET  /api/control/payments                      (admin) with refunds and the refundable amount
  *   POST /api/control/payments/:id/refund           (admin) { amount, reason, idempotencyKey } (0012)
  *   POST /api/control/id-tags/block                 (admin) { tag, blocked, reason } (0014)
+ *   GET  /api/control/account-deletions             (admin) open deletion requests (0018)
+ *   POST /api/control/account-deletions/:id/complete (admin) remove personal data, keep financial records
  *   GET/POST /api/control/vouchers, POST /api/control/vouchers/off   (admin) (0016)
  *   GET  /api/control/alerts
  *   POST /api/control/alerts/:id/ack
@@ -161,6 +163,8 @@ async function chargerDetail(env: Env, caller: Caller, identity: string): Promis
 }
 
 /** Returns undefined when the path is not a Control route. */
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function operatorRoute(request: Request, env: Env, path: string): Promise<unknown> {
   const m = request.method;
   const url = new URL(request.url);
@@ -210,6 +214,12 @@ export async function operatorRoute(request: Request, env: Env, path: string): P
     if (typeof b.blocked !== 'boolean') throw new ApiError(400, 'blocked must be true or false.', 'invalid');
     if (reason.length < 3 || reason.length > 200) throw new ApiError(400, 'A reason (3-200 characters) is required.', 'invalid');
     return rpc(env, 'cf_admin_id_tag_block', caller, { p_tag: tag, p_blocked: b.blocked, p_reason: reason });
+  }
+  if (path === '/api/control/account-deletions' && m === 'GET') return rpc(env, 'cf_admin_account_deletions', caller, {});
+  const del = path.match(/^\/api\/control\/account-deletions\/([^/]+)\/complete$/);
+  if (del && m === 'POST') {
+    if (!UUID_RE.test(del[1])) throw new ApiError(404, 'Request not found.', 'not_found');
+    return rpc(env, 'cf_admin_account_delete_complete', caller, { p_request: del[1] });
   }
   if (path === '/api/control/vouchers' && m === 'GET') return rpc(env, 'cf_admin_vouchers', caller, {});
   if (path === '/api/control/vouchers' && m === 'POST') {

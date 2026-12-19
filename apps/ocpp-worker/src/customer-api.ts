@@ -361,6 +361,15 @@ async function route(request: Request, env: Env, path: string): Promise<unknown>
     if (typeof b.email !== 'boolean') throw new ApiError(400, 'email must be true or false.', 'bad_request');
     return rest(env, 'rpc/cf_notification_prefs_set', { jwt: c.jwt, method: 'POST', body: { p_email: b.email } });
   }
+  // Account deletion request (migration 0018); an administrator completes it.
+  if (path === '/api/account/deletion' && (m === 'GET' || m === 'POST')) {
+    const c = requireCaller(request);
+    if (m === 'GET') return rest(env, 'rpc/cf_account_deletion', { jwt: c.jwt, method: 'POST', body: { p_action: 'status' } });
+    const b = (await readJsonBody(request, 1024)) as { action?: unknown; reason?: unknown };
+    if (b.action !== 'request' && b.action !== 'cancel') throw new ApiError(400, 'action must be request or cancel.', 'bad_request');
+    if (b.reason !== undefined && (typeof b.reason !== 'string' || b.reason.length > 300)) throw new ApiError(400, 'reason must be text up to 300 characters.', 'bad_request');
+    return rest(env, 'rpc/cf_account_deletion', { jwt: c.jwt, method: 'POST', body: { p_action: b.action, p_reason: b.reason ?? null } });
+  }
   // RFID cards (migration 0013): Worker token + the caller's JWT; RLS lets a driver read only their own.
   if (path === '/api/id-tags' && (m === 'GET' || m === 'POST')) {
     const c = requireCaller(request);
