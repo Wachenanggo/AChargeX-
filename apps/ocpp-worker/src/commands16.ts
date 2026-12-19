@@ -10,7 +10,7 @@
  */
 import { OcppError, type CommandStatus } from '@achargex/shared';
 
-export const OPERATOR_COMMANDS = ['reset', 'unlock', 'getConfig', 'setConfig'] as const;
+export const OPERATOR_COMMANDS = ['reset', 'unlock', 'getConfig', 'setConfig', 'availability'] as const;
 export type OperatorCommand = (typeof OPERATOR_COMMANDS)[number];
 
 export interface CommandRecord {
@@ -56,6 +56,14 @@ export function buildCall16(command: OperatorCommand, params: Record<string, unk
       if (typeof value !== 'string' || value.length > MAX_VALUE) throw new OcppError('PropertyConstraintViolation', `value must be a string of at most ${MAX_VALUE} characters`);
       return { action: 'ChangeConfiguration', payload: { key, value } };
     }
+    case 'availability': {
+      const { connectorId, type } = params;
+      if (typeof connectorId !== 'number' || !Number.isInteger(connectorId) || connectorId < 0 || connectorId > 99) {
+        throw new OcppError('PropertyConstraintViolation', 'connectorId must be an integer from 0 (whole charger) to 99');
+      }
+      if (type !== 'Operative' && type !== 'Inoperative') throw new OcppError('PropertyConstraintViolation', 'type must be Operative or Inoperative');
+      return { action: 'ChangeAvailability', payload: { connectorId, type } };
+    }
   }
 }
 
@@ -73,7 +81,8 @@ export function resultStatus16(command: OperatorCommand, payload: Record<string,
     return { status: 'Accepted', detail: { configurationKey: keys, unknownKey, truncated: list.length > MAX_CONFIG_KEYS } };
   }
   const s = typeof payload.status === 'string' ? payload.status : '';
-  const ok = s === 'Accepted' || (command === 'unlock' && s === 'Unlocked') || (command === 'setConfig' && s === 'RebootRequired');
+  // ChangeAvailability "Scheduled": the charger accepted and applies it after the running transaction.
+  const ok = s === 'Accepted' || (command === 'unlock' && s === 'Unlocked') || (command === 'setConfig' && s === 'RebootRequired') || (command === 'availability' && s === 'Scheduled');
   const status: CommandStatus = ok ? 'Accepted' : s === 'NotSupported' ? 'NotSupported' : 'Rejected';
   return { status, detail: { charger: s || 'no status' } };
 }

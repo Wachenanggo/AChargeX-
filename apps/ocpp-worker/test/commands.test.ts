@@ -156,3 +156,18 @@ describe('command mapping matches the Node reference', () => {
     expect(g.truncated).toBe(true);
   });
 });
+
+describe('availability (ChangeAvailability)', () => {
+  it('builds the CALL and refuses bad parameters', () => {
+    expect(buildCall16('availability', { connectorId: 0, type: 'Inoperative' })).toEqual({ action: 'ChangeAvailability', payload: { connectorId: 0, type: 'Inoperative' } });
+    expect(() => buildCall16('availability', { connectorId: -1, type: 'Operative' })).toThrow();
+    expect(() => buildCall16('availability', { connectorId: 1, type: 'Broken' })).toThrow();
+    expect(() => buildCall16('availability', { type: 'Operative' })).toThrow();
+  });
+  it('Accepted and Scheduled count as accepted (charger word kept); Rejected stays Rejected', () => {
+    expect(resultStatus16('availability', { status: 'Accepted' })).toEqual({ status: 'Accepted', detail: { charger: 'Accepted' } });
+    expect(resultStatus16('availability', { status: 'Scheduled' })).toEqual({ status: 'Accepted', detail: { charger: 'Scheduled' } });
+    expect(resultStatus16('availability', { status: 'Rejected' }).status).toBe('Rejected');
+    expect(resultStatus16('reset', { status: 'Scheduled' }).status).toBe('Rejected');
+  });
+});

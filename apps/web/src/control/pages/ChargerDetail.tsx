@@ -170,6 +170,17 @@ export default function ChargerDetail() {
                   <Download className="h-3.5 w-3.5" /> Get configuration
                 </CtlButton>
               )}
+              {/* ChangeAvailability exists on the Worker backend only (migration 0021). */}
+              {CONTROL_API_ON_WORKER && canCmd && (
+                <>
+                  <CtlButton disabled={!online || busy} onClick={() => setConfirm({ command: 'availability', params: { connectorId: 0, type: 'Inoperative' }, title: 'Take charger out of service?', body: 'Sends ChangeAvailability (Inoperative). New sessions are refused; a running session finishes first if the charger answers "Scheduled".', danger: true })}>
+                    Out of service
+                  </CtlButton>
+                  <CtlButton disabled={!online || busy} onClick={() => setConfirm({ command: 'availability', params: { connectorId: 0, type: 'Operative' }, title: 'Return charger to service?', body: 'Sends ChangeAvailability (Operative). The charger reports its connectors available again.' })}>
+                    Return to service
+                  </CtlButton>
+                </>
+              )}
               {canCfg && (
                 <CtlButton disabled={!online || busy} onClick={() => setCfgOpen(true)}>
                   <Settings2 className="h-3.5 w-3.5" /> Change configuration
@@ -188,6 +199,7 @@ export default function ChargerDetail() {
                   </CtlBadge>
                   <span className="text-ctl-sub">{timeAgo(c.issuedAt)}</span>
                   {c.status === 'pending' && <span className="text-ctl-sub">· {c.command === 'stopSession' ? 'awaiting the charger to end the session' : 'awaiting charger CALLRESULT'}</span>}
+                  {c.status === 'Accepted' && (c.detail as { charger?: string } | null)?.charger === 'Scheduled' && <span className="text-ctl-sub">· scheduled: applies after the running session</span>}
                   {c.status !== 'pending' && c.status !== 'Accepted' && detailMessage(c.detail) && <span className="text-ctl-sub">· {detailMessage(c.detail)}</span>}
                 </li>
               ))}

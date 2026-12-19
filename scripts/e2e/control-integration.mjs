@@ -181,6 +181,16 @@ check(cmd?.status === 'Accepted' && !!cmd.completedAt, `reset Accepted from the 
 r = await call('admin', 'POST', `/api/control/chargers/${identity}/commands`, { id: resetId, command: 'reset', params: { kind: 'soft' } });
 check(r.status === 200 && r.data.status === 'Accepted' && !(await cp.nextCall('Reset', 800)), 'retrying the same command id sends nothing again');
 
+// ChangeAvailability (0021): operators may take a charger out of service; "Scheduled" is kept.
+const avlId = randomUUID();
+r = await call('operator', 'POST', `/api/control/chargers/${identity}/commands`, { id: avlId, command: 'availability', params: { connectorId: 0, type: 'Inoperative' } });
+check(r.status === 200 && r.data.status === 'pending', `operator availability command pending (${r.status} ${r.data?.status})`);
+const avlCall = await cp.nextCall('ChangeAvailability');
+check(!!avlCall && avlCall[3].connectorId === 0 && avlCall[3].type === 'Inoperative', 'charger received ChangeAvailability {0, Inoperative}');
+cp.reply(avlCall, { status: 'Scheduled' });
+cmd = await waitCommand('operator', avlId);
+check(cmd?.status === 'Accepted' && cmd.detail?.charger === 'Scheduled', `Scheduled recorded as accepted with the charger's word (${cmd?.status} ${JSON.stringify(cmd?.detail)})`);
+
 const cfgId = randomUUID();
 r = await call('admin', 'POST', `/api/control/chargers/${identity}/commands`, { id: cfgId, command: 'setConfig', params: { key: 'HeartbeatInterval', value: '120' } });
 const cfgCall = await cp.nextCall('ChangeConfiguration');
