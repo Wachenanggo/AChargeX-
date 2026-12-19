@@ -84,11 +84,11 @@ export default function Overview() {
               <table className="w-full min-w-[560px] text-[13px]">
                 <thead>
                   <tr className="border-b border-ctl-line">
-                    <th className={th}>Charger</th>
-                    <th className={th}>State</th>
-                    <th className={cx(th, 'text-right')}>Power</th>
-                    <th className={cx(th, 'text-right')}>Energy</th>
-                    <th className={cx(th, 'text-right')}>Cost / limit</th>
+                    <th scope="col" className={th}>Charger</th>
+                    <th scope="col" className={th}>State</th>
+                    <th scope="col" className={cx(th, 'text-right')}>Power</th>
+                    <th scope="col" className={cx(th, 'text-right')}>Energy</th>
+                    <th scope="col" className={cx(th, 'text-right')}>Cost / limit</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-ctl-line">
