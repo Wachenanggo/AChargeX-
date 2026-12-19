@@ -15,6 +15,7 @@ import Garage from './go/pages/Garage';
 import Wallet from './go/pages/Wallet';
 import Scan, { QrResolve } from './go/pages/Scan';
 import Account from './go/pages/Account';
+import { PrivacyPage, TermsPage } from './legal/LegalPages';
 import { Spinner, Notice, Button } from './ui';
 
 const Find = lazy(() => import('./go/pages/Find'));
@@ -76,6 +77,8 @@ export default function App() {
             <Route path="/signin" element={<SignIn />} />
             <Route path="/signup" element={<SignUp />} />
             <Route path="/reset" element={<ResetPassword />} />
+            <Route path="/privacy" element={<PrivacyPage />} />
+            <Route path="/terms" element={<TermsPage />} />
             <Route
               path="/session/:id"
               element={

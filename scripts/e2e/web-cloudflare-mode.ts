@@ -401,6 +401,14 @@ async function setup(page: Page, as: 'driver' | 'owner' | 'admin' = 'driver') {
   check(cfCalls.filter((c) => c.path.startsWith('/api/notifications')).every((c) => c.auth === `Bearer ${JWT}`), 'every inbox call carries the user token');
   check(!nodeHits.some((p) => p.startsWith('/api/notifications')), 'inbox never called the Node service');
 
+  // draft legal pages (direct load = SPA refresh) and the sign-up link
+  await page.goto(`${APP}/privacy`);
+  await page.getByRole('heading', { name: 'Privacy notice' }).waitFor({ timeout: 10000 });
+  check(await page.getByText('Draft — pending legal review').isVisible(), 'privacy notice loads directly and shows the not-in-force banner');
+  await page.getByRole('link', { name: 'terms of use' }).click();
+  await page.getByRole('heading', { name: 'Terms of use' }).waitFor({ timeout: 10000 });
+  check(await page.getByText('Draft — pending legal review').isVisible(), 'terms page reachable from the privacy notice, banner shown');
+
   // honest offline status for a real station
   await page.goto(`${APP}/station/st-real-1?connector=co-r1`);
   await page.getByText('Real station (charger offline)').first().waitFor({ timeout: 10000 });

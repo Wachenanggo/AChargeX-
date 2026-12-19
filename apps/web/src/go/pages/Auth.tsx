@@ -142,7 +142,7 @@ export function SignUp() {
         <Button type="submit" size="lg" block loading={busy}>
           Create account
         </Button>
-        <p className="text-center text-[12px] leading-relaxed text-ax-muted">By creating an account you agree to the AChargeX terms and privacy policy.</p>
+        <p className="text-center text-[12px] leading-relaxed text-ax-muted">By creating an account you agree to the AChargeX <Link className="underline" to="/terms">terms of use</Link> and <Link className="underline" to="/privacy">privacy notice</Link>.</p>
       </form>
     </AuthShell>
   );

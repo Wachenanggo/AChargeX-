@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { LogOut, Building2, Gauge, Headset, ChevronRight, History, FlaskConical, Mail, Phone, KeyRound, Lock } from 'lucide-react';
+import { LogOut, Building2, Gauge, Headset, ChevronRight, History, FlaskConical, Mail, Phone, KeyRound, Lock, FileText } from 'lucide-react';
 import { can, ROLE_LABEL, type Role } from '@achargex/shared';
 import { Button, Card, DemoBadge, Notice, SectionTitle, ButtonLink, Input } from '../../ui';
 import { api, getDemoStaffToken, setDemoStaffToken } from '../../lib/api';
@@ -75,6 +75,8 @@ export default function Account() {
         <div className="flex items-center gap-3 p-4 text-[13px] text-ax-muted">
           <Headset className="h-5 w-5" /> Service: {offline ? 'unreachable (preview mode)' : config?.demoMode ? 'demo mode · simulator' : 'live'}
         </div>
+        <Row to="/privacy" icon={<FileText className="h-5 w-5" />} label="Privacy notice" sub="Draft, pending legal review" />
+        <Row to="/terms" icon={<FileText className="h-5 w-5" />} label="Terms of use" sub="Draft, pending legal review" />
       </Card>
 
       {mode === 'demo' && (

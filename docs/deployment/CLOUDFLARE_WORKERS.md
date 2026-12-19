@@ -323,3 +323,25 @@ To use the service key instead: `npx wrangler secret put SUPABASE_SERVICE_ROLE_K
   Security review: `docs/security/CLOUDFLARE_SECURITY_REVIEW.md`.
 - Hibernation and eviction were not exercised by the tests. The tests check that state is
   persisted in DO storage, not a real eviction.
+
+### Notifications (migration 0017, 2026-12-19; not live)
+
+The database queues notifications (`public.notifications`); the Worker's 5-minute cron sends them
+when `NOTIFICATION_JOBS=true`. Code: `apps/ocpp-worker/src/notifications.ts`.
+
+| Setting | Where | Value |
+|---|---|---|
+| `NOTIFICATION_JOBS` | `wrangler.jsonc` var | `false` until 0017 is applied live |
+| `EMAIL_PROVIDER` | var | `log` (default: logs domain + subject, sends nothing) or `resend` |
+| `RESEND_API_KEY` | `wrangler secret put RESEND_API_KEY` | from resend.com, restricted to sending |
+| `EMAIL_FROM` | `wrangler secret put EMAIL_FROM` (or var) | e.g. `AChargeX <no-reply@mail.your-domain.ph>`, on a domain verified in Resend (SPF/DKIM DNS records) |
+
+Activation (each step needs the maintainer): apply 0017 → deploy with `NOTIFICATION_JOBS=true`,
+`EMAIL_PROVIDER=log` and watch `notification.log` lines in Workers logs → verify a sender domain →
+set the two secrets and `EMAIL_PROVIDER=resend`. With `resend` but a missing key or sender, rows
+stay queued and retry ("email provider not configured"); nothing is marked sent.
+
+Troubleshooting: `select status, attempts, last_error from public.notifications order by created_at desc limit 20;`
+`failed` with "no valid email address" or a 4xx means retrying will not help; `queued` with a
+growing `attempts` means the provider or network is failing (backoff 5 min doubling, up to 12 h, 6 tries).
+Supabase Auth sends sign-up confirmation and password-reset emails itself (configure SMTP in the Supabase dashboard).
