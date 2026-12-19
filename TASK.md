@@ -147,11 +147,13 @@
 - **Done when:** route map, dependency map, current screenshot baseline, known gaps and exact files are recorded.
 
 ### AX-UI-002 — Milestone 2: design system audit
-- **Status:** Not started
+- **Status:** Source audit documented; implementation and visual review pending
 - **Priority:** P1
-- Audit existing `ax-*` / `ctl-*` tokens and shared UI primitives; extend only where gaps are proven.
-- Establish typography, spacing, surfaces, controls, dialogs, sheets and responsive behavior.
-- **Done when:** tokens/primitives are documented and used by actual product routes.
+- [x] Inventory existing `ax-*` / `ctl-*` tokens, typography, layout rules and shared UI primitives in `docs/architecture/DESIGN_SYSTEM_AUDIT.md`.
+- [ ] Capture current screenshots before changing visual primitives.
+- [ ] Audit form states, overlay accessibility, semantic status use, repeated one-off styles and responsive tables.
+- [ ] Add/migrate only the semantic tokens and shared primitives proven necessary by the audit.
+- **Done when:** tokens/primitives are documented, accessible, and used consistently by actual product routes with screenshot evidence.
 
 ### AX-GO-001 — Milestone 3: driver mobile UI
 - **Status:** Not started
