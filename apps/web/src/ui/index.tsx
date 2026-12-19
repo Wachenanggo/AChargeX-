@@ -409,7 +409,21 @@ export function Segmented<T extends string>({ value, options, onChange, label, d
           type="button"
           role="radio"
           aria-checked={value === o.value}
+          tabIndex={value === o.value ? 0 : -1}
           onClick={() => onChange(o.value)}
+          onKeyDown={(event) => {
+            const keys = ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp', 'Home', 'End'];
+            if (!keys.includes(event.key)) return;
+            event.preventDefault();
+            const buttons = Array.from(event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="radio"]') ?? []);
+            const current = buttons.indexOf(event.currentTarget);
+            const next = event.key === 'Home' ? 0
+              : event.key === 'End' ? buttons.length - 1
+              : (current + (event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length;
+            buttons[next]?.focus();
+            const option = options[next];
+            if (option) onChange(option.value);
+          }}
           className={cx(
             'inline-flex h-9 items-center gap-1.5 rounded-[10px] px-3 text-[13px] font-semibold transition-colors',
             value === o.value ? (dark ? 'bg-ax-green text-ax-navy' : 'bg-ax-navy text-white') : dark ? 'text-ctl-sub hover:text-white' : 'text-ax-muted hover:text-ax-navy',
