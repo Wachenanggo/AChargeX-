@@ -1,4 +1,7 @@
-# AChargeX — supervised pilot "ready to go" (always-on Docker host + Supabase + GitHub Pages)
+# AChargeX — historical supervised-pilot plan (superseded)
+
+> **Superseded on 2026-12-19.** This document records an earlier Oracle/Northflank + Node CSMS deployment proposal. The active direction is the free-first Cloudflare Pages + Workers/Durable Objects + Supabase migration on `migration/cloudflare`, with the Node CSMS retained as fallback. Do not follow the Oracle/Northflank steps below as the current deployment plan. Use `docs/deployment/CLOUDFLARE_WORKERS.md`, `docs/deployment/FREE_FIRST_DEPLOYMENT.md`, `docs/cloudflare-ocpp-migration.md` and `TASK.md` for current status. Production routing, live payment activation and DNS changes still require explicit approval.
+
 
 **Host choice:** the code work below is the same on any always-on host, because it uses the same Docker image. I'll write deploy steps for both:
 - **Northflank** free Developer Sandbox: builds from GitHub, has automatic HTTPS, supports WebSockets and lists a Singapore region. It's easier from an iPad. Whether the free tier includes Singapore, and its CPU/RAM limits, is still unconfirmed.
