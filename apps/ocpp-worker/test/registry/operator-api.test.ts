@@ -191,3 +191,25 @@ describe('control API: reads', () => {
     expect((await api('/api/control/alerts/not-a-uuid/ack', { method: 'POST' })).status).toBe(404);
   });
 });
+
+describe('control API: card blocking', () => {
+  const post = (body: unknown) => api('/api/control/id-tags/block', { method: 'POST', body });
+  it('validates before calling SQL, and passes the admin block through', async () => {
+    expect((await post({ tag: '04<x>', blocked: true, reason: 'reported stolen' })).status).toBe(400);
+    expect((await post({ tag: '04AD0001', blocked: 'yes', reason: 'reported stolen' })).status).toBe(400);
+    expect((await post({ tag: '04AD0001', blocked: true, reason: 'x' })).status).toBe(400);
+    sb('POST', rpcPath('cf_admin_id_tag_block'), { id: 'c1', cardEnding: '0001', status: 'blocked', adminBlocked: true }, {
+      headers: asUser,
+      body: (b) => withToken(b) && b.p_tag === '04:AD:00:01' && b.p_blocked === true && b.p_reason === 'reported stolen',
+    });
+    const r = await post({ tag: '04:AD:00:01', blocked: true, reason: ' reported stolen ' });
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual({ id: 'c1', cardEnding: '0001', status: 'blocked', adminBlocked: true });
+  });
+  it('maps the SQL refusals', async () => {
+    sb('POST', rpcPath('cf_admin_id_tag_block'), sqlError('42501', 'administrators only'), { headers: asUser, status: 403 });
+    expect((await post({ tag: '04AD0001', blocked: true, reason: 'reported stolen' })).status).toBe(403);
+    sb('POST', rpcPath('cf_admin_id_tag_block'), sqlError('P0002', 'card not found'), { headers: asUser, status: 404 });
+    expect((await post({ tag: 'FFFF9999', blocked: true, reason: 'reported stolen' })).status).toBe(404);
+  });
+});

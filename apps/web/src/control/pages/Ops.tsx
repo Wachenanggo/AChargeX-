@@ -579,8 +579,60 @@ const PERMS: { p: Permission; label: string }[] = [
   { p: 'admin:super', label: 'Super admin' },
 ];
 
+/** Admin hold on a reported card (cf_admin_id_tag_block, 0014). The Worker backend only. */
+function CardBlock() {
+  const [tag, setTag] = useState('');
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string }>();
+  const ready = /^[A-Za-z0-9:.\s-]{4,40}$/.test(tag.trim()) && reason.trim().length >= 3;
+  const send = async (blocked: boolean) => {
+    setBusy(true);
+    setMsg(undefined);
+    try {
+      const r = await api<{ cardEnding: string; status: string; adminBlocked: boolean }>('/api/control/id-tags/block', { method: 'POST', body: { tag: tag.trim(), blocked, reason: reason.trim() } });
+      setMsg({
+        ok: true,
+        text: r.adminBlocked
+          ? `Card ending ${r.cardEnding} is blocked. Chargers now refuse it; the driver cannot turn it back on.`
+          : `Hold lifted on card ending ${r.cardEnding}. It stays ${r.status} until the driver turns it on in Account.`,
+      });
+      setTag('');
+      setReason('');
+    } catch (e) {
+      setMsg({ ok: false, text: (e as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  };
+  const field = 'rounded-[10px] border border-ctl-line bg-ctl-bg px-3 py-2 text-white';
+  return (
+    <Panel>
+      <h2 className="text-[14px] font-semibold text-white">Charging cards</h2>
+      <p className="mt-1 text-[12px] text-ctl-sub">Block a card reported lost or misused. Recorded in the audit log with the last four characters only.</p>
+      <div className="mt-3 flex flex-wrap items-end gap-3 text-[12px]">
+        <label className="flex flex-col gap-1">
+          <span className="text-ctl-sub">Card number</span>
+          <input value={tag} maxLength={40} autoComplete="off" onChange={(e) => setTag(e.target.value)} className={cx(field, 'num w-44')} />
+        </label>
+        <label className="flex min-w-[220px] flex-1 flex-col gap-1">
+          <span className="text-ctl-sub">Reason (audit log)</span>
+          <input value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} className={field} />
+        </label>
+        <CtlButton tone="danger" disabled={!ready || busy} onClick={() => send(true)}>
+          Block card
+        </CtlButton>
+        <CtlButton disabled={!ready || busy} onClick={() => send(false)}>
+          Lift block
+        </CtlButton>
+      </div>
+      {msg && <p className={cx('mt-2 text-[12px]', msg.ok ? 'text-ax-green' : 'text-ax-deal')}>{msg.text}</p>}
+    </Panel>
+  );
+}
+
 export function Access() {
-  const { mode } = useAuth();
+  const { mode, user } = useAuth();
   return (
     <div className="flex flex-col gap-5">
       <PageHead title="Access control" sub="Role permissions enforced by the OCPP service and Supabase row-level security" />
@@ -614,6 +666,7 @@ export function Access() {
           </table>
         </div>
       </Panel>
+      {CONTROL_API_ON_WORKER && can(user?.role, 'admin:approve_stations') && <CardBlock />}
       <Notice dark title="Assigning roles">
         {mode === 'demo'
           ? 'Demo mode: switch roles from Account → Demo mode in AChargeX Go.'

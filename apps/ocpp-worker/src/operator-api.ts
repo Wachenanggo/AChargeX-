@@ -11,6 +11,7 @@
  *   GET  /api/control/sessions
  *   GET  /api/control/payments                      (admin) with refunds and the refundable amount
  *   POST /api/control/payments/:id/refund           (admin) { amount, reason, idempotencyKey } (0012)
+ *   POST /api/control/id-tags/block                 (admin) { tag, blocked, reason } (0014)
  *   GET  /api/control/alerts
  *   POST /api/control/alerts/:id/ack
  *   GET  /api/control/audit                         (admin)
@@ -199,6 +200,15 @@ export async function operatorRoute(request: Request, env: Env, path: string): P
     if (reason.length < 3) throw new ApiError(400, 'A reason is required.', 'invalid');
     if (!/^[A-Za-z0-9_-]{8,64}$/.test(key)) throw new ApiError(400, 'idempotencyKey is required.', 'invalid');
     return rpc(env, 'cf_admin_refund', caller, { p_payment_id: p[1], p_amount: amount, p_reason: reason, p_idempotency_key: key });
+  }
+  if (path === '/api/control/id-tags/block' && m === 'POST') {
+    const b = await readBody(request);
+    const tag = typeof b.tag === 'string' ? b.tag.trim() : '';
+    const reason = typeof b.reason === 'string' ? b.reason.trim() : '';
+    if (!/^[A-Za-z0-9:.\s-]{4,40}$/.test(tag)) throw new ApiError(400, 'Enter the card number.', 'invalid');
+    if (typeof b.blocked !== 'boolean') throw new ApiError(400, 'blocked must be true or false.', 'invalid');
+    if (reason.length < 3 || reason.length > 200) throw new ApiError(400, 'A reason (3-200 characters) is required.', 'invalid');
+    return rpc(env, 'cf_admin_id_tag_block', caller, { p_tag: tag, p_blocked: b.blocked, p_reason: reason });
   }
   if (path === '/api/control/alerts' && m === 'GET') {
     return ((await rpc(env, 'cf_control_alerts', caller, {})) as Json[]).map((a) => ({
