@@ -58,9 +58,11 @@ select at, energy_wh, power_w, soc from public.meter_values where session_id = '
 ```
 - Cost = energy × price, capped at the prepaid limit; capture never exceeds the hold.
 - Energy is computed in SQL from the charger's own register: `meter value − meter_start_wh`, clamped
-  at 0 (a reading below the start never produces negative energy). **Known gap:** a register that jumps
-  forward is not flagged automatically yet; compare `meter_values` against the charger's power rating
-  and the session duration. If the customer was overcharged, issue an admin refund (Control →
+  at 0 (a reading below the start never produces negative energy). Implausible readings raise a
+  warning alert (migration 0019, once per session and kind): `meter_backwards`, `meter_jump` (more than
+  1.25 × the connector's rated power between readings) and `charger_clock_ahead` (timestamp > 5 min in
+  the future: fix the charger's clock/NTP). Billing is never changed by these checks:
+  `select * from ocpp_private.meter_anomalies where session_id = '<session>';` If the customer was overcharged, issue an admin refund (Control →
   Payments → Refund, reason required, idempotent) and log an incident.
 
 ## 5. Failed remote stop
