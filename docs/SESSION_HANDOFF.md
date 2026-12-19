@@ -11,4 +11,4 @@
 9. **Resume:** `git fetch origin migration/cloudflare && git checkout migration/cloudflare && npm ci && npm run typecheck && npm test && npm run test:worker && bash supabase/tests/sql_check.sh`
 10. **Uncommitted work:** none.
 
-Note: a local real-stack run once failed with 503s on every call because a leftover proxy/wrangler process held a port; killing stray / processes and rerunning passed. Not a code failure.
+Note: a local real-stack run once failed with 503s on every call because a leftover proxy/wrangler process held a port; killing stray `rest-prefix-proxy` and `wrangler dev` processes and rerunning passed. Not a code failure.
