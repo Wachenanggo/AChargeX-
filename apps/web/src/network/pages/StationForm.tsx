@@ -131,15 +131,15 @@ export default function StationForm() {
       <Card className="mt-5 p-4 md:p-6">
         {step === 0 && (
           <div className="grid gap-4 md:grid-cols-2">
-            <Input label="Station name" value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} placeholder="e.g. Matina Crossing Hub" className="md:col-span-2" />
+            <Input label="Station name" required value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} placeholder="e.g. Matina Crossing Hub" className="md:col-span-2" />
             <Input label="Business / operator name" value={d.business} onChange={(e) => setD({ ...d, business: e.target.value })} placeholder="Registered business name" />
             <Select label="Access" value={d.access} onChange={(e) => setD({ ...d, access: e.target.value })}>
               <option value="public">Public</option>
               <option value="customers">Customers only</option>
               <option value="private">Private</option>
             </Select>
-            <Input label="Street address" value={d.address} onChange={(e) => setD({ ...d, address: e.target.value })} className="md:col-span-2" />
-            <Input label="City / municipality" value={d.city} onChange={(e) => setD({ ...d, city: e.target.value })} />
+            <Input label="Street address" required value={d.address} onChange={(e) => setD({ ...d, address: e.target.value })} className="md:col-span-2" />
+            <Input label="City / municipality" required value={d.city} onChange={(e) => setD({ ...d, city: e.target.value })} />
             <div className="flex flex-col gap-1.5">
               <span className="text-[13px] font-semibold">Operating hours</span>
               <div className="flex gap-2">
@@ -173,7 +173,7 @@ export default function StationForm() {
         {step === 1 && (
           <div>
             <p className="text-[14px] text-ax-muted">Tap the map or drag the pin to the charger's exact location.</p>
-            <div className="mt-3 h-[320px] overflow-hidden rounded-[16px] border border-ax-border md:h-[380px]">
+            <div role="group" aria-label="Station location map. Use arrow keys to move the map and the marker controls to adjust the location." className="mt-3 h-[320px] overflow-hidden rounded-[16px] border border-ax-border md:h-[380px]">
               <MapContainer center={[loc.lat, loc.lng]} zoom={14} className="h-full w-full">
                 <TileLayer url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' />
                 <Picker value={loc} onChange={setLoc} />
@@ -270,7 +270,7 @@ export default function StationForm() {
             </Notice>
           </div>
         )}
-        {err && <Notice tone="error" className="mt-4">{err}</Notice>}
+        {err && <div role="alert" aria-live="assertive" className="mt-4"><Notice tone="error">{err}</Notice></div>}
       </Card>
 
       <div className="mt-4 flex justify-between gap-2">
