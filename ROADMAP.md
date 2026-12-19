@@ -12,14 +12,14 @@ The roadmap follows the AChargeX Claude Code Master Plan's eight implementation 
 
 | Milestone | Outcome | Status |
 |---|---|---|
-| 1. Repository inspection | Verified routes, rendered components, services, integrations, tests and baseline | Source route/integration audit documented in `docs/architecture/ROUTE_AND_INTEGRATION_AUDIT.md`; fresh screenshot baseline still pending |
-| 2. Design system | Reusable tokens, typography, controls, dialogs, sheets and responsive rules | Source inventory documented in `docs/architecture/DESIGN_SYSTEM_AUDIT.md`; accessibility, consistency and screenshot-led implementation still pending |
+| 1. Repository inspection | Verified routes, rendered components, services, integrations, tests and baseline | Source route/integration audit documented; CI visual screenshot baseline added, awaiting first green run and manual visual review |
+| 2. Design system | Reusable tokens, typography, controls, dialogs, sheets and responsive rules | Source inventory documented; automated screenshot artifact added; accessibility, consistency and screenshot-led review still pending |
 | 3. Driver mobile UI | Structural mobile redesign of Go Home, Find, Station Details, Charging, Sessions, Garage, Wallet | Historical baseline: 112 screenshots, 0 horizontal overflow, 0 console errors (2026-11-30); refresh and visual comparison to references still pending |
 | 4. Tablet and desktop | Adaptive iPad portrait/landscape and desktop operations | Not verified |
 | 5. Map and discovery | Working map/fallback, search, filters, map/list, station preview, manual location | Leaflet + OpenStreetMap/Nominatim implementation verified; tile-load failure preserves list/search. Production tile/geocoding SLA and fresh-browser check remain open |
 | 6. Driver workflow | QR-to-receipt charging flow with bounded limits and authoritative state | E2E verified 2026-11-30: charge → live kWh from simulator → stop → receipt, guest gating, revoked/valid QR, Control reset. Failure paths tested 2026-12-06 (start rejected, start timeout, cancel, stop rejected + retry, idempotency, disconnect) |
-| 7. Network and Control | Owner onboarding, approvals, QR, OCPP, sessions, remote commands, admin | Viewport check passes; Control reset and owner onboarding → admin approval → visible in Find verified end-to-end (2026-12-06). Audit-event and QR-label UI tests open |
-| 8. QA and release | Browser, responsive, authorization, build, deployment and rollback evidence | Historical CI exists; current release gate pending |
+| 7. Network and Control | Owner onboarding, approvals, QR, OCPP, sessions, remote commands, admin | Core flows integration-tested on Node and Cloudflare Worker; owner/operator Worker flags remain off until live migrations and release approval; physical charger commissioning remains open |
+| 8. QA and release | Browser, responsive, authorization, build, deployment and rollback evidence | CI includes typecheck, unit/Worker tests, SQL/RLS tests, real-stack browser E2E, OCPP simulator lifecycle, Docker build and new 7-viewport screenshot audit; latest visual job and release review pending |
 
 ## Release tracks
 
@@ -50,7 +50,7 @@ The roadmap follows the AChargeX Claude Code Master Plan's eight implementation 
 | OCPP 2.0.1 on Cloudflare | Not started; Node CSMS remains the 2.0.1 path until the OCPP 1.6J physical pilot is accepted |
 | Physical charger | Blocked (no hardware) — `docs/deployment/PILOT_ACCEPTANCE.md` |
 | M8 RFID / card block / reservations / vouchers | Implemented and CI-tested on the Cloudflare migration branch; not applied to live Supabase |
-| M8 stored-value wallet | Not implemented; requires product/legal decision on stored value vs per-session prepaid checkout |
+| M8 stored-value wallet | Not implemented; decision and safe ledger gate documented in `docs/payments/WALLET_SCOPE_AND_LEDGER_GATE.md` |
 | DOE external-station layer | Not implemented; blocked on owner-provided source file and written reuse permission |
 | Production (routes, DNS, real payments) | Not approved |
 
