@@ -14,7 +14,7 @@ The roadmap follows the AChargeX Claude Code Master Plan's eight implementation 
 |---|---|---|
 | 1. Repository inspection | Verified routes, rendered components, services, integrations, tests and baseline | Source route/integration audit documented in `docs/architecture/ROUTE_AND_INTEGRATION_AUDIT.md`; fresh screenshot baseline still pending |
 | 2. Design system | Reusable tokens, typography, controls, dialogs, sheets and responsive rules | Source inventory documented in `docs/architecture/DESIGN_SYSTEM_AUDIT.md`; accessibility, consistency and screenshot-led implementation still pending |
-| 3. Driver mobile UI | Structural mobile redesign of Go Home, Find, Station Details, Charging, Sessions, Garage, Wallet | Rendered and checked at 320–1440px: 112 screenshots, 0 horizontal overflow, 0 console errors (2026-11-30). Visual comparison to the reference images still pending |
+| 3. Driver mobile UI | Structural mobile redesign of Go Home, Find, Station Details, Charging, Sessions, Garage, Wallet | Historical baseline: 112 screenshots, 0 horizontal overflow, 0 console errors (2026-11-30); refresh and visual comparison to references still pending |
 | 4. Tablet and desktop | Adaptive iPad portrait/landscape and desktop operations | Not verified |
 | 5. Map and discovery | Working map/fallback, search, filters, map/list, station preview, manual location | Leaflet + OpenStreetMap/Nominatim implementation verified; tile-load failure preserves list/search. Production tile/geocoding SLA and fresh-browser check remain open |
 | 6. Driver workflow | QR-to-receipt charging flow with bounded limits and authoritative state | E2E verified 2026-11-30: charge → live kWh from simulator → stop → receipt, guest gating, revoked/valid QR, Control reset. Failure paths tested 2026-12-06 (start rejected, start timeout, cancel, stop rejected + retry, idempotency, disconnect) |
@@ -47,8 +47,11 @@ The roadmap follows the AChargeX Claude Code Master Plan's eight implementation 
 | Authorize/Start/Meter/Stop, RemoteStart/Stop, offline stop queue | Integration-tested, deployed to test endpoint |
 | Customer API + web feature flag `VITE_CHARGING_API_URL` | Integration-tested, deployed to test endpoint; live browser check pending |
 | Owner (Network) and operator (Control) APIs, onboarding and charger commands on Cloudflare | Implemented and integration-tested behind `OWNER_API` / `CONTROL_API`; flags remain off until migrations 0008/0009 are applied to the target live Supabase project and explicitly enabled |
-| OCPP 2.0.1 on Cloudflare | Not started |
-| OCPP 2.0.1 on Cloudflare | Not started; OCPP 1.6J physical pilot is a prerequisite |\n| Physical charger | Blocked (no hardware) — `docs/deployment/PILOT_ACCEPTANCE.md` |
+| OCPP 2.0.1 on Cloudflare | Not started; Node CSMS remains the 2.0.1 path until the OCPP 1.6J physical pilot is accepted |
+| Physical charger | Blocked (no hardware) — `docs/deployment/PILOT_ACCEPTANCE.md` |
+| M8 RFID / card block / reservations / vouchers | Implemented and CI-tested on the Cloudflare migration branch; not applied to live Supabase |
+| M8 stored-value wallet | Not implemented; requires product/legal decision on stored value vs per-session prepaid checkout |
+| DOE external-station layer | Not implemented; blocked on owner-provided source file and written reuse permission |
 | Production (routes, DNS, real payments) | Not approved |
 
 ## Progress updates
