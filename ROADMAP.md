@@ -13,7 +13,7 @@ The roadmap follows the AChargeX Claude Code Master Plan's eight implementation 
 | Milestone | Outcome | Status |
 |---|---|---|
 | 1. Repository inspection | Verified routes, rendered components, services, integrations, tests and baseline | Source route/integration audit documented in `docs/architecture/ROUTE_AND_INTEGRATION_AUDIT.md`; fresh screenshot baseline still pending |
-| 2. Design system | Reusable tokens, typography, controls, dialogs, sheets and responsive rules | Existing tokens/primitives; audit needed |
+| 2. Design system | Reusable tokens, typography, controls, dialogs, sheets and responsive rules | Source inventory documented in `docs/architecture/DESIGN_SYSTEM_AUDIT.md`; accessibility, consistency and screenshot-led implementation still pending |
 | 3. Driver mobile UI | Structural mobile redesign of Go Home, Find, Station Details, Charging, Sessions, Garage, Wallet | Rendered and checked at 320–1440px: 112 screenshots, 0 horizontal overflow, 0 console errors (2026-11-30). Visual comparison to the reference images still pending |
 | 4. Tablet and desktop | Adaptive iPad portrait/landscape and desktop operations | Not verified |
 | 5. Map and discovery | Working map/fallback, search, filters, map/list, station preview, manual location | Leaflet + OpenStreetMap/Nominatim implementation verified; tile-load failure preserves list/search. Production tile/geocoding SLA and fresh-browser check remain open |
