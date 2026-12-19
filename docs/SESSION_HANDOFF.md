@@ -7,10 +7,11 @@
    Cloudflare: proxy token read-only for Workers; MCP connector has Workers Scripts write.
    `wrangler.jsonc` OWNER/CONTROL flags now `true` to match live. Record: `docs/deployment/LIVE_STATE_VERIFICATION.md`.
 2. **Base commit:** 3badb24.
-3. **Tests run:** typecheck; `npm test` 92; Worker 71 + 118 + 10; `sql_check.sh` 15 suites, 0 failed (555 checks);
+3. **Tests run:** typecheck; `npm test` 96; Worker 71 + 121 + 10; `sql_check.sh` 15 suites, 0 failed (555 checks);
    `rls_check.sh` 13/13; schema drift vs live: equal.
-4. **Unfinished / next:** see the priority list in the user's brief: API contract verification of Go/Network/Control
-   against Worker routes, payment sandbox + reconciliation gaps, E2E, pilot prep.
+4. **Also done:** web ↔ Worker contract (60 calls) — web test 4/4, Worker router test 3/3, live probe 64/64
+   (`scripts/verify-worker-routes.mts`). **Next:** payment sandbox + reconciliation gaps, E2E, pilot prep;
+   signed-in live run once test accounts exist.
 5. **Blockers / approvals:** ENVIRONMENT for the test Worker redeploy (test vs production); live owner/admin test
    accounts; revert `allow_demo_on_live` before real money; payment gateway; physical charger.
 6. **Resume:** `git fetch origin migration/cloudflare && git checkout migration/cloudflare && npm ci && npm run typecheck && npm test && npm run test:worker && bash supabase/tests/sql_check.sh`

@@ -163,3 +163,19 @@ Steps:
    NOTIFICATION_JOBS only with a sender domain and provider key.
 8. Rollback: 0017–0024 carry their own rollback note. 0008–0016 are additive (new tables, columns,
    functions); roll back by turning the Worker flags off — dropping objects would lose recorded data.
+
+## 5. Go, Network and Control against the Worker API
+
+The web app's Worker calls are now one list, `packages/shared/src/web-worker-calls.ts` (60 calls:
+27 Go, 12 Network, 21 Control; plus `POST /api/demo/unlock`, Node-only by design). Three checks:
+
+| Check | Where | Result (2026-12-19) |
+|---|---|---|
+| Web source makes exactly these calls; `apiBase()` sends each to the Worker with all flags on | `apps/web/src/lib/worker-contract.test.ts` (root `npm test`) | 4/4. Mutation check: removing or inventing a call fails it |
+| Worker router handles each (never the router's 404 "Not found." / 405), and each signed-in call is 401 without a session | `apps/ocpp-worker/test/registry/web-contract.test.ts` (`npm run test:worker`) | 3/3. Mutation check: `GET /api/vehicles/:id` and `DELETE /api/control/alerts` are caught |
+| Live Worker v12: public calls answer, signed-in calls 401, router miss 404, CORS app origin allowed, localhost refused | `npx tsx scripts/verify-worker-routes.mts https://achargex-ocpp.achargex.workers.dev` | **64/64** |
+
+Not covered without a live session: signed-in behaviour on live (roles, SQL). Auth runs before routing,
+so without a session a missing signed-in route cannot be told apart live; the in-process router test
+covers that for the source, and the v12 bundle was checked to contain the newest route strings (§2).
+Next step needs live test accounts: a driver, an owner (approved) and an admin, then a signed-in run.
