@@ -1,0 +1,80 @@
+# AChargeX design-system audit
+
+**Audited:** 2026-12-19  
+**Branch:** `migration/cloudflare`  
+**Status:** Source inventory complete; component adoption and visual consistency review still required.
+
+## Foundations
+
+The current design system is implemented primarily in `apps/web/tailwind.config.js`, `apps/web/src/styles/index.css`, and `apps/web/src/ui/index.tsx`.
+
+### Typography
+
+- Inter weights 400–800 are loaded globally.
+- JetBrains Mono 500/700 is loaded for numeric/technical values.
+- Shared utility `.eyebrow` standardizes compact uppercase metadata.
+- `.num` enables tabular numerals for prices, energy and identifiers.
+- Many page headings and text sizes remain Tailwind literals rather than semantic typography tokens.
+
+### Color tokens
+
+| Family | Tokens | Use |
+|---|---|---|
+| Go / Network | `ax-green`, `ax-green-text`, `ax-green-deep`, `ax-mint`, `ax-mint-strong` | Brand/action/success |
+| Go surfaces | `ax-bg`, `ax-card`, `ax-surface`, `ax-border`, `ax-muted` | Light app surfaces |
+| Go status | `ax-busy`, `ax-busy-bg`, `ax-deal`, `ax-deal-bg`, `ax-reserved`, `ax-reserved-bg` | Status and offer states |
+| Brand dark | `ax-navy`, `ax-navy-deep`, `ax-navy-card`, `ax-navy-line`, `ax-navy-sub` | Brand and dark surfaces |
+| Control | `ctl-bg`, `ctl-panel`, `ctl-raised`, `ctl-line`, `ctl-text`, `ctl-sub` | Dark CSMS workspace |
+
+Colors are defined in `apps/web/tailwind.config.js`. Some components still use one-off hex values for hover/disabled states and alert colors; consolidate only after checking rendered contrast and existing screenshots.
+
+### Layout tokens
+
+- Breakpoints: `sm=640`, `md=768`, `lg=1024`, `xl=1280`.
+- Shared safe-area variables: `--safe-top`, `--safe-bottom`.
+- Shared bottom navigation height: `--nav-h`.
+- Card radius: 20px; card, sheet, float and FAB shadows are defined in Tailwind.
+- `.scroll-x`, `.pb-nav`, and `.pt-safe` cover common horizontal-scroll, bottom-inset and safe-top patterns.
+- Reduced-motion preferences are respected globally.
+
+## Existing shared primitives
+
+`apps/web/src/ui/index.tsx` currently exports:
+
+- Brand: `BoltMark`, `Logo`
+- Actions: `Button`, `ButtonLink`, `IconButton`
+- Containers and filters: `Card`, `Chip`
+- Fields: `Input`, `Select`
+- Status and feedback: `StatusBadge`, `DemoBadge`, `Pill`, `Notice`
+- Loading/empty states: `Skeleton`, `Spinner`, `EmptyState`
+- Overlays: `Sheet`, `ConfirmDialog`
+- Data/display: `Segmented`, `Stat`, `SectionTitle`
+
+Control has a separate dark-workspace primitive set in `apps/web/src/control/ui.tsx`: `Panel`, `Kpi`, `Dot`, `CtlBadge`, `CtlButton`, and `PageHead`. This separate set is justified by the dark CSMS visual language, but shared interaction behavior and accessibility should remain consistent.
+
+## Confirmed strengths
+
+1. Brand, typography, light/dark palette and common component primitives already exist; a second parallel design system is not needed.
+2. Mobile safe-area handling and reduced-motion behavior are global.
+3. Go, Network and Control each have purpose-built navigation and surface styles.
+4. Reusable feedback, empty, loading, field and dialog primitives exist.
+
+## Gaps to resolve before marking AX-UI-002 done
+
+1. **Semantic typography scale:** define a small set of named heading/body/label styles and migrate only repeated patterns; avoid a large token taxonomy.
+2. **Semantic state contract:** standardize available/busy/offline/reserved/fault and success/warning/error presentation across Go, Network and Control. Do not use color alone to communicate status.
+3. **Form consistency:** audit label, hint, error, disabled, required and focus behavior for Input/Select and any page-local fields.
+4. **Overlay accessibility:** inspect focus entry/return, Escape behavior, background inertness, screen-reader labeling and mobile viewport behavior for Sheet and ConfirmDialog.
+5. **Responsive tables:** Control tables use intentional minimum widths and horizontal scrolling; verify that the most important actions/columns remain discoverable on small screens.
+6. **One-off styles:** identify repeated arbitrary hex values, radii and spacing before promoting them to tokens.
+7. **Visual regression baseline:** capture and inspect Home, Find, Station Details, Charge Setup, Live Session, Network onboarding/management and Control at 320/390/768/1024/1440px plus iPad portrait/landscape.
+
+## Recommended implementation order
+
+1. Capture the baseline screenshots before visual changes.
+2. Fix accessibility and functional inconsistencies in existing primitives.
+3. Add only the semantic tokens proven necessary by repeated patterns.
+4. Migrate page-local duplicates to shared primitives.
+5. Re-run typecheck, unit/Worker tests, build, browser E2E and viewport screenshots.
+
+No design-system code was changed by this audit. The goal is to avoid replacing working primitives or changing the brand direction without screenshot evidence.
