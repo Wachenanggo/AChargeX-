@@ -30,14 +30,14 @@ export function ControlSessions() {
           <table className="w-full min-w-[860px] text-[13px]">
             <thead>
               <tr className="border-b border-ctl-line">
-                <th className={th}>Created</th>
-                <th className={th}>Charger</th>
-                <th className={th}>Tx ID</th>
-                <th className={th}>State</th>
-                <th className={cx(th, 'text-right')}>Energy</th>
-                <th className={cx(th, 'text-right')}>Cost</th>
-                <th className={cx(th, 'text-right')}>Limit</th>
-                <th className={th}>Stop reason</th>
+                <th scope="col" className={th}>Created</th>
+                <th scope="col" className={th}>Charger</th>
+                <th scope="col" className={th}>Tx ID</th>
+                <th scope="col" className={th}>State</th>
+                <th scope="col" className={cx(th, 'text-right')}>Energy</th>
+                <th scope="col" className={cx(th, 'text-right')}>Cost</th>
+                <th scope="col" className={cx(th, 'text-right')}>Limit</th>
+                <th scope="col" className={th}>Stop reason</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-ctl-line">
@@ -412,14 +412,14 @@ export function Payments() {
           <table className="w-full min-w-[860px] text-[13px]">
             <thead>
               <tr className="border-b border-ctl-line">
-                <th className={th}>Created</th>
-                <th className={th}>Method</th>
-                <th className={th}>State</th>
-                <th className={cx(th, 'text-right')}>Hold</th>
-                <th className={cx(th, 'text-right')}>Captured</th>
-                <th className={th}>Refunds</th>
-                <th className={th}>Idempotency key</th>
-                {CONTROL_API_ON_WORKER && <th className={th}></th>}
+                <th scope="col" className={th}>Created</th>
+                <th scope="col" className={th}>Method</th>
+                <th scope="col" className={th}>State</th>
+                <th scope="col" className={cx(th, 'text-right')}>Hold</th>
+                <th scope="col" className={cx(th, 'text-right')}>Captured</th>
+                <th scope="col" className={th}>Refunds</th>
+                <th scope="col" className={th}>Idempotency key</th>
+                {CONTROL_API_ON_WORKER && <th scope="col" className={th}></th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-ctl-line">
@@ -531,11 +531,11 @@ export function Audit() {
           <table className="w-full min-w-[720px] text-[13px]">
             <thead>
               <tr className="border-b border-ctl-line">
-                <th className={th}>Time</th>
-                <th className={th}>Actor</th>
-                <th className={th}>Action</th>
-                <th className={th}>Target</th>
-                <th className={th}>Detail</th>
+                <th scope="col" className={th}>Time</th>
+                <th scope="col" className={th}>Actor</th>
+                <th scope="col" className={th}>Action</th>
+                <th scope="col" className={th}>Target</th>
+                <th scope="col" className={th}>Detail</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-ctl-line">
@@ -701,9 +701,9 @@ export function Access() {
           <table className="w-full min-w-[760px] text-[12px]">
             <thead>
               <tr className="border-b border-ctl-line">
-                <th className={th}>Permission</th>
+                <th scope="col" className={th}>Permission</th>
                 {ALL_ROLES.map((r) => (
-                  <th key={r} className={cx(th, 'text-center')}>
+                  <th key={r} scope="col" className={cx(th, 'text-center')}>
                     {ROLE_LABEL[r]}
                   </th>
                 ))}
