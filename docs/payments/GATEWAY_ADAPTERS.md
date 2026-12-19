@@ -88,6 +88,10 @@ origin.
 - `scripts/e2e/control-integration.sh`: real Postgres + PostgREST + Worker + scripted charger
   (API flow), and with `WEB_E2E=1` the browser flow: pay → charge → stop → settled → receipt.
 
+## Wallet scope
+
+The Go `/wallet` screen currently displays payment methods, session holds, captured payments and refunds; it is not a stored-value balance. A stored-value ledger is intentionally gated on the decision and controls in `docs/payments/WALLET_SCOPE_AND_LEDGER_GATE.md`. Do not implement top-ups or expose a spendable balance until that gate is approved.
+
 ## Waiting for the owner
 
 - Which real gateway to use (for example PayMongo, Xendit, Maya Business or DragonPay) and
