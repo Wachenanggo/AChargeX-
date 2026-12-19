@@ -161,18 +161,30 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
   },
 );
 
-export function Select({ label, children, className, ...rest }: React.SelectHTMLAttributes<HTMLSelectElement> & { label?: string }) {
-  const id = useId();
+export function Select({ label, hint, error, children, className, id, ...rest }: React.SelectHTMLAttributes<HTMLSelectElement> & { label?: string; hint?: string; error?: string }) {
+  const autoId = useId();
+  const selectId = id ?? autoId;
   return (
     <div className={cx('flex flex-col gap-1.5', className)}>
       {label && (
-        <label htmlFor={id} className="text-[13px] font-semibold">
+        <label htmlFor={selectId} className="text-[13px] font-semibold text-ax-navy">
           {label}
         </label>
       )}
-      <select id={id} className="h-12 rounded-[14px] border border-ax-border bg-white px-3 text-[15px] outline-none focus:border-ax-green" {...rest}>
+      <select
+        id={selectId}
+        aria-invalid={!!error}
+        aria-describedby={error || hint ? `${selectId}-d` : undefined}
+        className={cx('h-12 rounded-[14px] border bg-white px-3 text-[15px] outline-none focus:border-ax-green', error ? 'border-ax-busy' : 'border-ax-border')}
+        {...rest}
+      >
         {children}
       </select>
+      {(error || hint) && (
+        <p id={`${selectId}-d`} className={cx('text-[12px]', error ? 'text-ax-busy' : 'text-ax-muted')}>
+          {error ?? hint}
+        </p>
+      )}
     </div>
   );
 }
