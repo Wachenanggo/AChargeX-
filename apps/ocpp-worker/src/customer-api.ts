@@ -39,6 +39,7 @@ import { toCentavos } from './payments/gateway';
 import { registryRpc } from './registry';
 import { controlApiEnabled, operatorRoute } from './operator-api';
 import { reservationRoute } from './reservations';
+import { normalizePhMobile } from '@achargex/shared';
 
 import { ApiError, type Caller, type Json, bearer, mapConnector, mapPayment, mapSession, mapStation, opt, readJsonBody, requireCaller, rest } from './api-common';
 
@@ -360,6 +361,25 @@ async function route(request: Request, env: Env, path: string): Promise<unknown>
     const b = (await readJsonBody(request, 1024)) as { email?: unknown };
     if (typeof b.email !== 'boolean') throw new ApiError(400, 'email must be true or false.', 'bad_request');
     return rest(env, 'rpc/cf_notification_prefs_set', { jwt: c.jwt, method: 'POST', body: { p_email: b.email } });
+  }
+  // Profile: name and Philippine mobile (migration 0020). Mobile normalised to E.164 here and checked again in SQL.
+  if (path === '/api/profile' && m === 'GET') return rest(env, 'rpc/cf_profile', { jwt: requireCaller(request).jwt, method: 'POST', body: {} });
+  if (path === '/api/profile' && m === 'PATCH') {
+    const c = requireCaller(request);
+    const b = (await readJsonBody(request, 1024)) as { fullName?: unknown; mobile?: unknown };
+    if (b.fullName !== undefined && (typeof b.fullName !== 'string' || b.fullName.trim().length < 2 || b.fullName.trim().length > 80)) {
+      throw new ApiError(400, 'Name must be 2-80 characters.', 'bad_request');
+    }
+    let mobile: string | null = null;
+    if (b.mobile !== undefined) {
+      if (typeof b.mobile !== 'string') throw new ApiError(400, 'Enter a Philippine mobile number, e.g. 0917 123 4567.', 'bad_request');
+      if (b.mobile.trim() === '') mobile = '';
+      else {
+        mobile = normalizePhMobile(b.mobile);
+        if (!mobile) throw new ApiError(400, 'Enter a Philippine mobile number, e.g. 0917 123 4567.', 'bad_request');
+      }
+    }
+    return rest(env, 'rpc/cf_profile_update', { jwt: c.jwt, method: 'POST', body: { p_full_name: typeof b.fullName === 'string' ? b.fullName.trim() : null, p_mobile: mobile } });
   }
   // Account deletion request (migration 0018); an administrator completes it.
   if (path === '/api/account/deletion' && (m === 'GET' || m === 'POST')) {

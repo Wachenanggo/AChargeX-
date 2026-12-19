@@ -12,6 +12,7 @@ import { CHARGING_API_URL } from '../../lib/config';
 import { RfidCards } from '../RfidCards';
 import { NotificationsPanel } from '../NotificationsPanel';
 import { AccountDeletion } from '../AccountDeletion';
+import { ProfileEditor } from '../ProfileEditor';
 
 const DEMO_ROLES: Role[] = ['driver', 'owner', 'operator', 'admin'];
 const STAFF: Role[] = ['owner', 'operator', 'admin', 'super_admin'];
@@ -35,6 +36,8 @@ export default function Account() {
         </div>
         {(!user || user.role === 'guest') && <ButtonLink to="/signin" size="sm">Sign in</ButtonLink>}
       </Card>
+
+      {CHARGING_API_URL && user && user.role !== 'guest' && !user.isDemo && !offline && <ProfileEditor />}
 
       <SectionTitle className="mt-7">Your AChargeX</SectionTitle>
       <Card className="mt-3 divide-y divide-ax-border">

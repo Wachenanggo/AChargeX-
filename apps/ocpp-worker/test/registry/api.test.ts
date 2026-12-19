@@ -289,3 +289,15 @@ describe('customer API: account deletion request (0018)', () => {
     expect((await api('/api/account/deletion')).status).toBe(200);
   });
 });
+
+describe('customer API: profile (0020)', () => {
+  it('normalises PH mobile numbers before SQL and refuses others', async () => {
+    expect((await api('/api/profile', { auth: false })).status).toBe(401);
+    expect((await api('/api/profile', { method: 'PATCH', body: { mobile: '+1 415 555 0100' } })).status).toBe(400);
+    expect((await api('/api/profile', { method: 'PATCH', body: { fullName: 'A' } })).status).toBe(400);
+    sb('POST', '/rest/v1/rpc/cf_profile_update', { fullName: 'Ana', mobile: '+639171234567' }, { headers: asUser, body: (b) => b.p_mobile === '+639171234567' && b.p_full_name === 'Ana' });
+    expect((await api('/api/profile', { method: 'PATCH', body: { fullName: ' Ana ', mobile: '0917 123 4567' } })).status).toBe(200);
+    sb('POST', '/rest/v1/rpc/cf_profile_update', { fullName: 'Ana', mobile: null }, { headers: asUser, body: (b) => b.p_mobile === '' && b.p_full_name === null });
+    expect((await api('/api/profile', { method: 'PATCH', body: { mobile: '' } })).status).toBe(200);
+  });
+});

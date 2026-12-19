@@ -67,6 +67,8 @@ const inbox: any = {
 };
 const inboxBodies: any[] = [];
 let deletion: any = { status: 'none', blockers: [] };
+let profile: any = { fullName: 'Test driver', mobile: null };
+const profileBodies: any[] = [];
 const deletionCompletes: string[] = [];
 const deletionRequests: any[] = [{ id: '99999999-aaaa-4bbb-8ccc-dddddddddddd', email: 'leaving@example.test', name: 'Leaving Driver', requestedAt: now, reason: 'moving', blockers: [] }];
 let payment: any = null;
@@ -112,6 +114,12 @@ async function cfRoute(route: Route) {
   }
   if (p === '/api/sessions' && method === 'GET') return send(200, session ? [{ ...session, isDemoPayment: true }] : []);
   if (p === '/api/payments') return send(200, payment ? [payment] : []);
+  if (p === '/api/profile' && method === 'GET') return send(200, profile);
+  if (p === '/api/profile' && method === 'PATCH') {
+    profileBodies.push(body);
+    profile = { fullName: body.fullName, mobile: '+639171234567' };
+    return send(200, profile);
+  }
   if (p === '/api/account/deletion') {
     if (method === 'POST') deletion = { status: body.action === 'request' ? 'requested' : 'cancelled', requestedAt: now, blockers: ['active_session'] };
     return send(200, deletion);
@@ -415,6 +423,16 @@ async function setup(page: Page, as: 'driver' | 'owner' | 'admin' = 'driver') {
   check(inboxBodies.at(-1)?.email === false && !(await page.getByRole('checkbox', { name: /Email me about charging/ }).isChecked()), 'email preference sent to the Worker and shown off after reload');
   check(cfCalls.filter((c) => c.path.startsWith('/api/notifications')).every((c) => c.auth === `Bearer ${JWT}`), 'every inbox call carries the user token');
   check(!nodeHits.some((p) => p.startsWith('/api/notifications')), 'inbox never called the Node service');
+
+  // profile (migration 0020)
+  await page.getByRole('button', { name: 'Edit profile' }).click();
+  await page.getByLabel('Mobile number').fill('12345');
+  await page.getByRole('button', { name: 'Save' }).click();
+  check(profileBodies.length === 0 && await page.getByText(/Enter a Philippine mobile number/).isVisible(), 'invalid mobile refused in the browser, nothing sent');
+  await page.getByLabel('Mobile number').fill('0917 123 4567');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByText('+63 917 123 4567').waitFor({ timeout: 5000 });
+  check(profileBodies.length === 1 && profileBodies[0].mobile === '0917 123 4567' && !('role' in profileBodies[0]), 'profile saved through the Worker (no role field), shown in +63 format');
 
   // account deletion request (migration 0018)
   await page.getByRole('button', { name: 'Request account deletion' }).click();

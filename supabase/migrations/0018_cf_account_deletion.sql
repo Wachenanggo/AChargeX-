@@ -75,6 +75,11 @@ end $$;
 revoke all on function public.cf_admin_account_deletions(text) from public, anon;
 grant execute on function public.cf_admin_account_deletions(text) to authenticated, service_role;
 
+-- Later migrations that add personal columns to profiles redefine this to clear them (0020: mobile).
+create or replace function ocpp_private.scrub_profile_extras(p_user uuid)
+returns void language plpgsql security definer set search_path = '' as $$ begin null; end $$;
+revoke all on function ocpp_private.scrub_profile_extras(uuid) from public, anon, authenticated;
+
 create or replace function public.cf_admin_account_delete_complete(p_token text, p_request uuid)
 returns jsonb language plpgsql volatile security definer set search_path = '' as $$
 declare v_role text := ocpp_private.require_staff(p_token, true); d public.account_deletion_requests%rowtype; v_block text[];
@@ -92,6 +97,7 @@ begin
   delete from public.notifications where user_id = d.user_id;
   delete from public.notification_preferences where user_id = d.user_id;
   update public.profiles set full_name = 'Deleted user', role = 'guest', updated_at = now() where id = d.user_id;
+  perform ocpp_private.scrub_profile_extras(d.user_id);
   update auth.users set email = 'deleted-' || d.user_id || '@deleted.invalid',
                         raw_user_meta_data = '{}'::jsonb,
                         raw_app_meta_data = jsonb_build_object('role', 'guest', 'deleted', true)

@@ -55,7 +55,7 @@ async function authHeaders(): Promise<Record<string, string>> {
 }
 
 /** Customer charging calls the Worker serves (see apps/ocpp-worker/src/customer-api.ts). */
-const WORKER_GET = /^\/api\/(config|stations|stations\/[^/?]+|sessions|sessions\/[^/?]+|payments|vehicles|id-tags|reservations|notifications|account\/deletion)$/;
+const WORKER_GET = /^\/api\/(config|stations|stations\/[^/?]+|sessions|sessions\/[^/?]+|payments|vehicles|id-tags|reservations|notifications|account\/deletion|profile)$/;
 const WORKER_POST = /^\/api\/(account\/deletion|notifications\/read|notifications\/preferences|sessions|sessions\/[^/?]+\/stop|vehicles|id-tags|reservations|reservations\/[^/?]+\/cancel)$/;
 /** The driver's garage (migration 0011). */
 const WORKER_VEHICLE = /^\/api\/(vehicles|id-tags)\/[^/?]+$/;
@@ -77,6 +77,7 @@ export function apiBase(path: string, method = 'GET'): string {
   if (m === 'GET' && WORKER_GET.test(p) && !new URLSearchParams(qs).has('scope')) return CHARGING_API_URL;
   if (m === 'POST' && WORKER_POST.test(p)) return CHARGING_API_URL;
   if ((m === 'PATCH' || m === 'DELETE') && WORKER_VEHICLE.test(p)) return CHARGING_API_URL;
+  if (m === 'PATCH' && p === '/api/profile') return CHARGING_API_URL;
   if (OWNER_API_ON_WORKER) {
     const scope = new URLSearchParams(qs).get('scope');
     if (m === 'GET' && (OWNER_GET.test(p) || (p === '/api/stations' && scope === 'mine'))) return CHARGING_API_URL;
