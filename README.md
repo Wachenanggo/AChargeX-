@@ -13,7 +13,9 @@ AChargeX is an EV charging platform for the Philippines. It is one web codebase 
 
 | Version | Link | What works |
 |---|---|---|
-| **Website preview** (GitHub Pages, always on) | https://wachenanggo.github.io/AChargeX-/ | Browse stations and screens. Charging is off. |
+| **Current public preview** (GitHub Pages) | https://wachenanggo.github.io/AChargeX-/ | Browse stations and screens. Charging is off unless a backend is configured. |
+| **Cloudflare Pages preview** | https://migration-cloudflare.achargex.pages.dev | Branch preview; not the production hostname. |
+| **OCPP Worker test endpoint** | https://achargex-ocpp.achargex.workers.dev/health | Test endpoint only; not a production CSMS. |
 | **Full app** (Codespace, your own copy) | Create it from the repo page: **Code → Codespaces** | Everything above, private to your account. See [DEPLOY.md](DEPLOY.md). |
 
 ## Run locally
@@ -36,6 +38,10 @@ node scripts/e2e.mjs http://localhost:4173 screenshots/e2e
 sudo bash supabase/tests/rls_check.sh
 docker build -t achargex:local .
 ```
+
+## Free web addresses
+
+The Cloudflare Pages project reserves `achargex.pages.dev`, but automatic production deployments are currently disabled. The branch preview above is the usable Cloudflare preview; do not advertise `achargex.pages.dev` as live until a maintainer enables and verifies production deployment. The OCPP Worker currently uses its `workers.dev` test hostname. See [free subdomain setup](docs/deployment/FREE_SUBDOMAIN_SETUP.md) for the intended Go, Network, Control and API URL layout and activation gates.
 
 ## Deployment
 

@@ -42,7 +42,7 @@
     // approves applying it and turning the jobs on. The cron itself then does nothing.
     "PAYMENT_JOBS": "false",
     // Browser origins allowed to call /api. Exact origins only, comma-separated.
-    "ALLOWED_ORIGINS": "https://wachenanggo.github.io,https://migration-cloudflare.achargex.pages.dev,http://localhost:5173"
+    "ALLOWED_ORIGINS": "https://wachenanggo.github.io,https://migration-cloudflare.achargex.pages.dev,https://achargex.pages.dev,http://localhost:5173"
   },
 
   // Payment jobs every 5 minutes (no-op while PAYMENT_JOBS is "false").
