@@ -80,10 +80,12 @@ Control has a separate dark-workspace primitive set in `apps/web/src/control/ui.
 ## Changes made
 
 - `apps/web/src/ui/index.tsx`: strengthened the shared `Sheet` overlay with focus entry, keyboard focus containment, focus restoration, and a heading-based accessible name. This also improves `ConfirmDialog`, which is built on `Sheet`.
+- `Segmented` now implements roving tab focus and arrow/Home/End keyboard navigation while keeping the selected value controlled by its parent.
 - No brand, layout, or color-token changes were made. Existing screenshot evidence is retained as the visual baseline.
 
 ## Remaining verification
 
 - Run the full CI suite after the overlay change.
 - Verify keyboard-only operation and screen-reader announcements in a real browser; automated screenshot checks do not establish WCAG conformance.
+- Add focused component tests for the Sheet focus lifecycle and Segmented keyboard behavior.
 - Continue auditing page-local forms, responsive data tables, icon-only controls and status announcements before closing AX-UI-002.
