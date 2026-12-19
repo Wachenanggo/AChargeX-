@@ -75,7 +75,7 @@ for (const [w, h] of VIEWPORTS) {
       else localStorage.removeItem('ax.demoUser');
       if (token) localStorage.setItem('ax.demoStaffToken', token);
     }, [r.user, IDS[r.user] ?? '', STAFF.includes(r.user) ? staffToken : null]);
-    const response = await page.goto(base + r.path, { waitUntil: 'networkidle' }).catch((e) => { errors.push(`navigation: ${e.message.split('\\n')[0]}`); return null; });
+    const response = await page.goto(base + r.path, { waitUntil: 'domcontentloaded' }).catch((e) => { errors.push(`navigation: ${e.message.split('\\n')[0]}`); return null; });
     if (!response || !response.ok()) errors.push(`document response: ${response?.status() ?? 'no response'}`);
     await page.waitForTimeout(r.wait ?? 700);
     for (const sel of r.click ?? []) {
