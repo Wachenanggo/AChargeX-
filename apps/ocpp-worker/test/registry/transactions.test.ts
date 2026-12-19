@@ -86,6 +86,14 @@ async function connect(identity: string) {
 
 const stub = (identity: string) => env.CHARGER.get(env.CHARGER.idFromName(identity));
 const settle = () => new Promise((r) => setTimeout(r, 60));
+/**
+ * Waits until every expected (non-persistent) Supabase write has happened, up to 2 s. The disconnect write runs
+ * after the socket closes, asynchronously in the Durable Object; a fixed short sleep was not always enough on a
+ * busy CI runner (run 50467569916). afterEach still fails the test if a write never happens.
+ */
+const writesDone = async () => {
+  for (let t = 0; t < 2000 && fetchMock.pendingInterceptors().some((i) => !i.persist); t += 20) await new Promise((r) => setTimeout(r, 20));
+};
 const ts = '2026-12-18T05:00:00.000Z';
 
 describe('status mirror to Supabase', () => {
@@ -102,7 +110,7 @@ describe('status mirror to Supabase', () => {
     expect((await c.call('h', 'Heartbeat', {}))[0]).toBe(3);
     expect((await c.call('s', 'StatusNotification', { connectorId: 1, status: 'Available', errorCode: 'NoError' }))[0]).toBe(3);
     c.ws.close(1000);
-    await settle();
+    await writesDone();
     // afterEach asserts all five writes happened.
   });
 
@@ -115,7 +123,7 @@ describe('status mirror to Supabase', () => {
     const h = await c.call('h', 'Heartbeat', {});
     expect(h[0]).toBe(3);
     c.ws.close(1000);
-    await settle();
+    await writesDone();
   });
 });
 
