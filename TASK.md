@@ -149,12 +149,13 @@
 - **Done when:** route map, dependency map, current screenshot baseline, known gaps and exact files are recorded. Complete for the demo-rendered app; actual Cloudflare Pages preview still needs an owner-provided/accessible URL check.
 
 ### AX-UI-002 — Milestone 2: design system audit
-- **Status:** Source inventory and initial visual review complete; shared Sheet/ConfirmDialog focus handling improved; page-level accessibility and component-consistency audit still pending
+- **Status:** Source inventory and initial visual review complete; shared Sheet/ConfirmDialog focus handling and Segmented keyboard navigation improved; page-level accessibility and component-consistency audit still pending
 - **Priority:** P1
 - [x] Inventory existing `ax-*` / `ctl-*` tokens, typography, layout rules and shared UI primitives in `docs/architecture/DESIGN_SYSTEM_AUDIT.md`.
 - [x] Add screenshot artifact generation before visual changes (`achargex-responsive-visual-audit` CI artifact).
 - [x] Review representative generated screenshots by eye across phone, tablet and desktop; no obvious visual defects found.
 - [x] Initial overlay source audit: shared Sheet/ConfirmDialog now moves focus inside, traps Tab/Shift+Tab, restores focus on close and labels the dialog from its visible heading (commit `0bcf8d2`).
+- [x] Shared Segmented control now supports roving tab focus and Arrow/Home/End keyboard selection (commit `bcf3eb7`).
 - [ ] Verify overlays with keyboard and screen readers; assess background inertness and nested overlays.
 - [ ] Audit form states, semantic status use, repeated one-off styles, icon-only controls and responsive tables.
 - [ ] Add/migrate only the semantic tokens and shared primitives proven necessary by the audit.
