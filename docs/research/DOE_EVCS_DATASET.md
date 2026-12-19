@@ -1,7 +1,16 @@
 # DOE EV charging station data: source and terms of use (M8, 2026-12-18)
 
-Status: **not imported. Awaiting the owner's confirmation of a source and of the right to use it.**
-Nothing from any DOE list is in the repository or in any database.
+Status (2026-12-19): **official registry confirmed; no dataset imported.** The DOE's EV Industry PH portal exposes the EVCS Locations map/list publicly. A successful July 2026 FOI request confirms that DOE supplied a structured EVCS registry export to an individual requester. AChargeX still needs its own authorized file and written confirmation that republication in the app is permitted. Nothing from any DOE list is in the repository or in any database.
+
+## New official-source findings (2026-12-19)
+
+- The DOE's official EV Industry PH portal has an EVCS Locations page: <https://evindustry.ph/evcs-locations>. It is the official public locator, not a downloadable file or documented public API.
+- The portal's About page says DOE centralizes EV/EVCS data and aims to provide public access: <https://evindustry.ph/about>.
+- DOE FOI request **#DOE-650395840633** was marked successful on 22 July 2026. The request sought a structured CSV/XLSX export of the EVCS Locations registry and accredited providers list. DOE replied that a letter and data were sent to that requester by email on 17 July 2026. The public FOI page does not expose the dataset itself or establish that AChargeX may republish it: <https://www.foi.gov.ph/agencies/doe/evcs-registry-and-doe-accredited-evcs-providers-list-structured-data-export/>.
+- A separate successful FOI response says DOE made the registered EVCS list, specifications and locations available through EV Industry PH: <https://www.foi.gov.ph/agencies/doe/number-of-ev-charging-station-in-the-philippines/>.
+- DOE Department Circular DC2023-05-0011, Section 18, describes a centralized EVCS network and says registered EVCS, online mapping, fees, connectors, classification and availability are to be accessible to the public. It also describes the data providers submit to DOE: <https://doe.gov.ph/sites/default/files/pdf/issuances/dc2023-05-0011.pdf>.
+
+**Decision:** do not scrape the portal or reverse-engineer its internal API. Public map access and a successful FOI release are evidence that the registry exists, not sufficient evidence that AChargeX has a reusable bulk data file or permission to republish it. Request the same structured export directly from DOE and ask explicitly for commercial app republication, attribution, update cadence and any restrictions.
 
 ## What was looked for
 
