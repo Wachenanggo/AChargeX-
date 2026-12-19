@@ -27,6 +27,7 @@
  * Worker adds the Worker token, generates charger passwords (only verifiers go to
  * the database) and reads live connection state from the charger's Durable Object.
  */
+import { dispatchToCharger, reconcileCommand } from './operator-api';
 import { CHARGER_SALT_BYTES, formatChargerHash, generateChargerPassword, parseQrPayload } from '@achargex/shared';
 import { ApiError, type Caller, type Json, mapStation, readJsonBody, requireCaller, rest } from './api-common';
 import type { Env } from './env';
@@ -150,7 +151,7 @@ export async function ownerRoute(request: Request, env: Env, path: string): Prom
     path.startsWith('/api/network/') ||
     path.startsWith('/api/admin/owner-applications') ||
     (path === '/api/stations' && (m === 'POST' || url.searchParams.get('scope') === 'mine')) ||
-    /^\/api\/stations\/[^/]+(\/status|\/qr|\/chargers\/[^/]+\/(rotate-password|commission|connection))$/.test(path) ||
+    /^\/api\/stations\/[^/]+(\/status|\/qr|\/chargers\/[^/]+\/(rotate-password|commission|connection|availability))$/.test(path) ||
     (/^\/api\/stations\/[^/]+$/.test(path) && m === 'PATCH') ||
     /^\/api\/qr\/[^/]+\/revoke$/.test(path);
   if (!isOwnerPath) return undefined;
@@ -206,6 +207,25 @@ export async function ownerRoute(request: Request, env: Env, path: string): Prom
     const ref = decodeURIComponent(p[1]);
     if (!UUID.test(ref) && !/^[A-Za-z0-9_-]{16,64}$/.test(ref)) throw new ApiError(404, 'QR label not found.', 'not_found');
     return mapQrLabel(env, (await rpc(env, 'cf_owner_qr_revoke', caller, { p_ref: ref })) as Json);
+  }
+
+  // Out of service / back in service (0022): durable command row, then the same dispatch as Control.
+  if ((p = path.match(/^\/api\/owner\/commands\/([^/]+)$/)) && m === 'GET') {
+    if (!UUID.test(p[1])) throw new ApiError(404, 'Command not found.', 'not_found');
+    return reconcileCommand(env, (await rpc(env, 'cf_owner_command', caller, { p_command_id: p[1].toLowerCase() })) as Json);
+  }
+  if ((p = path.match(/^\/api\/stations\/([^/]+)\/chargers\/([^/]+)\/availability$/)) && m === 'POST') {
+    const stationId = safeId(p[1], 'Station');
+    const chargerId = safeId(p[2], 'Charger');
+    const b = (await readJsonBody(request, 1024)) as { id?: unknown; type?: unknown };
+    if (b.type !== 'Operative' && b.type !== 'Inoperative') throw new ApiError(400, 'type must be Operative or Inoperative.', 'bad_request');
+    const id = typeof b.id === 'string' && UUID.test(b.id) ? b.id.toLowerCase() : crypto.randomUUID();
+    const identity = String((await chargerRow(env, caller, stationId, chargerId)).ocpp_identity);
+    const row = (await rpc(env, 'cf_owner_charger_availability', caller, {
+      p_command_id: id, p_station_id: stationId, p_identity: identity, p_type: b.type,
+    })) as Json & { created: boolean };
+    if (!row.created) return reconcileCommand(env, row);
+    return dispatchToCharger(env, row, identity, id, 'availability', row.params as Json);
   }
 
   if ((p = path.match(/^\/api\/stations\/([^/]+)\/chargers\/([^/]+)\/(rotate-password|commission|connection)$/))) {

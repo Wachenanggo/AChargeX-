@@ -10,6 +10,7 @@ import { useLive, useRefreshOn } from '../../lib/live';
 import { useAuth } from '../../auth/AuthProvider';
 import { CopyField, ListingBadge, type ConnectionCard } from '../shared';
 import { cx, timeAgo, formatPhp } from '../../lib/format';
+import { OWNER_API_ON_WORKER } from '../../lib/config';
 import { APP_URL } from '../../lib/config';
 
 /**
@@ -346,7 +347,61 @@ function ChargerBlock({ charger, station, now, onRotate }: { charger: Charger; s
         ))}
       </ul>
       {!charger.commissioned && <p className="border-t border-ax-border px-4 py-2 text-[12px] text-ax-deal-text">Not commissioned — drivers can't start charging yet.</p>}
+      {OWNER_API_ON_WORKER && !charger.isSimulated && <ServiceControl station={station} charger={charger} />}
     </Card>
+  );
+}
+
+type OwnerCommand = { id: string; status: string; detail?: { charger?: string; message?: string } | null };
+const COMMAND_TEXT: Record<string, string> = {
+  Rejected: 'The charger refused the request.', NotSupported: 'This charger does not support it.', timeout: 'The charger did not answer in time.',
+  offline: 'The charger is offline; nothing was sent.', error: 'The charger reported an error.', dispatch_failed: 'Could not reach the charger.',
+};
+
+/** Out of service / back in service (ChangeAvailability, migration 0022). Shows only what the charger answered. */
+function ServiceControl({ station, charger }: { station: StationWithDetail; charger: Charger }) {
+  const [cmd, setCmd] = useState<{ type: 'Operative' | 'Inoperative'; row?: OwnerCommand; err?: string }>();
+  const [confirm, setConfirm] = useState<'Operative' | 'Inoperative'>();
+  useEffect(() => {
+    if (cmd?.row?.status !== 'pending') return;
+    const t = setInterval(async () => {
+      try {
+        const row = await api<OwnerCommand>(`/api/owner/commands/${cmd.row!.id}`);
+        if (row.status !== 'pending') setCmd((c) => c && { ...c, row });
+      } catch {
+        /* keep polling; the row stays pending */
+      }
+    }, 1500);
+    return () => clearInterval(t);
+  }, [cmd?.row?.id, cmd?.row?.status]);
+  const send = async (type: 'Operative' | 'Inoperative') => {
+    setConfirm(undefined);
+    setCmd({ type });
+    try {
+      setCmd({ type, row: await api<OwnerCommand>(`/api/stations/${station.id}/chargers/${charger.id}/availability`, { method: 'POST', body: { type } }) });
+    } catch (e) {
+      setCmd({ type, err: (e as Error).message });
+    }
+  };
+  const label = cmd?.type === 'Inoperative' ? 'Out of service' : 'Back in service';
+  const st = cmd?.row?.status;
+  return (
+    <div className="flex flex-wrap items-center gap-2 border-t border-ax-border px-4 py-3 text-[12px]">
+      <Button size="sm" variant="secondary" disabled={!charger.connected || st === 'pending'} onClick={() => setConfirm('Inoperative')}>Take out of service</Button>
+      <Button size="sm" variant="secondary" disabled={!charger.connected || st === 'pending'} onClick={() => setConfirm('Operative')}>Return to service</Button>
+      {!charger.connected && <span className="text-ax-muted">Available when the charger is connected.</span>}
+      <span role="status" className="text-ax-muted">
+        {cmd && !cmd.row && !cmd.err && 'Sending…'}
+        {st === 'pending' && `${label}: waiting for the charger to answer…`}
+        {st === 'Accepted' && (cmd?.row?.detail?.charger === 'Scheduled' ? `${label}: the charger will apply it after the current session.` : `${label}: the charger accepted.`)}
+        {st && st !== 'pending' && st !== 'Accepted' && <span className="text-ax-deal-text">{COMMAND_TEXT[st] ?? st}</span>}
+        {cmd?.err && <span className="text-ax-deal-text">{cmd.err}</span>}
+      </span>
+      <ConfirmDialog open={!!confirm} danger={confirm === 'Inoperative'} title={confirm === 'Inoperative' ? 'Take this charger out of service?' : 'Return this charger to service?'}
+        confirmLabel={confirm === 'Inoperative' ? 'Take out of service' : 'Return to service'}
+        body={confirm === 'Inoperative' ? 'Drivers cannot start new sessions. A running session finishes first if the charger schedules the change.' : 'The charger reports its connectors available again.'}
+        onConfirm={() => confirm && send(confirm)} onCancel={() => setConfirm(undefined)} />
+    </div>
   );
 }
 

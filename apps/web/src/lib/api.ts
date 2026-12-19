@@ -62,7 +62,7 @@ const WORKER_VEHICLE = /^\/api\/(vehicles|id-tags)\/[^/?]+$/;
 /** Owner (Network) calls the Worker serves when OWNER_API_ON_WORKER (see apps/ocpp-worker/src/owner-api.ts). */
 const OWNER_GET = /^\/api\/(owner\/[^?]+|network\/[^/?]+|stations\/[^/?]+\/qr|stations\/[^/?]+\/chargers\/[^/?]+\/connection|qr\/[^/?]+|admin\/owner-applications)$/;
 const OWNER_POST =
-  /^\/api\/(owner\/apply|stations|stations\/[^/?]+\/(status|qr)|stations\/[^/?]+\/chargers\/[^/?]+\/(rotate-password|commission)|qr\/[^/?]+\/revoke|admin\/owner-applications\/[^/?]+)$/;
+  /^\/api\/(owner\/apply|stations|stations\/[^/?]+\/(status|qr)|stations\/[^/?]+\/chargers\/[^/?]+\/(rotate-password|commission|availability)|qr\/[^/?]+\/revoke|admin\/owner-applications\/[^/?]+)$/;
 const OWNER_PATCH = /^\/api\/stations\/[^/?]+$/;
 /** Operator console calls the Worker serves when CONTROL_API_ON_WORKER (see apps/ocpp-worker/src/operator-api.ts). */
 const CONTROL = /^\/api\/control\/[^?]+$/;

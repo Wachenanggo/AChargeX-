@@ -28,7 +28,7 @@
 | Account deletion | TESTED | 0018: request/cancel (driver), admin completes in Control; personal data removed, financial records kept; blockers for active sessions/reservations/owned stations. |
 | Profile (name, PH mobile) | TESTED | 0020 + shared `normalizePhMobile`; Account editor. |
 | Meter validation alerts | TESTED | 0019: backwards, implausible jump, charger clock ahead → warning alert; billing unchanged. |
-| ChangeAvailability (out of service) | TESTED | 0021: operator/admin command in Control; real-stack round trip incl. Scheduled. Owner-side button not built. |
+| ChangeAvailability (out of service) | TESTED | 0021 Control (operator/admin) + 0022 Network (owner, own chargers only); real-stack round trips incl. Scheduled and Rejected. |
 | Owner CSV report | TESTED | Network → Session records → Download CSV (Manila time, formula-safe). |
 | Operator troubleshooting guide | IMPLEMENTED | `docs/operations/TROUBLESHOOTING.md`. |
 | CI (typecheck, tests, SQL/RLS, E2E, Docker, visual audit) | VERIFIED | Green on GitHub Actions. |

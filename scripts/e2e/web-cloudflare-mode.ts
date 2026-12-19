@@ -165,7 +165,17 @@ const liveStation = {
 const ownerStations = () => [liveStation, ...(draft ? [draft] : [])];
 const card = (identity: string, password?: string) => ({ identity, url: `wss://cf.test/ocpp/${identity}`, password, supportedVersions: ['OCPP 1.6J'], security: 'Security Profile 1: HTTP Basic auth over TLS (username = charge point identity).' });
 
+const ownerAvl: any[] = [];
+let ownerAvlPolls = 0;
 function ownerRoute(p: string, method: string, url: URL, body: any, send: (s: number, d: unknown) => Promise<void>) {
+  if (p === '/api/stations/stn-e2e-live/chargers/chg-e2e-live/availability' && method === 'POST') {
+    ownerAvl.push(body);
+    return send(200, { id: 'oc-1', command: 'availability', status: 'pending', params: { connectorId: 0, type: body.type } });
+  }
+  if (p === '/api/owner/commands/oc-1') {
+    ownerAvlPolls++;
+    return send(200, ownerAvlPolls < 2 ? { id: 'oc-1', status: 'pending' } : { id: 'oc-1', status: 'Accepted', detail: { charger: 'Scheduled' } });
+  }
   if (p === '/api/stations' && method === 'GET' && url.searchParams.get('scope') === 'mine') return send(200, ownerStations());
   if (p === '/api/network/sessions') return send(200, [{ id: 'ns-1', stationId: 'stn-e2e-live', connectorId: 'c1', chargerIdentity: '=CMD()', state: 'completed', limitPhp: 100, pricePerKwh: 20,
     energyWh: 2500, powerW: 0, costPhp: 50, createdAt: '2026-12-18T16:30:00Z', startedAt: '2026-12-18T16:30:00Z', stoppedAt: '2026-12-18T17:00:00Z', isSimulated: true }]);
@@ -503,6 +513,13 @@ async function setup(page: Page, as: 'driver' | 'owner' | 'admin' = 'driver') {
   check(ownerCalls().some((c) => c.method === 'POST' && c.path === '/api/stations/stn-e2e-draft/status' && c.body.to === 'pending'), 'submit for review sent to the Worker');
 
   await op.goto(`${APP}/network/stations/stn-e2e-live`);
+  // out of service: pending until the (mocked) charger answers, then its word is shown
+  await op.getByRole('button', { name: 'Take out of service' }).first().click();
+  await op.getByRole('dialog').getByRole('button', { name: 'Take out of service' }).click();
+  await op.getByText('Out of service: waiting for the charger to answer…').waitFor({ timeout: 5000 });
+  check(ownerAvl.length === 1 && ownerAvl[0].type === 'Inoperative', 'owner out-of-service sent once to the Worker');
+  await op.getByText('Out of service: the charger will apply it after the current session.').waitFor({ timeout: 8000 });
+  check(true, 'owner sees pending, then the charger\'s Scheduled answer (no premature success)');
   await op.getByRole('button', { name: 'Generate QR' }).click();
   await op.getByText('the code is shown only once').waitFor({ timeout: 10000 });
   check(ownerCalls().some((c) => c.method === 'POST' && c.path === '/api/stations/stn-e2e-live/qr' && c.body.connectorId === 'con-e2e-live-1' && c.body.forceNew === false), 'QR create sent to the Worker for the connector');

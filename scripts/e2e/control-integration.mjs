@@ -191,6 +191,23 @@ cp.reply(avlCall, { status: 'Scheduled' });
 cmd = await waitCommand('operator', avlId);
 check(cmd?.status === 'Accepted' && cmd.detail?.charger === 'Scheduled', `Scheduled recorded as accepted with the charger's word (${cmd?.status} ${JSON.stringify(cmd?.detail)})`);
 
+// Owner takes their own charger back into service (0022); a driver cannot.
+r = await call('driver', 'POST', `/api/stations/${station.id}/chargers/${chargerId}/availability`, { type: 'Operative' });
+check(r.status === 404, `driver cannot change availability (${r.status})`);
+const ownAvl = randomUUID();
+r = await call('owner', 'POST', `/api/stations/${station.id}/chargers/${chargerId}/availability`, { id: ownAvl, type: 'Operative' });
+check(r.status === 200 && r.data.status === 'pending', `owner availability pending until the charger answers (${r.status} ${r.data?.status})`);
+const ownCall = await cp.nextCall('ChangeAvailability');
+check(!!ownCall && ownCall[3].type === 'Operative' && ownCall[3].connectorId === 0, 'charger received the owner\'s ChangeAvailability {0, Operative}');
+cp.reply(ownCall, { status: 'Rejected' });
+let ownCmd;
+for (let i = 0; i < 20; i++) {
+  ownCmd = (await call('owner', 'GET', `/api/owner/commands/${ownAvl}`)).data;
+  if (ownCmd?.status && ownCmd.status !== 'pending') break;
+  await new Promise((res) => setTimeout(res, 250));
+}
+check(ownCmd?.status === 'Rejected', `a Rejected answer is shown as Rejected, never success (${ownCmd?.status})`);
+
 const cfgId = randomUUID();
 r = await call('admin', 'POST', `/api/control/chargers/${identity}/commands`, { id: cfgId, command: 'setConfig', params: { key: 'HeartbeatInterval', value: '120' } });
 const cfgCall = await cp.nextCall('ChangeConfiguration');

@@ -130,6 +130,18 @@ async function runCommand(env: Env, request: Request, caller: Caller, identity: 
     return report('Accepted', null); // cancelled before charging started; settled from the session
   }
 
+  return dispatchToCharger(env, row, identity, id, command, saved);
+}
+
+/**
+ * Send a command whose durable row already exists to the charger DO and report the outcome to SQL.
+ * Only the charger's CALLRESULT makes it Accepted; anything else is recorded as such.
+ */
+export async function dispatchToCharger(env: Env, row: Json, identity: string, id: string, command: string, saved: Json): Promise<Json> {
+  const report = async (status: string, detail: unknown): Promise<Json> => {
+    const r = await registryCommandResult(env, id, status, detail);
+    return r.ok ? (r.result as Json) : { ...row, status, detail };
+  };
   let rec: CommandRecord | { error: string };
   try {
     rec = (await chargerStub(env, identity).command(id, command, saved)) as unknown as CommandRecord | { error: string };
@@ -140,6 +152,9 @@ async function runCommand(env: Env, request: Request, caller: Caller, identity: 
   if (rec.status !== 'pending') return report(rec.status, rec.detail ?? null);
   return row;
 }
+
+/** Bring a pending command row up to date from the charger DO (exported for the owner routes). */
+export const reconcileCommand = (env: Env, row: Json) => reconcile(env, row);
 
 async function chargerDetail(env: Env, caller: Caller, identity: string): Promise<Json> {
   const r = (await rpc(env, 'cf_control_charger', caller, { p_identity: identity })) as Json;

@@ -6,7 +6,7 @@
 4. **Tests run (local, last pass):** typecheck; `npm test`; `npm run test:worker`; `bash supabase/tests/sql_check.sh` (14 suites); `rls_check.sh`; mock browser E2E `scripts/e2e/web-cloudflare-mode.ts`; real stack `WEB_E2E=1 bash scripts/e2e/control-integration.sh`.
 5. **Results:** all green — Node 92; Worker 71 + 117 + 10; SQL all suites 0 failed; mock browser 121/121; real stack 116/116 + 24/24. CI: green on 0e7d88f; later commits pending at handoff time.
 6. **Unfinished:** test Worker redeploy (Cloudflare token lacks Workers Scripts: Edit).
-7. **Next steps:** (a) owner-side "out of service" button in Network (needs an owner variant of the command function checking station ownership); (b) Control notification health view (queued/failed counts); (c) OCPP 2.0.1 on the Worker remains deferred until a 1.6J pilot passes; (d) wallet ledger stays gated by the owner/legal decision.
+7. **Next steps:** (b) Control notification health view (queued/failed counts); (c) OCPP 2.0.1 on the Worker remains deferred until a 1.6J pilot passes; (d) wallet ledger stays gated by the owner/legal decision.
 8. **Blockers / approvals:** see PROJECT_COMPLETION_STATE.md → Manual approvals required.
 9. **Resume:** `git fetch origin migration/cloudflare && git checkout migration/cloudflare && npm ci && npm run typecheck && npm test && npm run test:worker && bash supabase/tests/sql_check.sh`
 10. **Uncommitted work:** none.
