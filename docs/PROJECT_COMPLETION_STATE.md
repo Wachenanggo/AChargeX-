@@ -22,8 +22,15 @@
 | Payments (gateway-neutral, sandbox) | TESTED | No real gateway chosen; 0012 not live. |
 | Stored-value wallet ledger | BLOCKED | Product/legal decision: `docs/payments/WALLET_SCOPE_AND_LEDGER_GATE.md`. Per-session prepaid checkout is the current model. |
 | RFID cards, reservations, vouchers | TESTED | 0013–0016 not live. |
-| Notifications (email/SMS/push) | IN PROGRESS | Backend TESTED: migration 0017 (outbox, preferences, in-app inbox, triggers for welcome/charging started/completed/failed, station approved/rejected, refund, maintenance alert), Worker delivery job (`src/notifications.ts`, providers `log` default + `resend`), flag `NOTIFICATION_JOBS=false`. Not built: web inbox/preferences UI, SMS/push providers, low-balance/top-up (no wallet). 0017 not applied live; no sender domain/key. |
-| Privacy policy / terms / PH legal | NOT STARTED | Needs legal review; never claim compliance. |
+| Notifications (email/SMS/push) | TESTED (email path; `log` provider) | Inbox + email on/off in Account (browser E2E). Backend: migration 0017 (outbox, preferences, in-app inbox, triggers for welcome/charging started/completed/failed, station approved/rejected, refund, maintenance alert), Worker delivery job (`src/notifications.ts`, providers `log` default + `resend`), flag `NOTIFICATION_JOBS=false`. Not built: SMS/push providers, low-balance/top-up (no wallet). 0017 not applied live; no sender domain/key. |
+| Privacy notice / terms | IMPLEMENTED (draft) | `/privacy`, `/terms` with a "not in force" banner; linked from sign-up and Account. Legal review required. |
+| PH compliance checklist | IMPLEMENTED | `docs/legal/PH_COMPLIANCE_CHECKLIST.md` (DPA, BIR invoicing, BSP stored value, EVIDA/DOE, consumer). Nothing claimed. |
+| Account deletion | TESTED | 0018: request/cancel (driver), admin completes in Control; personal data removed, financial records kept; blockers for active sessions/reservations/owned stations. |
+| Profile (name, PH mobile) | TESTED | 0020 + shared `normalizePhMobile`; Account editor. |
+| Meter validation alerts | TESTED | 0019: backwards, implausible jump, charger clock ahead → warning alert; billing unchanged. |
+| ChangeAvailability (out of service) | TESTED | 0021: operator/admin command in Control; real-stack round trip incl. Scheduled. Owner-side button not built. |
+| Owner CSV report | TESTED | Network → Session records → Download CSV (Manila time, formula-safe). |
+| Operator troubleshooting guide | IMPLEMENTED | `docs/operations/TROUBLESHOOTING.md`. |
 | CI (typecheck, tests, SQL/RLS, E2E, Docker, visual audit) | VERIFIED | Green on GitHub Actions. |
 
 ## Security blockers
@@ -45,4 +52,4 @@
 
 ## Manual approvals required
 
-Applying migrations 0008–0017 live; a Cloudflare token with Workers Scripts: Edit; email sender domain + Resend key (or another provider); turning on OWNER/CONTROL/PAYMENT flags; redeploying the test Worker (now ENVIRONMENT=test); production deploy/DNS; leaked-password protection; payment gateway credentials; DOE dataset permission; any physical charger.
+Applying migrations 0008–0021 live; a Cloudflare token with Workers Scripts: Edit; email sender domain + Resend key (or another provider); turning on OWNER/CONTROL/PAYMENT flags; redeploying the test Worker (now ENVIRONMENT=test); production deploy/DNS; leaked-password protection; payment gateway credentials; DOE dataset permission; any physical charger.
