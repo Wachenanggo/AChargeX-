@@ -29,7 +29,8 @@ export function Kpi({ label, value, sub, tone }: { label: string; value: ReactNo
 
 export function Dot({ status, online = true }: { status: ConnectorStatus; online?: boolean }) {
   const t = online ? connectorTone(status) : 'offline';
-  return <span className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: TONE_DOT[t] }} title={status} />;
+  const label = online ? status.replace(/_/g, ' ') : 'offline';
+  return <span role="img" aria-label={`Connector status: ${label}`} className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: TONE_DOT[t] }} title={label} />;
 }
 
 export function CtlBadge({ children, tone = 'muted' }: { children: ReactNode; tone?: 'green' | 'red' | 'amber' | 'muted' | 'blue' }) {
