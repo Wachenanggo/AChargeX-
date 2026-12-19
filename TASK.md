@@ -144,33 +144,35 @@
 - [x] Explain the responsive shell/breakpoint behavior and replace the obsolete Google-key diagnosis with the actual Leaflet + OpenStreetMap implementation and tile-failure behavior.
 - [x] Inventory auth, map, station, session, payment, QR, OCPP, backend-selection flags and build commands.
 - [x] Record verified gaps and release dependencies in `docs/architecture/ROUTE_AND_INTEGRATION_AUDIT.md`.
-- [ ] Capture and inspect a fresh screenshot baseline for Go, Network and Control at 320/390/768/1024/1440px, including iPad portrait/landscape.
+- [x] Add a repeatable CI visual-audit job that captures all Go, Network and Control routes at 7 target viewports and uploads the report/screenshots as an artifact (`scripts/visual-audit.sh`, `scripts/screens.mjs`, `.github/workflows/ci.yml`).
+- [ ] Review the generated screenshot artifact by eye and resolve any visual defects; CI can assert navigation, empty pages, overflow and browser errors but cannot approve visual quality.
 - **Done when:** route map, dependency map, current screenshot baseline, known gaps and exact files are recorded.
 
 ### AX-UI-002 — Milestone 2: design system audit
-- **Status:** Source audit documented; implementation and visual review pending
+- **Status:** Source inventory documented; automated screenshot capture added; visual/accessibility review pending
 - **Priority:** P1
 - [x] Inventory existing `ax-*` / `ctl-*` tokens, typography, layout rules and shared UI primitives in `docs/architecture/DESIGN_SYSTEM_AUDIT.md`.
-- [ ] Capture current screenshots before changing visual primitives.
+- [x] Add screenshot artifact generation before visual changes (`achargex-responsive-visual-audit` CI artifact).
+- [ ] Review the generated screenshots by eye; audit form states, overlay accessibility, semantic status use, repeated one-off styles and responsive tables.
 - [ ] Audit form states, overlay accessibility, semantic status use, repeated one-off styles and responsive tables.
 - [ ] Add/migrate only the semantic tokens and shared primitives proven necessary by the audit.
 - **Done when:** tokens/primitives are documented, accessible, and used consistently by actual product routes with screenshot evidence.
 
 ### AX-GO-001 — Milestone 3: driver mobile UI
-- **Status:** Not started
+- **Status:** Existing responsive UI and historical screenshots; new automated baseline pending CI and visual review
 - **Priority:** P1
 - Refactor actual Home, Find, Station Details, Charging, Sessions, Garage and Wallet routes.
 - Keep the premium white/mint/electric-green driver direction; compact navigation and mobile-first structure.
 - **Done when:** structural mobile redesign is visible, routes remain functional, no horizontal overflow, screenshots inspected.
 
 ### AX-RESP-001 — Milestone 4: tablet and desktop
-- **Status:** Not started
+- **Status:** Automated 768/1024/1440 viewport coverage added; iPad visual review pending
 - **Priority:** P1
 - Verify iPad portrait/landscape and preserve desktop operational density.
 - **Done when:** layout adapts by breakpoint instead of merely shrinking desktop.
 
 ### AX-MAP-001 — Milestone 5: map and discovery
-- **Status:** Not started
+- **Status:** Leaflet/OSM implementation exists; fresh visual verification and production geocoding/tile-provider decision pending
 - **Priority:** P1
 - Diagnose provider/key error; use configured provider or documented OSM-compatible fallback with attribution.
 - Add/verify search, filters, map/list modes, station preview, manual location and freshness/source labels.
@@ -194,7 +196,7 @@
   - `e2e.mjs` UI flow: owner wizard → connection card (OCPP URL + identity) → submit for review → admin approves in Control → station visible to drivers.
   - Role enforcement: owner can't self-approve; operator can't reset; staff lock.
   - Charger-confirmed command results: Control reset, and getConfig in tests.
-- **Open:** verify audit-event and QR label lifecycle in the latest browser E2E suite; complete connected physical charger commissioning; apply migrations 0008/0009 to the intended live project only after approval.
+- **Open:** complete connected physical charger commissioning; apply migrations 0008/0009 to the intended live project only after approval. Browser/API integration suite already covers owner onboarding, approvals, QR and operator command flows.
 - **Priority:** P1
 - Verify owner onboarding, station review states, QR label lifecycle, OCPP monitoring, session management, remote commands and administration.
 - **Done when:** ownership/role enforcement, audit events and charger-confirmed command results are tested.
