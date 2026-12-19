@@ -346,7 +346,7 @@ export function Sheet({ open, onClose, title, children, footer, dark }: { open: 
         tabIndex={-1}
         role="dialog"
         aria-modal="true"
-        aria-label={title}
+        aria-labelledby={titleId}
         className={cx(
           'animate-sheet relative flex max-h-[88dvh] w-full flex-col rounded-t-[24px] shadow-sheet outline-none md:max-w-lg md:rounded-[24px]',
           dark ? 'bg-ctl-panel text-ctl-text' : 'bg-white',

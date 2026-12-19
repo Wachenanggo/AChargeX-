@@ -91,3 +91,9 @@ Control has a separate dark-workspace primitive set in `apps/web/src/control/ui.
 - Verify keyboard-only operation and screen-reader announcements in a real browser; automated screenshot checks do not establish WCAG conformance.
 - Add focused component tests for the Sheet focus lifecycle and Segmented keyboard behavior.
 - Continue auditing page-local forms, responsive data tables, icon-only controls and status announcements before closing AX-UI-002.
+
+
+### Additional accessibility pass (2026-12-19)
+- Corrected the shared Sheet/ConfirmDialog accessible name to reference the visible dialog heading with `aria-labelledby` (rather than duplicating its text in `aria-label`). This keeps the announced name tied to the actual heading.
+- Password-reset email now has native required/email semantics, email autocomplete and an email-optimized input mode. The sign-in and sign-up screens retain their existing custom validation behavior.
+- Remaining verification is explicitly manual: keyboard + screen-reader testing, modal background inertness/nested overlays, color contrast/focus-visible review, and end-to-end form/status announcement checks. Source-level semantics do not establish WCAG conformance.

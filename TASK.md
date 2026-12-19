@@ -156,10 +156,10 @@
 - [x] Review representative generated screenshots by eye across phone, tablet and desktop; no obvious visual defects found.
 - [x] Initial overlay source audit: shared Sheet/ConfirmDialog now moves focus inside, traps Tab/Shift+Tab, restores focus on close and labels the dialog from its visible heading (commit `0bcf8d2`).
 - [x] Shared Segmented control now supports roving tab focus and Arrow/Home/End keyboard selection (commit `bcf3eb7`).
-- [ ] Verify overlays with keyboard and screen readers; assess background inertness and nested overlays.
+- [ ] Verify overlays with keyboard and screen readers; assess background inertness and nested overlays. (Shared dialog accessible name now references its visible heading; manual verification remains.)
 - [x] Initial shared form semantics: `Select` label/hint/error/invalid contract matches `Input`; sign-up required fields and password minimum enforced.
 - [x] Control and Network data-table column headers explicitly declare `scope="col"`; connector status dots have accessible labels.
-- [ ] Audit form states, semantic status use, repeated one-off styles, icon-only controls and responsive tables.
+- [x] Extend form semantics to password-reset email (required, email autocomplete and input mode); shared Notice already exposes error/status roles.\n- [ ] Audit remaining form states, icon-only controls, repeated one-off styles and responsive table behavior; perform keyboard/screen-reader and contrast review.
 - [ ] Add/migrate only the semantic tokens and shared primitives proven necessary by the audit.
 - **Done when:** tokens/primitives are documented, accessible, and used consistently by actual product routes with screenshot evidence.
 

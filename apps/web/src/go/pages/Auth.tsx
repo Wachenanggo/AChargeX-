@@ -177,7 +177,7 @@ export function ResetPassword() {
             }
           }}
         >
-          <Input label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} leading={<Mail className="h-4 w-4 text-ax-muted" />} />
+          <Input label="Email" type="email" autoComplete="email" inputMode="email" required value={email} onChange={(e) => setEmail(e.target.value)} leading={<Mail className="h-4 w-4 text-ax-muted" />} />
           {err && <Notice tone={mode === 'demo' ? 'warn' : 'error'}>{err}</Notice>}
           <Button type="submit" size="lg" block loading={busy}>
             Send reset link
