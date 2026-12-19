@@ -14,8 +14,11 @@ Status labels: Implemented / Unit-tested / Integration-tested / Live-tested / Ph
 | Charger → CSMS | anything else | CALLERROR `NotImplemented` (never a fake success) |
 | CSMS → Charger | RemoteStartTransaction | Integration-tested; durable correlation; 90 s wait for StartTransaction, then the session fails and the hold is voided |
 | CSMS → Charger | RemoteStopTransaction | Integration-tested; 30 s expiry; queued for up to 24 h if the charger is offline and sent on its next frame |
-| CSMS → Charger | Reset, UnlockConnector, ChangeAvailability, GetConfiguration, ChangeConfiguration, TriggerMessage, ClearCache | **Not implemented on Cloudflare** (the Node CSMS has them). Operator commands stay on the Node service for now. |
-| Any | Security Profile 2/3 (TLS client certs), SmartCharging, LocalAuthList, Firmware update, Reservation | Not implemented |
+| CSMS → Charger | Reset, UnlockConnector, GetConfiguration, ChangeConfiguration | Integration-tested (`commands16.ts`, durable `remote_commands` rows, Control, admin-only for Reset/Unlock/ChangeConfiguration; real-stack E2E) |
+| CSMS → Charger | ChangeAvailability (Operative / Inoperative) | Integration-tested (0021 Control, 0022 owners for their own chargers; Accepted / Scheduled / Rejected) |
+| CSMS → Charger | ReserveNow, CancelReservation | Integration-tested (0015; DO alarm expiry) |
+| CSMS → Charger | TriggerMessage, ClearCache, SendLocalList, firmware, diagnostics | Not implemented on Cloudflare |
+| Any | Security Profile 2/3 (TLS client certs), SmartCharging | Not implemented |
 | — | OCPP 2.0.1 on Cloudflare | Not started (planned after 1.6 is physically verified; the Node CSMS supports 2.0.1) |
 
 ## Hardware acceptance checklist
@@ -39,16 +42,48 @@ Do these with one charger, the owner on site, and the DEMO payment provider. Rec
 15. [ ] Deploy a new Worker version during an idle connection: the charger reconnects by itself within its retry interval.
 16. [ ] Watch the Worker logs (observability) for errors, and check Cloudflare usage for the day.
 
+## Preflight (read-only, run before the visit)
+
+1. `supabase/tests/pilot_preflight.sql` in the Supabase SQL editor of the target project: every FAIL must be cleared.
+2. `npx tsx scripts/verify-worker-routes.mts https://achargex-ocpp.achargex.workers.dev https://migration-cloudflare.achargex.pages.dev`: all PASS.
+3. `GET https://achargex-ocpp.achargex.workers.dev/health` → `supabaseConfigured: true`, `registry: lookup_token`.
+
+Live test project, 2026-12-19 ~09:00 UTC:
+
+| Status | Check | Detail |
+|---|---|---|
+| PASS | schema (reconciliation, availability), Worker registry token | |
+| **FAIL** | an admin account exists | only 1 profile, role `driver` |
+| **FAIL** | an approved owner exists | 0 |
+| **FAIL** | an approved station with a real charger | 0 (only `CF-TEST-001` on a draft station) |
+| WARN | `allow_demo_on_live` | ON — pilot sessions are free |
+| PASS | gateways (none; DEMO covers the pilot), stuck sessions 0, open critical alerts 0, outbox empty | |
+
+To clear the FAILs (maintainer, in this order): sign up the first staff account in the app, then in the SQL editor
+(the same two writes `public.set_user_role` makes; that function needs an existing super admin, so the first one is
+set by hand, later roles through it):
+
+```sql
+update public.profiles set role = 'super_admin', updated_at = now() where id = (select id from auth.users where email = '<email>');
+update auth.users set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb) || '{"role":"super_admin"}' where email = '<email>';
+insert into public.audit_logs (actor_id, actor_role, action, target, detail)
+  select 'maintainer-sql', 'super_admin', 'role.set', id::text, 'super_admin (bootstrap)' from auth.users where email = '<email>';
+```
+
+Then sign out and in again (the role is read from the new session token). The owner signs up and applies in Network; the admin approves in
+Control. The owner adds the station and charger (password shown once); the admin approves the station.
+
 ## Exact steps for the first pilot
 
-1. **Owner approvals needed first:** physical charger on site; approval to point it at the test endpoint; a decision on the DEMO flag for a live charger (`update ocpp_private.billing_settings set allow_demo_on_live = true;`, DEMO-labelled, no money moves).
+1. **Owner approvals needed first:** physical charger on site; approval to point it at the test endpoint; the DEMO flag for a live charger (`allow_demo_on_live`) — **already on** on the live test project since 2026-12-19 (DEMO-labelled, no money moves; Control reconciliation lists these sessions as `demo_on_live_charger` once 0025 is applied).
 2. Create the station and charger in the app (Network → add station). An admin approves it in Control. Copy the charger password, which is shown once.
 3. On the charger's web or installer UI set the OCPP 1.6J URL (step 3 above), the identity and the password. Use 60 s heartbeat and 60 s meter interval, with measurand `Energy.Active.Import.Register`.
 4. Set the Pages preview variable `VITE_CHARGING_API_URL=https://achargex-ocpp.achargex.workers.dev` (Cloudflare Pages → achargex → Settings → Environment variables → Preview) and rebuild the preview.
 5. Run the checklist above on `https://migration-cloudflare.achargex.pages.dev`.
 6. Check the database after each session:
-   `select id,state,energy_wh,cost_php from charging_sessions order by created_at desc limit 5;`
-   `select id,status,amount_php,is_demo from payment_transactions order by created_at desc limit 5;`
+   `select id, state, energy_wh, cost_php, discount_php, stop_reason from public.charging_sessions order by created_at desc limit 5;`
+   `select id, provider, state, hold_amount, captured_amount, is_demo from public.payment_transactions order by created_at desc limit 5;`
+   (The columns are `state`, `hold_amount` and `captured_amount`; an earlier version of this file named columns that do not exist.)
 7. If anything goes wrong, use the rollback below. The Node CSMS remains available as the charger's alternative URL.
 
 ## Rollback

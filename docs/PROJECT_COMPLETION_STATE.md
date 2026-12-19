@@ -32,6 +32,7 @@
 | Owner CSV report | TESTED | Network → Session records → Download CSV (Manila time, formula-safe). |
 | Notification delivery health | TESTED | 0023: Control panel with counts and recent failures (email domain only). |
 | Operator troubleshooting guide | IMPLEMENTED | `docs/operations/TROUBLESHOOTING.md`. |
+| Physical charger pilot preparation | IMPLEMENTED; preflight run live | `pilot_preflight.sql` live 2026-12-19: blocked on accounts (no admin, no approved owner) and the charger itself. Runbook `PILOT_ACCEPTANCE.md`. |
 | Web ↔ Worker API contract (Go/Network/Control) | TESTED; live VERIFIED unauthenticated | 60 calls in `packages/shared/src/web-worker-calls.ts`; web scan + router tests; live v12 probe 64/64. Signed-in live run needs test accounts. |
 | CI (typecheck, tests, SQL/RLS, E2E, Docker, visual audit) | VERIFIED | Green on GitHub Actions. |
 

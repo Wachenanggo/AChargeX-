@@ -11,7 +11,9 @@
    `rls_check.sh` 13/13; schema drift vs live: equal.
 4. **Also done:** web ↔ Worker contract (60 calls) — web test 4/4, Worker router test 3/3, live probe 64/64
    (`scripts/verify-worker-routes.mts`). Reconciliation gaps: migration 0025 (3 new kinds + refunded-capture check), SQL 14/14, Control labels; **not applied live**.
-   **Next:** E2E, pilot prep;
+   Pilot prep: `supabase/tests/pilot_preflight.sql` (read-only; live: 3 FAIL = no admin, no approved owner, no approved
+   real station), PILOT_ACCEPTANCE.md corrected (command support, wrong SQL columns, admin bootstrap).
+   **Next:** E2E;
    signed-in live run once test accounts exist.
 5. **Blockers / approvals:** ENVIRONMENT for the test Worker redeploy (test vs production); live owner/admin test
    accounts; revert `allow_demo_on_live` before real money; payment gateway; physical charger.
