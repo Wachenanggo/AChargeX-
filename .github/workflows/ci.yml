@@ -22,6 +22,36 @@ jobs:
           WRANGLER_SEND_METRICS: 'false'
       - run: npm run build
 
+  visual-audit:
+    name: Responsive UI screenshots (demo, 7 viewports)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - name: Install Playwright Chromium (outside the repo)
+        run: |
+          mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw"
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund playwright@1.49.1
+          npx playwright install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/pw/node_modules" >> "$GITHUB_ENV"
+      - name: Capture Go, Network and Control at all target viewports
+        run: bash scripts/visual-audit.sh "$PWD/visual-audit"
+      - name: Upload screenshot baseline and report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: achargex-responsive-visual-audit
+          path: visual-audit/
+          if-no-files-found: warn
+
+
   sql-migrations:
     name: SQL migrations, owner and control APIs (local Postgres 16, rolled back)
     runs-on: ubuntu-24.04
