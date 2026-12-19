@@ -75,14 +75,16 @@ for (const [w, h] of VIEWPORTS) {
       else localStorage.removeItem('ax.demoUser');
       if (token) localStorage.setItem('ax.demoStaffToken', token);
     }, [r.user, IDS[r.user] ?? '', STAFF.includes(r.user) ? staffToken : null]);
-    await page.goto(base + r.path, { waitUntil: 'networkidle' }).catch(() => {});
+    const response = await page.goto(base + r.path, { waitUntil: 'networkidle' }).catch((e) => { errors.push(`navigation: ${e.message.split('\\n')[0]}`); return null; });
+    if (!response || !response.ok()) errors.push(`document response: ${response?.status() ?? 'no response'}`);
     await page.waitForTimeout(r.wait ?? 700);
     for (const sel of r.click ?? []) {
       await page.locator(sel).first().click({ timeout: 3000 }).catch((e) => errors.push(`click ${sel}: ${e.message.split('\n')[0]}`));
       await page.waitForTimeout(200);
     }
     if (r.scroll) await page.locator(r.scroll).first().scrollIntoViewIfNeeded().catch(() => {});
-    const m = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth }));
+    const m = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth, bodyText: document.body.innerText.trim() }));
+    if (!m.bodyText) errors.push('empty page body');
     const overflow = m.sw > m.iw + 1;
     // offenders: elements wider than viewport
     let offenders = [];
@@ -106,4 +108,4 @@ const bad = report.filter((r) => r.overflow || r.errors.length);
 console.log(`${report.length} screenshots; ${report.filter((r) => r.overflow).length} overflow; ${report.filter((r) => r.errors.length).length} with errors`);
 for (const b of bad) console.log(JSON.stringify(b));
 // Treat overflow and browser errors as CI failures, not merely report output.
-if (bad.length) process.exitCode = 1;
+if (bad.length || report.length !== ROUTES.filter((r) => !(skipStaff && STAFF.includes(r.user))).length * VIEWPORTS.length) process.exitCode = 1;
