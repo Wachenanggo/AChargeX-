@@ -81,25 +81,37 @@ export default function Wallet() {
             </EmptyState>
           ) : (
             <Card className="mt-3 divide-y divide-ax-border">
-              {q.data.map((p) => (
-                <Link key={p.id} to={p.sessionId ? `/session/${p.sessionId}` : '#'} className="flex items-center gap-3 p-4 hover:bg-ax-bg">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-[12px] bg-ax-surface">
-                    <Receipt className="h-5 w-5" aria-hidden />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[14px] font-semibold">{p.provider === 'demo' ? 'Demo wallet' : p.provider.toUpperCase()}</span>
-                    <span className="mt-0.5 flex flex-wrap items-center gap-2 text-[12px] text-ax-muted">
-                      <StatusBadge tone={STATE[p.state].tone} label={STATE[p.state].label} />
-                      {dateTime(p.createdAt)}
+              {q.data.map((p) => {
+                const content = (
+                  <>
+                    <span className="flex h-10 w-10 items-center justify-center rounded-[12px] bg-ax-surface">
+                      <Receipt className="h-5 w-5" aria-hidden />
                     </span>
-                  </span>
-                  <span className="flex flex-col items-end gap-1">
-                    <span className="num text-[15px] font-bold">{formatPhp(p.capturedAmount ?? p.holdAmount)}</span>
-                    <span className="text-[11px] text-ax-muted">{p.capturedAmount !== undefined ? `of ${formatPhp(p.holdAmount)} hold` : 'hold'}</span>
-                  </span>
-                  <ChevronRight className="h-4 w-4 text-ax-muted" aria-hidden />
-                </Link>
-              ))}
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[14px] font-semibold">{p.provider === 'demo' ? 'Demo wallet' : p.provider.toUpperCase()}</span>
+                      <span className="mt-0.5 flex flex-wrap items-center gap-2 text-[12px] text-ax-muted">
+                        <StatusBadge tone={STATE[p.state].tone} label={STATE[p.state].label} />
+                        {dateTime(p.createdAt)}
+                      </span>
+                    </span>
+                    <span className="flex flex-col items-end gap-1">
+                      <span className="num text-[15px] font-bold">{formatPhp(p.capturedAmount ?? p.holdAmount)}</span>
+                      <span className="text-[11px] text-ax-muted">{p.capturedAmount !== undefined ? `of ${formatPhp(p.holdAmount)} hold` : 'hold'}</span>
+                    </span>
+                    {p.sessionId && <ChevronRight className="h-4 w-4 text-ax-muted" aria-hidden />}
+                  </>
+                );
+                const className = "flex items-center gap-3 p-4 hover:bg-ax-bg";
+                return p.sessionId ? (
+                  <Link key={p.id} to={`/session/${p.sessionId}`} className={className} aria-label={`View transaction for ${dateTime(p.createdAt)}`}>
+                    {content}
+                  </Link>
+                ) : (
+                  <div key={p.id} className={className}>
+                    {content}
+                  </div>
+                );
+              })}
             </Card>
           )}
         </section>
