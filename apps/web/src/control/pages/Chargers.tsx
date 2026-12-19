@@ -51,12 +51,12 @@ export default function Chargers() {
           <table className="w-full min-w-[820px] text-[13px]">
             <thead>
               <tr className="border-b border-ctl-line">
-                <th className={th}>Identity</th>
-                <th className={th}>Station</th>
-                <th className={th}>Connection</th>
-                <th className={th}>Connectors</th>
-                <th className={th}>Model</th>
-                <th className={th}>Last heartbeat</th>
+                <th scope="col" className={th}>Identity</th>
+                <th scope="col" className={th}>Station</th>
+                <th scope="col" className={th}>Connection</th>
+                <th scope="col" className={th}>Connectors</th>
+                <th scope="col" className={th}>Model</th>
+                <th scope="col" className={th}>Last heartbeat</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-ctl-line">
