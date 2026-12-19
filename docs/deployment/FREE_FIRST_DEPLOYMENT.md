@@ -1,4 +1,6 @@
-# AChargeX free-first pilot deployment plan
+# AChargeX free-first pilot deployment plan (historical draft)
+
+> **Superseded for the active Cloudflare migration.** This document describes the earlier Pages + Oracle VM + Node CSMS design on `claude/nice-meitner-26a3s1`. The active target is Cloudflare Pages + Workers/Durable Objects + Supabase on `migration/cloudflare`, with Node CSMS retained as fallback. Use `docs/deployment/CLOUDFLARE_WORKERS.md` and `docs/cloudflare-ocpp-migration.md` for current Cloudflare setup. Do not provision Oracle or use this branch/config as the current go-live path without a new architecture decision.
 
 **Status:** Planned; not deployed or externally verified  
 **Target:** supervised 1–10 charger pilot  
