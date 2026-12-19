@@ -58,6 +58,14 @@ const ctlPayment: any = {
 const ctlRefundBodies: any[] = [];
 let session: any = null;
 let vehicles: any[] = [];
+const inbox: any = {
+  email: true,
+  items: [
+    { id: 'n-2', event: 'charging_completed', data: { station: 'CF test station', costPhp: 30, demo: true }, status: 'sent', readAt: null, createdAt: now },
+    { id: 'n-1', event: 'welcome', data: {}, status: 'queued', readAt: null, createdAt: now },
+  ],
+};
+const inboxBodies: any[] = [];
 let payment: any = null;
 let gets = 0;
 const nodeHits: string[] = [];
@@ -101,6 +109,17 @@ async function cfRoute(route: Route) {
   }
   if (p === '/api/sessions' && method === 'GET') return send(200, session ? [{ ...session, isDemoPayment: true }] : []);
   if (p === '/api/payments') return send(200, payment ? [payment] : []);
+  if (p === '/api/notifications' && method === 'GET') return send(200, { ...inbox, unread: inbox.items.filter((n: any) => !n.readAt).length });
+  if (p === '/api/notifications/read' && method === 'POST') {
+    inboxBodies.push(body);
+    for (const n of inbox.items) if (!body.ids || body.ids.includes(n.id)) n.readAt ??= now;
+    return send(200, { marked: 1 });
+  }
+  if (p === '/api/notifications/preferences' && method === 'POST') {
+    inboxBodies.push(body);
+    inbox.email = body.email;
+    return send(200, { email: body.email });
+  }
   if (p === '/api/vehicles' && method === 'GET') return send(200, vehicles);
   if (p === '/api/vehicles' && method === 'POST') {
     const v = { id: `veh-${vehicles.length + 1}`, userId: USER, make: body.make, model: body.model, connectors: body.connectors, bodyType: body.bodyType, batteryKwh: body.batteryKwh, isSelected: vehicles.length === 0 };
@@ -368,6 +387,20 @@ async function setup(page: Page, as: 'driver' | 'owner' | 'admin' = 'driver') {
   await page.getByText('No vehicles yet').waitFor({ timeout: 10000 });
   check(cfCalls.some((c) => c.method === 'DELETE' && c.path === '/api/vehicles/veh-1' && c.auth === `Bearer ${JWT}`), 'remove vehicle sent to the Worker');
 
+  // notification inbox (migration 0017)
+  await page.goto(`${APP}/account`);
+  await page.getByText('Charging complete at CF test station · ₱30.00').waitFor({ timeout: 10000 });
+  check(await page.getByText('2 new').isVisible(), 'inbox shows the unread count from the Worker');
+  check(await page.getByText(/Emailed · DEMO/).isVisible() && await page.getByText(/Email pending/).isVisible(), 'delivery shown honestly: Emailed only when sent, DEMO marked');
+  await page.getByRole('button', { name: 'Mark "Welcome to AChargeX" as read' }).click();
+  await page.getByText('1 new').waitFor({ timeout: 5000 });
+  check(JSON.stringify(inboxBodies.at(-1)) === JSON.stringify({ ids: ['n-1'] }), 'mark one read sends only that id');
+  await page.getByRole('checkbox', { name: /Email me about charging/ }).uncheck();
+  await page.waitForTimeout(500);
+  check(inboxBodies.at(-1)?.email === false && !(await page.getByRole('checkbox', { name: /Email me about charging/ }).isChecked()), 'email preference sent to the Worker and shown off after reload');
+  check(cfCalls.filter((c) => c.path.startsWith('/api/notifications')).every((c) => c.auth === `Bearer ${JWT}`), 'every inbox call carries the user token');
+  check(!nodeHits.some((p) => p.startsWith('/api/notifications')), 'inbox never called the Node service');
+
   // honest offline status for a real station
   await page.goto(`${APP}/station/st-real-1?connector=co-r1`);
   await page.getByText('Real station (charger offline)').first().waitFor({ timeout: 10000 });
@@ -383,12 +416,12 @@ async function setup(page: Page, as: 'driver' | 'owner' | 'admin' = 'driver') {
   // responsive screenshots
   for (const w of [320, 390, 768, 1024, 1440]) {
     await page.setViewportSize({ width: w, height: w < 768 ? 800 : 900 });
-    for (const [name, path] of [['home', '/'], ['station', '/station/st-cf-test-001'], ['setup', '/charge/co-cf-test-001-1'], ['find', '/find'], ['sessions', '/sessions'], ['receipt', '/session/sess-1'], ['wallet', '/wallet'], ['garage', '/garage']] as const) {
+    for (const [name, path] of [['home', '/'], ['station', '/station/st-cf-test-001'], ['setup', '/charge/co-cf-test-001-1'], ['find', '/find'], ['sessions', '/sessions'], ['receipt', '/session/sess-1'], ['wallet', '/wallet'], ['garage', '/garage'], ['account', '/account']] as const) {
       await page.goto(`${APP}${path}`);
       await page.waitForTimeout(800);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       check(overflow <= 1, `${name} @${w}px: no horizontal overflow (${overflow}px)`);
-      await page.screenshot({ path: `${OUT}/${name}-${w}.png` });
+      await page.screenshot({ path: `${OUT}/${name}-${w}.png`, fullPage: name === 'account' });
     }
   }
 

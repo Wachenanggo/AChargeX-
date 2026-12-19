@@ -72,5 +72,17 @@ select pg_temp.chk('retry becomes due again', pg_temp.w('select count(*)::text f
 update public.notifications set next_attempt_at = now() - interval '1 second' where id = (select id from claimed where event = 'charging_started');
 select pg_temp.chk('crashed run (stuck sending) is reclaimed at retry time', pg_temp.w('select attempts::text from public.ocpp_worker_notifications_due($T, 50) where event = ''charging_started'''), '3');
 
+-- Inbox functions
+select pg_temp.chk('inbox lists own items only', pg_temp.as_('D', 'select (select count(*) from jsonb_array_elements(public.cf_notifications() -> ''items'') e where e->>''event'' = ''maintenance_alert'')::text'), '0');
+select pg_temp.chk('inbox unread count', pg_temp.as_('D', 'select (public.cf_notifications() ->> ''unread'')'), '2');
+select pg_temp.chk('D2 inbox shows email off', pg_temp.as_('D2', 'select public.cf_notifications() ->> ''email'''), 'false');
+select pg_temp.chk('mark D2 ids from D changes nothing', pg_temp.as_('D', format('select public.cf_notifications_read(array[%L]::uuid[]) ->> ''marked''', (select id from public.notifications where user_id = pg_temp.c('D2')::uuid limit 1))), '0');
+select pg_temp.chk('mark all read', pg_temp.as_('D', 'select public.cf_notifications_read() ->> ''marked'''), '2');
+select pg_temp.chk('then unread 0', pg_temp.as_('D', 'select public.cf_notifications() ->> ''unread'''), '0');
+select pg_temp.chk('anon cannot read inbox', pg_temp.try_as('anon', null, 'select public.cf_notifications()::text'), 'ERR 42501%');
+select pg_temp.chk('prefs set on', pg_temp.as_('D2', 'select public.cf_notification_prefs_set(true) ->> ''email'''), 'true');
+select pg_temp.chk('prefs null refused', pg_temp.as_('D2', 'select public.cf_notification_prefs_set(null)::text'), 'ERR 22023%');
+select pg_temp.chk('anon cannot set prefs', pg_temp.try_as('anon', null, 'select public.cf_notification_prefs_set(true)::text'), 'ERR 42501%');
+
 \ir report.psql
 rollback;

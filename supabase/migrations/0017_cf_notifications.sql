@@ -189,3 +189,44 @@ begin
 end $$;
 revoke all on function public.ocpp_worker_notification_result(text, uuid, boolean, text, text, text, boolean) from public, authenticated;
 grant execute on function public.ocpp_worker_notification_result(text, uuid, boolean, text, text, text, boolean) to anon, service_role;
+
+-- Driver/owner inbox (SECURITY INVOKER: the RLS rules above are the only access rule).
+create or replace function public.cf_notifications(p_limit int default 50)
+returns jsonb language sql stable security invoker set search_path = '' as $$
+  select jsonb_build_object(
+    'items', coalesce((select jsonb_agg(jsonb_build_object('id', n.id, 'event', n.event, 'data', n.data, 'status', n.status,
+                         'readAt', n.read_at, 'createdAt', n.created_at) order by n.created_at desc)
+                       from (select * from public.notifications x where x.user_id = auth.uid()
+                             order by x.created_at desc limit least(greatest(coalesce(p_limit, 50), 1), 100)) n), '[]'::jsonb),
+    'unread', (select count(*) from public.notifications x where x.user_id = auth.uid() and x.read_at is null),
+    'email', coalesce((select np.email from public.notification_preferences np where np.user_id = auth.uid()), true));
+$$;
+revoke all on function public.cf_notifications(int) from public, anon;
+grant execute on function public.cf_notifications(int) to authenticated;
+
+-- Mark read: the given ids, or all when p_ids is null. Returns how many changed.
+create or replace function public.cf_notifications_read(p_ids uuid[] default null)
+returns jsonb language plpgsql volatile security invoker set search_path = '' as $$
+declare v int;
+begin
+  if auth.uid() is null then raise exception 'sign in required' using errcode = '42501'; end if;
+  if p_ids is not null and cardinality(p_ids) > 100 then raise exception 'at most 100 ids' using errcode = '22023'; end if;
+  update public.notifications set read_at = now()
+   where user_id = auth.uid() and read_at is null and (p_ids is null or id = any(p_ids));
+  get diagnostics v = row_count;
+  return jsonb_build_object('marked', v);
+end $$;
+revoke all on function public.cf_notifications_read(uuid[]) from public, anon;
+grant execute on function public.cf_notifications_read(uuid[]) to authenticated;
+
+create or replace function public.cf_notification_prefs_set(p_email boolean)
+returns jsonb language plpgsql volatile security invoker set search_path = '' as $$
+begin
+  if auth.uid() is null then raise exception 'sign in required' using errcode = '42501'; end if;
+  if p_email is null then raise exception 'email must be true or false' using errcode = '22023'; end if;
+  insert into public.notification_preferences (user_id, email, updated_at) values (auth.uid(), p_email, now())
+  on conflict (user_id) do update set email = excluded.email, updated_at = now();
+  return jsonb_build_object('email', p_email);
+end $$;
+revoke all on function public.cf_notification_prefs_set(boolean) from public, anon;
+grant execute on function public.cf_notification_prefs_set(boolean) to authenticated;

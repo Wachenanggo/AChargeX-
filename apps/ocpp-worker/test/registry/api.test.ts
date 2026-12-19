@@ -249,3 +249,32 @@ describe('customer API: garage (migration 0011)', () => {
     expect((await api('/api/vehicles', { method: 'POST', body: { make: 'x'.repeat(5000) } })).status).toBe(413);
   });
 });
+
+describe('customer API: notification inbox (migration 0017)', () => {
+  const N1 = '77777777-8888-4999-8aaa-bbbbbbbbbbbb';
+
+  it('needs a signed-in user', async () => {
+    expect((await api('/api/notifications', { auth: false })).status).toBe(401);
+    expect((await api('/api/notifications/read', { method: 'POST', body: {}, auth: false })).status).toBe(401);
+  });
+
+  it('lists, marks read and sets the email preference with the user token only', async () => {
+    const inbox = { items: [], unread: 0, email: true };
+    sb('POST', '/rest/v1/rpc/cf_notifications', inbox, { headers: asUser, body: (b) => Object.keys(b).length === 0 });
+    expect(await (await api('/api/notifications')).json()).toEqual(inbox);
+
+    sb('POST', '/rest/v1/rpc/cf_notifications_read', { marked: 1 }, { headers: asUser, body: (b) => JSON.stringify(b.p_ids) === JSON.stringify([N1]) && !('p_token' in b) });
+    expect(await (await api('/api/notifications/read', { method: 'POST', body: { ids: [N1] } })).json()).toEqual({ marked: 1 });
+    sb('POST', '/rest/v1/rpc/cf_notifications_read', { marked: 3 }, { headers: asUser, body: (b) => b.p_ids === null });
+    expect(await (await api('/api/notifications/read', { method: 'POST', body: {} })).json()).toEqual({ marked: 3 });
+
+    sb('POST', '/rest/v1/rpc/cf_notification_prefs_set', { email: false }, { headers: asUser, body: (b) => b.p_email === false });
+    expect(await (await api('/api/notifications/preferences', { method: 'POST', body: { email: false } })).json()).toEqual({ email: false });
+  });
+
+  it('refuses bad input before any database call', async () => {
+    expect((await api('/api/notifications/read', { method: 'POST', body: { ids: ['not-a-uuid'] } })).status).toBe(400);
+    expect((await api('/api/notifications/read', { method: 'POST', body: { ids: Array(101).fill(N1) } })).status).toBe(400);
+    expect((await api('/api/notifications/preferences', { method: 'POST', body: { email: 'yes' } })).status).toBe(400);
+  });
+});

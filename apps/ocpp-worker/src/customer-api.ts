@@ -341,6 +341,26 @@ async function route(request: Request, env: Env, path: string): Promise<unknown>
     if (m === 'DELETE') return rest(env, 'rpc/cf_vehicle_delete', { jwt: c.jwt, method: 'POST', body: { p_vehicle_id: p[1] } });
     return rest(env, 'rpc/cf_vehicle_update', { jwt: c.jwt, method: 'POST', body: { p_vehicle_id: p[1], p_patch: await readJsonBody(request, 4096) } });
   }
+  // Notification inbox and email preference (migration 0017): SECURITY INVOKER, RLS is the only rule.
+  if (path === '/api/notifications' && m === 'GET') return rest(env, 'rpc/cf_notifications', { jwt: requireCaller(request).jwt, method: 'POST', body: {} });
+  if (path === '/api/notifications/read' && m === 'POST') {
+    const c = requireCaller(request);
+    const b = (await readJsonBody(request, 8192)) as { ids?: unknown };
+    let ids: string[] | null = null;
+    if (b.ids !== undefined) {
+      if (!Array.isArray(b.ids) || b.ids.length > 100 || !b.ids.every((x) => typeof x === 'string' && UUID.test(x))) {
+        throw new ApiError(400, 'ids must be up to 100 notification ids.', 'bad_request');
+      }
+      ids = b.ids as string[];
+    }
+    return rest(env, 'rpc/cf_notifications_read', { jwt: c.jwt, method: 'POST', body: { p_ids: ids } });
+  }
+  if (path === '/api/notifications/preferences' && m === 'POST') {
+    const c = requireCaller(request);
+    const b = (await readJsonBody(request, 1024)) as { email?: unknown };
+    if (typeof b.email !== 'boolean') throw new ApiError(400, 'email must be true or false.', 'bad_request');
+    return rest(env, 'rpc/cf_notification_prefs_set', { jwt: c.jwt, method: 'POST', body: { p_email: b.email } });
+  }
   // RFID cards (migration 0013): Worker token + the caller's JWT; RLS lets a driver read only their own.
   if (path === '/api/id-tags' && (m === 'GET' || m === 'POST')) {
     const c = requireCaller(request);
