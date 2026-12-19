@@ -12,11 +12,11 @@ The roadmap follows the AChargeX Claude Code Master Plan's eight implementation 
 
 | Milestone | Outcome | Status |
 |---|---|---|
-| 1. Repository inspection | Verified routes, rendered components, services, integrations, tests and baseline | Partial; follow-up audit task AX-UI-001 |
+| 1. Repository inspection | Verified routes, rendered components, services, integrations, tests and baseline | Source route/integration audit documented in `docs/architecture/ROUTE_AND_INTEGRATION_AUDIT.md`; fresh screenshot baseline still pending |
 | 2. Design system | Reusable tokens, typography, controls, dialogs, sheets and responsive rules | Existing tokens/primitives; audit needed |
 | 3. Driver mobile UI | Structural mobile redesign of Go Home, Find, Station Details, Charging, Sessions, Garage, Wallet | Rendered and checked at 320–1440px: 112 screenshots, 0 horizontal overflow, 0 console errors (2026-11-30). Visual comparison to the reference images still pending |
 | 4. Tablet and desktop | Adaptive iPad portrait/landscape and desktop operations | Not verified |
-| 5. Map and discovery | Working map/fallback, search, filters, map/list, station preview, manual location | Provider/key issue requires diagnosis |
+| 5. Map and discovery | Working map/fallback, search, filters, map/list, station preview, manual location | Leaflet + OpenStreetMap/Nominatim implementation verified; tile-load failure preserves list/search. Production tile/geocoding SLA and fresh-browser check remain open |
 | 6. Driver workflow | QR-to-receipt charging flow with bounded limits and authoritative state | E2E verified 2026-11-30: charge → live kWh from simulator → stop → receipt, guest gating, revoked/valid QR, Control reset. Failure paths tested 2026-12-06 (start rejected, start timeout, cancel, stop rejected + retry, idempotency, disconnect) |
 | 7. Network and Control | Owner onboarding, approvals, QR, OCPP, sessions, remote commands, admin | Viewport check passes; Control reset and owner onboarding → admin approval → visible in Find verified end-to-end (2026-12-06). Audit-event and QR-label UI tests open |
 | 8. QA and release | Browser, responsive, authorization, build, deployment and rollback evidence | Historical CI exists; current release gate pending |
@@ -46,9 +46,9 @@ The roadmap follows the AChargeX Claude Code Master Plan's eight implementation 
 | OCPP 1.6J boot/heartbeat/status on Durable Objects | Live-tested (test endpoint) |
 | Authorize/Start/Meter/Stop, RemoteStart/Stop, offline stop queue | Integration-tested, deployed to test endpoint |
 | Customer API + web feature flag `VITE_CHARGING_API_URL` | Integration-tested, deployed to test endpoint; live browser check pending |
-| Operator commands / onboarding on Cloudflare | Not started (Node) |
+| Owner (Network) and operator (Control) APIs, onboarding and charger commands on Cloudflare | Implemented and integration-tested behind `OWNER_API` / `CONTROL_API`; flags remain off until migrations 0008/0009 are applied to the target live Supabase project and explicitly enabled |
 | OCPP 2.0.1 on Cloudflare | Not started |
-| Physical charger | Blocked (no hardware) — `docs/deployment/PILOT_ACCEPTANCE.md` |
+| OCPP 2.0.1 on Cloudflare | Not started; OCPP 1.6J physical pilot is a prerequisite |\n| Physical charger | Blocked (no hardware) — `docs/deployment/PILOT_ACCEPTANCE.md` |
 | Production (routes, DNS, real payments) | Not approved |
 
 ## Progress updates
