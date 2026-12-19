@@ -105,3 +105,5 @@ writeFileSync(`${out}/report.json`, JSON.stringify(report, null, 2));
 const bad = report.filter((r) => r.overflow || r.errors.length);
 console.log(`${report.length} screenshots; ${report.filter((r) => r.overflow).length} overflow; ${report.filter((r) => r.errors.length).length} with errors`);
 for (const b of bad) console.log(JSON.stringify(b));
+// Treat overflow and browser errors as CI failures, not merely report output.
+if (bad.length) process.exitCode = 1;
