@@ -291,8 +291,39 @@ export function Sheet({ open, onClose, title, children, footer, dark }: { open: 
   useLockBody(open);
   useEscape(open, onClose);
   const ref = useRef<HTMLDivElement>(null);
+  const titleId = useId();
   useEffect(() => {
-    if (open) ref.current?.focus();
+    if (!open) return;
+    const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const dialog = ref.current;
+    const focusable = () => dialog?.querySelectorAll<HTMLElement>(
+      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    );
+    const first = focusable()?.[0];
+    (first ?? dialog)?.focus();
+    const trap = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab' || !dialog) return;
+      const items = Array.from(focusable() ?? []).filter((el) => el.getAttribute('aria-hidden') !== 'true' && el.offsetParent !== null);
+      if (!items.length) {
+        event.preventDefault();
+        dialog.focus();
+        return;
+      }
+      const firstItem = items[0];
+      const lastItem = items[items.length - 1];
+      if (event.shiftKey && (document.activeElement === firstItem || !dialog.contains(document.activeElement))) {
+        event.preventDefault();
+        lastItem.focus();
+      } else if (!event.shiftKey && (document.activeElement === lastItem || !dialog.contains(document.activeElement))) {
+        event.preventDefault();
+        firstItem.focus();
+      }
+    };
+    document.addEventListener('keydown', trap);
+    return () => {
+      document.removeEventListener('keydown', trap);
+      previouslyFocused?.focus();
+    };
   }, [open]);
   if (!open) return null;
   return (
@@ -312,7 +343,7 @@ export function Sheet({ open, onClose, title, children, footer, dark }: { open: 
       >
         <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-ax-border md:hidden" aria-hidden />
         <div className="flex items-center justify-between gap-3 px-5 pb-2 pt-3">
-          <h2 className="text-[17px] font-bold">{title}</h2>
+          <h2 id={titleId} className="text-[17px] font-bold">{title}</h2>
           <button type="button" onClick={onClose} aria-label="Close" className={cx('-mr-2 inline-flex h-10 w-10 items-center justify-center rounded-full', dark ? 'hover:bg-ctl-raised' : 'hover:bg-ax-surface')}>
             <X className="h-5 w-5" />
           </button>
