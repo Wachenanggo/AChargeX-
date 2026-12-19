@@ -5,7 +5,7 @@
 > IMPLEMENTED, TESTED, VERIFIED, BLOCKED, DEFERRED. VERIFIED = checked on a real service.
 
 - **Branch:** `migration/cloudflare`
-- **Latest commit:** see `git log -1` (this file is updated with each handoff; last handoff in `SESSION_HANDOFF.md`)
+- **Latest commit:** see `git log -1` (CI green on ac7bc9b, run 50467995600; handoff in `SESSION_HANDOFF.md`)
 - **Overall:** Development ready (A). Not private-beta, pilot or production ready.
 - **Current phase:** 1 (security foundation hardening) alongside 7 (financial gate) and 11 (deployment config).
 
