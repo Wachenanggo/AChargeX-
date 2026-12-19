@@ -161,7 +161,7 @@ export default function StationForm() {
             </div>
             <div className="md:col-span-2">
               <span className="text-[13px] font-semibold">Photos and ownership documents</span>
-              <label className={cx('mt-2 flex items-center gap-3 rounded-[14px] border-2 border-dashed border-ax-border p-4 text-[13px] text-ax-muted', user?.isDemo && 'opacity-60')}>
+              <label className={cx('mt-2 flex items-center gap-3 rounded-[14px] border-2 border-dashed border-ax-border p-4 text-[13px] text-ax-muted focus-within:ring-2 focus-within:ring-ax-green focus-within:ring-offset-2', user?.isDemo && 'opacity-60')}>
                 <FileUp className="h-5 w-5" />
                 <span className="flex-1">{user?.isDemo ? 'Uploads need Supabase Storage — unavailable in demo mode. AChargeX reviewers will request documents during verification.' : 'Upload photos, permit or proof of ownership (PDF/JPG).'}</span>
                 <input type="file" multiple accept="image/*,application/pdf" disabled={user?.isDemo} className="sr-only" />
@@ -180,7 +180,7 @@ export default function StationForm() {
               </MapContainer>
             </div>
             <div className="mt-3 flex flex-wrap items-center gap-3">
-              <span className="num rounded-[10px] bg-ax-surface px-3 py-2 text-[13px]">
+              <span aria-live="polite" aria-atomic="true" className="num rounded-[10px] bg-ax-surface px-3 py-2 text-[13px]">
                 {loc.lat.toFixed(5)}, {loc.lng.toFixed(5)}
               </span>
               <Button
@@ -270,7 +270,7 @@ export default function StationForm() {
             </Notice>
           </div>
         )}
-        {err && <div role="alert" aria-live="assertive" className="mt-4"><Notice tone="error">{err}</Notice></div>}
+        {err && <div className="mt-4"><Notice tone="error">{err}</Notice></div>}
       </Card>
 
       <div className="mt-4 flex justify-between gap-2">

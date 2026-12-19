@@ -105,7 +105,7 @@ export default function LiveSession() {
     <Shell>
       <div className="mx-4 flex items-start justify-between rounded-[16px] bg-ax-navy-card px-4 py-3.5">
         <span className="flex min-w-0 flex-col gap-0.5">
-          <span className={cx('text-[11px] font-bold tracking-[1.4px]', failed ? 'text-ax-deal' : 'text-ax-green')}>
+          <span aria-live="polite" aria-atomic="true" className={cx('text-[11px] font-bold tracking-[1.4px]', failed ? 'text-ax-deal' : 'text-ax-green')}>
             {awaitingPayment ? 'WAITING FOR PAYMENT' : awaitingCard ? 'TAP YOUR CARD' : waiting ? 'CONNECTING TO CHARGER' : s.state === 'charging' ? 'CHARGING IN PROGRESS' : s.state === 'stopping' ? 'STOPPING' : failed ? 'SESSION NOT STARTED' : s.state.toUpperCase()}
           </span>
           <span className="truncate text-[16px] font-semibold">{d?.station?.name}</span>
