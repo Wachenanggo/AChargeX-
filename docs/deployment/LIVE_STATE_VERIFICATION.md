@@ -179,3 +179,9 @@ Not covered without a live session: signed-in behaviour on live (roles, SQL). Au
 so without a session a missing signed-in route cannot be told apart live; the in-process router test
 covers that for the source, and the v12 bundle was checked to contain the newest route strings (§2).
 Next step needs live test accounts: a driver, an owner (approved) and an admin, then a signed-in run.
+
+## 6. Repo migrations not yet on live
+
+| File | What | Risk | Apply when |
+|---|---|---|---|
+| `0025_cf_reconciliation_gaps.sql` | replaces the read-only, admin-only `cf_control_reconciliation`: new kinds `captured_without_completed_session`, `refunds_exceed_capture`, `demo_on_live_charger`; capture check also on refunded payments | none for data (function only); rollback = 0016's definition | after approval; then re-run the fingerprint (function md5 changes by design) |

@@ -283,8 +283,18 @@ const RECON_LABEL: Record<string, string> = {
   refund_pending_over_24h: 'Refund pending over 24 h',
   checkout_pending_expired: 'Checkout expired, still pending',
   paid_after_failure: 'Paid after failure',
+  captured_without_completed_session: 'Money kept, session not completed',
+  refunds_exceed_capture: 'Refunds exceed capture',
+  demo_on_live_charger: 'DEMO payment on a real charger (nothing collected)',
 };
-const RECON_RED = new Set(['payment_review', 'refund_failed', 'paid_after_failure', 'capture_differs_from_cost']);
+const RECON_RED = new Set([
+  'payment_review',
+  'refund_failed',
+  'paid_after_failure',
+  'capture_differs_from_cost',
+  'captured_without_completed_session',
+  'refunds_exceed_capture',
+]);
 
 function reconDetail(r: ReconRow): string {
   const parts: string[] = [];
@@ -296,7 +306,7 @@ function reconDetail(r: ReconRow): string {
   if (r.capturedPhp !== undefined && r.capturedPhp !== null) parts.push(`captured ${formatPhp(Number(r.capturedPhp))}`);
   if (r.holdPhp !== undefined) parts.push(`hold ${formatPhp(Number(r.holdPhp))}`);
   if (r.settlePhp !== undefined && r.settlePhp !== null) parts.push(`settle ${formatPhp(Number(r.settlePhp))}`);
-  if (r.amountPhp !== undefined && r.amountPhp !== null) parts.push(`${r.refundKind === 'unused_prepayment' ? 'unused prepayment' : 'amount'} ${formatPhp(Number(r.amountPhp))}`);
+  if (r.amountPhp !== undefined && r.amountPhp !== null) parts.push(`${r.kind === 'refunds_exceed_capture' ? 'refunded' : r.refundKind === 'unused_prepayment' ? 'unused prepayment' : 'amount'} ${formatPhp(Number(r.amountPhp))}`);
   if (r.attempts) parts.push(`${r.attempts} attempt${r.attempts === 1 ? '' : 's'}`);
   if (r.note) parts.push(r.note);
   if (r.error) parts.push(`error: ${r.error}`);

@@ -19,7 +19,7 @@
 | Network owner portal (Worker API) | TESTED, live backend ready | 0008 live and schema-verified; `OWNER_API=true` on test Worker v12. No owner account live yet. |
 | Control CSMS (Worker API) | TESTED, live backend ready | 0009 live and schema-verified; `CONTROL_API=true` on v12. No staff account live yet. |
 | Live updates (Realtime) | TESTED | 0010 live; not verified on real Realtime. |
-| Payments (gateway-neutral, sandbox) | TESTED | No real gateway chosen; 0012 live (verified). `allow_demo_on_live=true` on the test project (free DEMO charging; revert before real money). |
+| Payments (gateway-neutral, sandbox) | TESTED | No real gateway chosen; 0012 live (verified). Reconciliation: 14 kinds after 0025 (repo only, awaiting approval to apply live). `allow_demo_on_live=true` on the test project (free DEMO charging; revert before real money). |
 | Stored-value wallet ledger | BLOCKED | Product/legal decision: `docs/payments/WALLET_SCOPE_AND_LEDGER_GATE.md`. Per-session prepaid checkout is the current model. |
 | RFID cards, reservations, vouchers | TESTED | 0013–0016 live (verified). |
 | Notifications (email/SMS/push) | TESTED (email path; `log` provider) | Inbox + email on/off in Account (browser E2E). Backend: migration 0017 (outbox, preferences, in-app inbox, triggers for welcome/charging started/completed/failed, station approved/rejected, refund, maintenance alert), Worker delivery job (`src/notifications.ts`, providers `log` default + `resend`), flag `NOTIFICATION_JOBS=false`. Not built: SMS/push providers, low-balance/top-up (no wallet). 0017 not applied live; no sender domain/key. |
