@@ -13,7 +13,11 @@
    (`scripts/verify-worker-routes.mts`). Reconciliation gaps: migration 0025 (3 new kinds + refunded-capture check), SQL 14/14, Control labels; **not applied live**.
    Pilot prep: `supabase/tests/pilot_preflight.sql` (read-only; live: 3 FAIL = no admin, no approved owner, no approved
    real station), PILOT_ACCEPTANCE.md corrected (command support, wrong SQL columns, admin bootstrap).
-   **Next:** E2E;
+   E2E: mock browser 126/126 (0025 labels), real stack 122/122 (0025: no false positives on paid / late-paid / failed
+   paths; DEMO-on-real-charger listed). CI on a327ead/5afd052 failed one real-stack assertion that predates 0025
+   (expected no entry for a settling payment; this stack runs allow_demo_on_live, so the new informational kind
+   appears) — fixed in the next commit.
+   **Next:**
    signed-in live run once test accounts exist.
 5. **Blockers / approvals:** ENVIRONMENT for the test Worker redeploy (test vs production); live owner/admin test
    accounts; revert `allow_demo_on_live` before real money; payment gateway; physical charger.

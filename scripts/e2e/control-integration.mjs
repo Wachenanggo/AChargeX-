@@ -311,7 +311,8 @@ await cp2.send('StopTransaction', { transactionId: tx, meterStop: 3000, timestam
 d = await detailOf(sess.id);
 check(d?.session?.state === 'completed' && d.session.costPhp === 48 && d.payment?.state === 'authorized' && d.payment.settleAmount === 48, `stopped at ₱48.00; settlement of ₱48.00 queued (${d?.payment?.state})`);
 r = await call('admin', 'GET', '/api/control/reconciliation');
-check(r.status === 200 && !r.data.some((x) => x.paymentId === d.payment.id), 'a settlement queued < 1 h is not flagged');
+// demo_on_live_charger (0025) is informational and expected here: this stack runs with allow_demo_on_live on.
+check(r.status === 200 && !r.data.some((x) => x.paymentId === d.payment.id && x.kind !== 'demo_on_live_charger'), 'a settlement queued < 1 h is not flagged');
 check((await runJobs()) === 200, 'scheduled payment jobs ran');
 d = await detailWhen(sess.id, (x) => x?.payment?.state === 'captured' && x.payment.refunds?.length);
 check(d?.payment?.state === 'captured' && d.payment.capturedAmount === 48, `captured ₱48.00 (${d?.payment?.state} ${d?.payment?.capturedAmount})`);
@@ -350,6 +351,15 @@ const s3 = r.data;
 await fetch(s3.checkoutUrl, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'outcome=failed', redirect: 'manual' });
 d = await detailOf(s3.id);
 check(d?.session?.state === 'cancelled' && d.payment?.state === 'failed', `failed payment → session cancelled (${d?.session?.state}/${d?.payment?.state})`);
+// Reconciliation (0025) after the paid, late-paid-after-cancel and failed paths: none of them is money kept on an
+// unfinished session or refunds above a capture. This stack runs with allow_demo_on_live on, so every sandbox
+// session on the (non CF-TEST) charger is listed as demo_on_live_charger, including the charged one.
+r = await call('admin', 'GET', '/api/control/reconciliation');
+const bad0025 = r.status === 200 ? r.data.filter((x) => ['captured_without_completed_session', 'refunds_exceed_capture'].includes(x.kind)) : null;
+check(r.status === 200 && bad0025.length === 0, `0025: no money kept on unfinished sessions, no refunds above capture (${r.status}, ${JSON.stringify(bad0025?.map((x) => x.kind))})`);
+const demoLive = r.status === 200 ? r.data.filter((x) => x.kind === 'demo_on_live_charger') : [];
+check(demoLive.some((x) => x.sessionId === sess.id) && demoLive.every((x) => x.isDemo === true && !/^CF-TEST-/.test(x.chargerIdentity)),
+  `0025: sandbox sessions on the real charger are listed as DEMO on a real charger (${demoLive.length})`);
 // 10. RFID cards (migration 0013): a card alone never starts; "tap my card" with a DEMO hold does.
 r = await call('driver', 'POST', '/api/id-tags', { tag: '04:e2:e2:01', label: 'E2E card' });
 const card = r.data;

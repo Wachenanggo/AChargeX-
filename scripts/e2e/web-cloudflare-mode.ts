@@ -242,6 +242,8 @@ function controlRoute(p: string, method: string, url: URL, body: any, send: (s: 
     return send(200, [
       { kind: 'settlement_retrying', paymentId: 'pay-retry-0001', gateway: 'sandbox', settlePhp: 30, attempts: 2, error: 'gateway timeout', isDemo: true, at: now },
       { kind: 'paid_after_failure', paymentId: 'pay-late-0002', gateway: 'sandbox', note: 'paid after the session failed; return in full', isDemo: true, at: now },
+      { kind: 'refunds_exceed_capture', paymentId: 'pay-over-0003', gateway: 'sandbox', capturedPhp: 150, amountPhp: 160, isDemo: true, at: now },
+      { kind: 'demo_on_live_charger', sessionId: 'ses-demo-0004', paymentId: 'pay-demo-0004', chargerIdentity: 'CP-LIVE-DEMO', costPhp: 50, isDemo: true, at: now },
     ]);
   }
   if (p === `/api/control/payments/${ctlPayment.id}/refund` && method === 'POST') {
@@ -597,6 +599,8 @@ async function setup(page: Page, as: 'driver' | 'owner' | 'admin' = 'driver') {
   await cp.goto(`${APP}/control/payments`);
   await cp.getByText('Settlement retrying').waitFor({ timeout: 10000 });
   check(await cp.getByText('Paid after failure').isVisible(), 'reconciliation shows the new kinds (settlement retrying, paid after failure)');
+  check(await cp.getByText('Refunds exceed capture').isVisible() && await cp.getByText(/captured ₱150\.00 · refunded ₱160\.00/).isVisible(), 'reconciliation (0025): refunds above the capture, with both amounts');
+  check(await cp.getByText('DEMO payment on a real charger (nothing collected)').isVisible() && await cp.getByText(/CP-LIVE-DEMO/).isVisible(), 'reconciliation (0025): DEMO payment on a real charger, with the charger');
   check(await cp.getByText('unused prepayment · succeeded').isVisible(), 'payments table lists the unused prepayment refund');
   await cp.getByRole('button', { name: 'Refund', exact: true }).click();
   const amountBox = cp.getByLabel('Amount (PHP)');
