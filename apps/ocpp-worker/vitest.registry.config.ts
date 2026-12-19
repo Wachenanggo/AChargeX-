@@ -18,6 +18,7 @@ export default defineWorkersConfig({
         miniflare: {
           bindings: {
             ENVIRONMENT: 'development',
+            ALLOWED_ORIGINS: 'http://localhost:5173',
             OCPP_DEV_MODE: 'true',
             HEARTBEAT_INTERVAL_S: '30',
             SUPABASE_URL: 'https://registry.test',

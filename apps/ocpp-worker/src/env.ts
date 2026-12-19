@@ -2,7 +2,7 @@ import type { ChargerDO } from './charger-do';
 
 export interface Env {
   CHARGER: DurableObjectNamespace<ChargerDO>;
-  /** "production" | "preview" | "development". Anything else is treated as production. */
+  /** "production" | "test" | "preview" | "development". Anything but preview/development is treated as production; "test" additionally allows the CF-TEST browser console. */
   ENVIRONMENT: string;
   /** "true" = accept unauthenticated chargers and plain ws://. Never in production. */
   OCPP_DEV_MODE: string;

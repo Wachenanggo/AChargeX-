@@ -10,7 +10,7 @@ const KEY = 'sb_secret_test_only';
 const ORIGIN = 'https://ocpp.test';
 const simEnv = {
   ...env,
-  ENVIRONMENT: 'production',
+  ENVIRONMENT: 'test',
   OCPP_DEV_MODE: 'false',
   OCPP_TEST_CONSOLE: 'true',
   SUPABASE_URL: SUPABASE,
@@ -72,6 +72,14 @@ describe('browser charger simulator', () => {
     expect(res.headers.get('cache-control')).toContain('no-store');
     const html = await res.text();
     expect(html).toContain('SIMULATOR');
+  });
+
+  it('is off (404) when ENVIRONMENT is production even with OCPP_TEST_CONSOLE=true', async () => {
+    const prod = { ...simEnv, ENVIRONMENT: 'production' };
+    for (const path of ['/test', '/sim']) {
+      const r = await worker.fetch(new Request(ORIGIN + path), prod as typeof env);
+      expect(r.status).toBe(404);
+    }
   });
 
   it('is off (404) unless OCPP_TEST_CONSOLE=true', async () => {

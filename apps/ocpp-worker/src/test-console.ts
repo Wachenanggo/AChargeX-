@@ -42,8 +42,13 @@ export function basicHeader(user: string, pass: string): string {
   return 'Basic ' + btoa(bin);
 }
 
+/**
+ * The browser test console (/test, /sim) is never served when ENVIRONMENT is exactly
+ * "production", whatever OCPP_TEST_CONSOLE says. The shared test endpoint runs with
+ * ENVIRONMENT "test" (still strict for dev mode, triggers and sandbox payments).
+ */
 export function testConsoleEnabled(env: Env): boolean {
-  return env.OCPP_TEST_CONSOLE === 'true';
+  return env.OCPP_TEST_CONSOLE === 'true' && env.ENVIRONMENT !== 'production';
 }
 
 export async function runTestSession(request: Request, env: Env, handle: Handler): Promise<Response> {

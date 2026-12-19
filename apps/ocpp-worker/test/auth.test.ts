@@ -167,7 +167,7 @@ describe('browser test console (/test)', () => {
       }) as Request<unknown, IncomingRequestCfProperties>,
       e,
     );
-  const consoleEnv = { ...prodEnv, OCPP_TEST_CONSOLE: 'true' };
+  const consoleEnv = { ...prodEnv, ENVIRONMENT: 'test', OCPP_TEST_CONSOLE: 'true' };
 
   it('serves the page only when enabled, with a strict CSP', async () => {
     const page = await worker.fetch(new Request('https://ocpp.test/test') as Request<unknown, IncomingRequestCfProperties>, consoleEnv);
@@ -198,7 +198,7 @@ describe('registry via lookup token (no service-role key)', () => {
   const PUB = 'sb_publishable_test_only';
   const TOKEN = 'test-only-lookup-token-0123456789abcdef';
   const tokenEnv = {
-    ...env, ENVIRONMENT: 'production', OCPP_DEV_MODE: 'false',
+    ...env, ENVIRONMENT: 'test', OCPP_DEV_MODE: 'false',
     SUPABASE_URL: SUPABASE, SUPABASE_SERVICE_ROLE_KEY: undefined, SUPABASE_PUBLISHABLE_KEY: PUB, OCPP_LOOKUP_TOKEN: TOKEN,
   };
 

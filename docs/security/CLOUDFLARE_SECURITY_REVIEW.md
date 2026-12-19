@@ -25,7 +25,7 @@ Reviewer: Claude Code, on branch `migration/cloudflare`. Every check listed was 
 | S2 | Low | Leaked-password protection is disabled in Supabase Auth. | **Owner action**: Dashboard → Authentication → Policies → enable. |
 | S3 | Info | Advisor WARNs "SECURITY DEFINER function executable by anon/authenticated" for `ocpp_worker_*`, `cf_session_*`, `cf_test_stations`, `cf_public_config`. | Accepted: each function checks the Worker token first (42501 otherwise) and has `search_path=''`. `cf_public_config` returns one boolean. |
 | S4 | Info | RLS enabled with no policies on `ocpp_private.*`, `charger_credentials`, `webhook_events`. | Intended: these are reachable only through the definer functions. |
-| S5 | Low | `ALLOWED_ORIGINS` on the test endpoint includes `http://localhost:5173`. | Remove it before production. CORS is not an auth boundary here (the JWT is), but keep it tight anyway. |
+| S5 | Low | `ALLOWED_ORIGINS` on the test endpoint includes `http://localhost:5173`. | **Fixed (2026-12-19):** removed from `wrangler.jsonc`; the Worker also drops loopback and plain-http origins unless ENVIRONMENT is preview/development (`test/origins.test.ts`). The test console is refused when ENVIRONMENT is exactly `production`; the test endpoint now runs as ENVIRONMENT `test` (still strict for dev mode, triggers, sandbox). A separate `env.production` block exists in `wrangler.jsonc` with the console off; not deployed. |
 | S6 | Low | `/sim` and `/test` are enabled on the test endpoint (`OCPP_TEST_CONSOLE=true`). They only accept `CF-TEST-*` identities and the same origin. | Set `OCPP_TEST_CONSOLE=false` before production. |
 
 ## Negative tests (all run; all passed)

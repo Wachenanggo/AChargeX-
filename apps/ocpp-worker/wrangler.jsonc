@@ -23,7 +23,9 @@
   // are set with `wrangler secret put` and never committed. Locally they go in
   // .dev.vars (git-ignored); see .dev.vars.example.
   "vars": {
-    "ENVIRONMENT": "production",
+    // "test": strict like production, but the CF-TEST browser console may be on.
+    // "production" refuses the console regardless of OCPP_TEST_CONSOLE (see env.production).
+    "ENVIRONMENT": "test",
     // "true" accepts chargers WITHOUT authentication and over plain ws://.
     // Refused at runtime when ENVIRONMENT is "production".
     "OCPP_DEV_MODE": "false",
@@ -42,11 +44,38 @@
     // approves applying it and turning the jobs on. The cron itself then does nothing.
     "PAYMENT_JOBS": "false",
     // Browser origins allowed to call /api. Exact origins only, comma-separated.
-    "ALLOWED_ORIGINS": "https://wachenanggo.github.io,https://migration-cloudflare.achargex.pages.dev,https://achargex.pages.dev,http://localhost:5173"
+    "ALLOWED_ORIGINS": "https://wachenanggo.github.io,https://migration-cloudflare.achargex.pages.dev,https://achargex.pages.dev"
   },
 
   // Payment jobs every 5 minutes (no-op while PAYMENT_JOBS is "false").
   "triggers": { "crons": ["*/5 * * * *"] },
 
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+
+  // Production environment (`wrangler deploy --env production`). NOT deployed: needs the
+  // maintainer's approval, live migrations and a decided origin list. No workers.dev URL;
+  // add a route or custom domain at release. Secrets must be set per environment.
+  "env": {
+    "production": {
+      "name": "achargex-ocpp-production",
+      "workers_dev": false,
+      "preview_urls": false,
+      "durable_objects": {
+        "bindings": [{ "name": "CHARGER", "class_name": "ChargerDO" }]
+      },
+      "vars": {
+        "ENVIRONMENT": "production",
+        "OCPP_DEV_MODE": "false",
+        "HEARTBEAT_INTERVAL_S": "60",
+        "OCPP_TEST_CONSOLE": "false",
+        "CUSTOMER_API": "true",
+        "OWNER_API": "false",
+        "CONTROL_API": "false",
+        "PAYMENT_JOBS": "false",
+        "ALLOWED_ORIGINS": "https://achargex.pages.dev"
+      },
+      "triggers": { "crons": ["*/5 * * * *"] },
+      "observability": { "enabled": true }
+    }
+  }
 }

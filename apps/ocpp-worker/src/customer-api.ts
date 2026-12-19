@@ -48,11 +48,14 @@ export function customerApiEnabled(env: Env): boolean {
   return env.CUSTOMER_API === 'true';
 }
 
-function allowedOrigins(env: Env): string[] {
+/** Loopback and plain-http origins are honoured only in preview and development. */
+export function allowedOrigins(env: Env): string[] {
+  const relaxed = ['preview', 'development'].includes(env.ENVIRONMENT);
   return (env.ALLOWED_ORIGINS ?? '')
     .split(',')
     .map((s) => s.trim().replace(/\/+$/, ''))
-    .filter((s) => /^https?:\/\/[^/]+$/.test(s));
+    .filter((s) => /^https?:\/\/[^/]+$/.test(s))
+    .filter((s) => relaxed || (s.startsWith('https://') && !/^https:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(s)));
 }
 
 /** A URL the payment checkout may send the customer back to: an allowed app origin only. */
