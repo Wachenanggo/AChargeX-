@@ -1,6 +1,6 @@
 # AChargeX Architecture Snapshot
 
-> Snapshot of the repository at the engineering-foundation branch starting point. It is a map for future verification, not a substitute for reading the implementation.
+> Updated 2026-12-19 against `migration/cloudflare`. Detailed route and integration evidence: `docs/architecture/ROUTE_AND_INTEGRATION_AUDIT.md`; design token and primitive inventory: `docs/architecture/DESIGN_SYSTEM_AUDIT.md`.
 
 ## Product topology
 
@@ -52,14 +52,25 @@ Root Dockerfile builds web and OCPP server; OCPP process serves the built SPA an
 ### Vercel frontend + backend
 Vercel is configured as a static frontend host only. API and OCPP remain on a separately hosted long-running Node service. Frontend uses `VITE_API_URL`; backend CORS must allow the exact Vercel origin. Render or a VM can be that backend, depending on uptime requirements.
 
-## Known architecture questions to verify
+## Current Cloudflare implementation (verified in source and CI)
 
-1. Current rendered Go Home/Find components and why current mobile screenshots differ from target references.
-2. Map provider configuration and the reported API-key error; confirm fallback and attribution.
-3. Whether every owner/driver/admin route has matching server-side permission and RLS enforcement.
-4. Payment provider implementation status; README and deployment notes indicate demo wallet only.
-5. Whether real charger operation has been tested on physical hardware for both protocol versions.
-6. Production persistence, backups, observability, rate limits and operational recovery.
-7. Whether current branch protections and environment-specific deployment gates are configured.
+- `apps/ocpp-worker` is a separate Cloudflare Worker with one Durable Object per charger identity. The current Worker path supports OCPP 1.6J; the Node service remains the reference/fallback and supports 1.6J plus 2.0.1.
+- `apps/web/src/App.tsx` renders Go, Network and Control as distinct route trees. Network is owner-scoped; Control is the operator/administrator CSMS. They share the domain/backend, not a combined permission boundary.
+- `apps/web/src/lib/api.ts` selects Node vs Worker per path/method. Customer API, Network API and Control API are separate opt-in flags. In `apps/ocpp-worker/wrangler.jsonc`, `CUSTOMER_API=true`, while `OWNER_API=false` and `CONTROL_API=false` pending live database migration and release approval.
+- Worker migrations 0008–0016 add owner, Control, Realtime, vehicle, payments, ID-tag, reservation and voucher functionality. These migrations are tested in local Postgres CI; this does not mean all have been applied to the live Supabase project.
+- Network and Control Worker implementations exist and have local real-stack integration coverage. Production routing is not enabled. Control on the Worker does not currently provide an OCPP frame log or an unregistered-charger list.
+- The Go Find map uses Leaflet + OpenStreetMap tiles and Nominatim place search; it does not require a Google Maps API key. Tile failure shows a warning while list/search remains available. Public OSM services are not a production SLA.
+- Cloudflare live updates use Supabase Realtime as a change signal and reload authorized rows through the API. The Node backend uses SSE.
+- Payments are gateway-neutral and include webhook verification contracts, settlement/refund/reconciliation paths and DEMO support. No real gateway is enabled. Stored-value wallet/top-up capability is not implemented and is intentionally gated on legal/product approval.
+
+## Remaining architecture questions and release gates
+
+1. Capture fresh browser screenshots and inspect Go, Network and Control at mobile, tablet and desktop sizes; source audit is not visual sign-off.
+2. Apply and verify the remaining required Supabase migrations on the target live project before enabling Worker Network/Control/payment flags.
+3. Verify Cloudflare Realtime against the real Supabase service after migration 0010 is live.
+4. Choose and configure a real payment provider only after webhook, settlement, refund, reconciliation and operational approvals; keep real-money paths disabled until then.
+5. Test with a physical OCPP charger. OCPP 2.0.1 remains on the Node service until the 1.6 physical pilot is accepted.
+6. Complete backup/restore, monitoring, usage/load limits, incident response and rollback evidence before production routing.
+7. Obtain an authorized DOE station dataset and explicit reuse terms before importing external station data.
 
 Do not mark these as solved without code/test/provider evidence.
