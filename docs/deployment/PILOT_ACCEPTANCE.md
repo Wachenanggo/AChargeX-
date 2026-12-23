@@ -23,7 +23,7 @@ Status labels: Implemented / Unit-tested / Integration-tested / Live-tested / Ph
 
 ## Hardware acceptance checklist
 
-Do these with one charger, the owner on site, and the DEMO payment provider. Record each result in TASK.md.
+Do these with one charger, the owner on site, and the DEMO payment provider. Record each result under AX-OCPP-002 in TASK.md.
 
 1. [ ] The charger supports OCPP 1.6J over **WSS** with Basic auth (Security Profile 1), and its firmware version is recorded.
 2. [ ] The station is created and **approved**, and the charger is registered with identity `<ID>`. The generated password is entered on the charger.
@@ -98,7 +98,7 @@ Control. The owner adds the station and charger (password shown once); the admin
 - `OCPP_TEST_CONSOLE=false`. Remove `http://localhost:5173` and the preview origin from `ALLOWED_ORIGINS`.
 - `delete from public.stations where id = 'st-cf-test-001';` and `delete from ocpp_private.test_settings;`
 - Enable leaked-password protection in Supabase Auth.
-- Real payment provider (AX-PAY-001): the gateway-neutral backbone (checkout, signed webhooks, idempotency, settlement, refunds, reconciliation) is built and tested with a sandbox gateway only (M7, `docs/payments/GATEWAY_ADAPTERS.md`). Still open: the owner's choice of gateway, its adapter and credentials, applying 0012 live and enabling the gateway. Until then real providers are refused, not faked.
+- Real payment provider (AX-PAY-001): the gateway-neutral backbone (checkout, signed webhooks, idempotency, settlement, refunds, reconciliation) is built and tested with a sandbox gateway only (M7, `docs/payments/GATEWAY_ADAPTERS.md`). Still open: the owner's choice of gateway, its adapter and credentials and enabling the gateway (0012 is live on the test project). Until then real providers are refused, not faked.
 - Custom domain and route (DNS change): owner approval.
 
 ## Cost and free-tier estimate (Cloudflare docs, 2026-12-18)

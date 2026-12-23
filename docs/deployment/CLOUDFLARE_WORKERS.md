@@ -18,7 +18,7 @@ Cloudflare builds every push itself; no GitHub Actions workflow or API token is 
 
 | Setting | Value |
 |---|---|
-| Production branch | `main` (to be confirmed by the maintainer; GitHub's default branch is `claude/nice-meitner-26a3s1`) |
+| Production branch | `main` (checked 2026-12-23; branch migration is AX-DEP-005) |
 | Production deployments | **Off** (`production_deployments_enabled: false`) |
 | Preview deployments | On for all branches: `https://<branch-alias>.achargex.pages.dev`, with PR comments |
 | Build command | `npm ci && npm run build -w @achargex/web` |
@@ -240,7 +240,7 @@ disconnect), run inside a transaction that was rolled back (no rows left). Worke
 ### Payments: gateway backbone and sandbox (M7, 2026-12-18; local and CI only)
 
 Migration `0012_cf_payments.sql` and `src/payments/`. The design and the adapter contract are in
-`docs/payments/GATEWAY_ADAPTERS.md`. **0012 is not applied to the live database. No gateway is enabled
+`docs/payments/GATEWAY_ADAPTERS.md`. **0012 is live on the test project since 2026-12-19. No gateway is enabled
 anywhere live, and the deployed test Worker was not redeployed.**
 
 | Route / setting | Notes |
@@ -315,28 +315,28 @@ To use the service key instead: `npx wrangler secret put SUPABASE_SERVICE_ROLE_K
 
 - Uploaded 2026-12-17 through the Cloudflare API (deployment `4de8a9fb`, version `c72a4e07`). To make
   the first upload possible, the account-level workers.dev subdomain `achargex.workers.dev` was created
-  (Cloudflare requires one before any Worker upload). This Worker's own workers.dev address is disabled.
-- Routes, custom domains, DNS, enabling workers.dev and real charger traffic need maintainer approval.
-- Operator commands (Reset, Unlock, ChangeAvailability, configuration), owner onboarding and QR labels on
-  the Worker, and OCPP 2.0.1 are later phases; they remain on the Node service.
+  (Cloudflare requires one before any Worker upload). At that time its workers.dev address was disabled; it has been the test endpoint since 2026-12-18.
+- Routes, custom domains, DNS and real charger traffic need maintainer approval.
+- OCPP 2.0.1 is a later phase (AX-OCPP-003); it remains on the Node service. Operator commands, owner
+  onboarding and QR labels are on the Worker since 2026-12-18/19.
 - Pilot checklist, rollback and cost estimate: `docs/deployment/PILOT_ACCEPTANCE.md`.
   Security review: `docs/security/CLOUDFLARE_SECURITY_REVIEW.md`.
 - Hibernation and eviction were not exercised by the tests. The tests check that state is
   persisted in DO storage, not a real eviction.
 
-### Notifications (migration 0017, 2026-12-19; not live)
+### Notifications (migration 0017, live on the test project since 2026-12-19; delivery off)
 
 The database queues notifications (`public.notifications`); the Worker's 5-minute cron sends them
 when `NOTIFICATION_JOBS=true`. Code: `apps/ocpp-worker/src/notifications.ts`.
 
 | Setting | Where | Value |
 |---|---|---|
-| `NOTIFICATION_JOBS` | `wrangler.jsonc` var | `false` until 0017 is applied live |
+| `NOTIFICATION_JOBS` | `wrangler.jsonc` var | `false`; turning it on is AX-OPS-005 |
 | `EMAIL_PROVIDER` | var | `log` (default: logs domain + subject, sends nothing) or `resend` |
 | `RESEND_API_KEY` | `wrangler secret put RESEND_API_KEY` | from resend.com, restricted to sending |
 | `EMAIL_FROM` | `wrangler secret put EMAIL_FROM` (or var) | e.g. `AChargeX <no-reply@mail.your-domain.ph>`, on a domain verified in Resend (SPF/DKIM DNS records) |
 
-Activation (each step needs the maintainer): apply 0017 → deploy with `NOTIFICATION_JOBS=true`,
+Activation (each step needs the maintainer): confirm 0017 is applied → deploy with `NOTIFICATION_JOBS=true`,
 `EMAIL_PROVIDER=log` and watch `notification.log` lines in Workers logs → verify a sender domain →
 set the two secrets and `EMAIL_PROVIDER=resend`. With `resend` but a missing key or sender, rows
 stay queued and retry ("email provider not configured"); nothing is marked sent.

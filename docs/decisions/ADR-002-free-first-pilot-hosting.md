@@ -1,6 +1,6 @@
 # ADR-002: Free-first hosting and security boundaries for the AChargeX pilot
 
-- **Status:** Proposed
+- **Status:** Superseded in part by [ADR-005](ADR-005-cloudflare-target-platform.md) (the Oracle VM and Caddy backend). The payment, demo-isolation and Supabase boundaries still apply.
 - **Date:** 2026-12-07
 - **Decision owners:** AChargeX maintainers
 

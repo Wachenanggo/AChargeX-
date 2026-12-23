@@ -2,7 +2,7 @@
 
 Status (2026-12-18): the payment backbone is built and tested with a **sandbox gateway
 only**. No real gateway is chosen, no credentials exist, and no real money can move.
-Migration `0012_cf_payments.sql` is **not applied** to the live Supabase project, and no
+Migration `0012_cf_payments.sql` is live on the test Supabase project since 2026-12-19; no
 gateway (sandbox included) is enabled on any live database.
 
 ## How a gateway payment works

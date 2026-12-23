@@ -1,5 +1,7 @@
 # Cloudflare Owner and Operator API Migration
 
+> **Update 2026-12-23:** migrations 0008 and 0009 have been live on the test project, and `OWNER_API`/`CONTROL_API` on in the test Worker, since 2026-12-19 ([evidence](deployment/LIVE_STATE_VERIFICATION.md)). Where the text below says "not applied" or "off", it describes 2026-12-18.
+
 Status (2026-12-18): slices A–D are implemented on `migration/cloudflare` behind flags (`OWNER_API`, `CONTROL_API` on the Worker; `VITE_OWNER_API_ON_WORKER`, `VITE_CONTROL_API_ON_WORKER` in the web app), all off by default. Migrations 0008 and 0009 are tested rolled back and end to end on local services (`scripts/e2e/control-integration.sh`), and are **not applied to the live project**.
 
 - Slice C: `supabase/migrations/0009_cf_control.sql` + `apps/ocpp-worker/src/operator-api.ts`. Commands are written before dispatch, answered only by the charger (the DO writes the result back), and reconciled on read. Not on this backend: the OCPP frame log and the unregistered-charger list; the Control UI says so.

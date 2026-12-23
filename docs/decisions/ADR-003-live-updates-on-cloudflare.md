@@ -1,6 +1,6 @@
 # ADR-003: Live updates on the Cloudflare backend
 
-- **Status:** Accepted for `migration/cloudflare` (live use waits for migration 0010 on the Supabase project)
+- **Status:** Accepted for `migration/cloudflare` (migration 0010 is live on the test project since 2026-12-19; the real Realtime service is still unverified, AX-QA-001)
 - **Date:** 2026-12-18
 - **Decision owners:** AChargeX maintainers
 
