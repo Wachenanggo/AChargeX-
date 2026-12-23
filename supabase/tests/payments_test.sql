@@ -221,15 +221,32 @@ select pg_temp.chk('wrong amount after failure → a person, stays failed', pg_t
   '{"result": "paid_after_failure"}/failed');
 select pg_temp.chk('critical "paid after failure" alert', (select count(*)::text from public.alerts where severity = 'critical' and message like 'Payment ' || pg_temp.c('P4') || ' was paid after failure%dashboard.'), '1');
 select pg_temp.chk('reconciliation: paid_after_failure', pg_temp.has_kind('paid_after_failure', pg_temp.c('P4')::uuid), 'true');
-select pg_temp.chk('paid after failure → all of it goes back, nothing starts', pg_temp.event('ev-s4-p', 'paid', 'sbx_ref_s4', 60, 'PHP') || '/' ||
+select pg_temp.chk('paid after failure: returned', pg_temp.event('ev-s4-p', 'paid', 'sbx_ref_s4', 60, 'PHP'), '{"result": "refund"}');
+select pg_temp.chk('paid after failure → all of it goes back, nothing starts',
   (select p.state || '/' || p.settle_amount || '/' || cs.state || '/' || cs.error from public.payment_transactions p join public.charging_sessions cs on cs.id = p.session_id where p.id = pg_temp.c('P4')::uuid),
-  '{"result": "refund"}/authorized/0.00/cancelled/Your payment arrived too late to start charging. It is being returned in full.');
+  'authorized/0.00/cancelled/Your payment arrived too late to start charging. It is being returned in full.');
 select pg_temp.chk('no longer in reconciliation', pg_temp.has_kind('paid_after_failure', pg_temp.c('P4')::uuid), 'false');
 select pg_temp.chk('a second paid event changes nothing', pg_temp.event('ev-s4-q', 'paid', 'sbx_ref_s4', 60, 'PHP'), '{"state": "authorized", "result": "already_paid"}');
-select pg_temp.chk('settled: voided, the full PHP 60 queued once', pg_temp.w(format('select (public.ocpp_worker_payment_settled($T, %L, true, null) ->> ''state'')', pg_temp.c('P4'))) || '/' ||
-  (select count(*) || '/' || sum(amount) || '/' || min(kind) from public.refunds where payment_id = pg_temp.c('P4')::uuid), 'voided/1/60.00/unused_prepayment');
+select pg_temp.chk('settled with 0: voided', pg_temp.w(format('select (public.ocpp_worker_payment_settled($T, %L, true, null) ->> ''state'')', pg_temp.c('P4'))), 'voided');
+select pg_temp.chk('the full PHP 60 queued once',
+  (select count(*) || '/' || sum(amount) || '/' || min(kind) from public.refunds where payment_id = pg_temp.c('P4')::uuid), '1/60.00/unused_prepayment');
 select pg_temp.chk('a failed payment cannot be reopened to keep money', pg_temp.reopen(5), 'ERR P0001 invalid payment transition failed -> authorized');
 select pg_temp.chk('other event type is recorded and ignored', pg_temp.event('ev-s4-o', 'other', 'sbx_ref_s4', 60, 'PHP'), '{"result": "ignored"}');
+
+-- 0030: the Worker stopped after the payment was recorded and before the charger was asked --------
+insert into ctx select 'S30', pg_temp.start('D', 'con-pt-4', 60, 'qrph', 'pay-key-s30');
+insert into ctx values ('P30', pg_temp.j('S30', 'paymentId'));
+select pg_temp.w(format('select public.ocpp_worker_payment_attach($T, %L, %L, %L, null)::text', pg_temp.c('P30'), 'sbx_ref_s30', 'https://w.test/pay/sandbox/sbx_ref_s30'));
+select pg_temp.chk('0030: paid, waiting for the charger', pg_temp.event('ev-s30', 'paid', 'sbx_ref_s30', 60, 'PHP')::jsonb ->> 'result', 'start');
+select pg_temp.w('select public.ocpp_worker_payment_sweep($T)::text');
+select pg_temp.chk('0030: a start in progress is left alone', (select state::text from public.charging_sessions where payment_transaction_id = pg_temp.c('P30')::uuid), 'starting');
+set local session_replication_role = replica;
+update public.payment_transactions set updated_at = now() - interval '6 minutes' where id = pg_temp.c('P30')::uuid;
+update public.charging_sessions set created_at = now() - interval '6 minutes' where payment_transaction_id = pg_temp.c('P30')::uuid;
+set local session_replication_role = origin;
+select pg_temp.w('select public.ocpp_worker_payment_sweep($T)::text');
+select pg_temp.chk('0030: after 5 minutes it fails and all the money is queued to go back',
+  (select cs.state || '/' || p.settle_amount || '/' || (p.settle_requested_at is not null) from public.payment_transactions p join public.charging_sessions cs on cs.id = p.session_id where p.id = pg_temp.c('P30')::uuid), 'failed/0.00/true');
 
 -- S5: expiry sweep, then late paid inside the 30-minute window → refund; S6: failed 30 min after expiry
 insert into ctx select 'S5', pg_temp.start('D', 'con-pt-4', 70, 'gcash', 'pay-key-s5');
@@ -237,13 +254,13 @@ insert into ctx values ('P5', pg_temp.j('S5', 'paymentId'));
 select pg_temp.w(format('select public.ocpp_worker_payment_attach($T, %L, %L, %L, null)::text', pg_temp.c('P5'), 'sbx_ref_s5', 'https://w.test/pay/sandbox/sbx_ref_s5'));
 update public.payment_transactions set checkout_expires_at = now() - interval '1 minute' where id = pg_temp.c('P5')::uuid;
 update public.payment_transactions set checkout_expires_at = now() + interval '10 minutes' where id = pg_temp.c('P3')::uuid;
-select pg_temp.chk('sweep cancels the expired session only', pg_temp.w('select public.ocpp_worker_payment_sweep($T)::text'), '{"failed": 0, "cancelled": 1}');
+select pg_temp.chk('sweep cancels the expired session only', pg_temp.w('select public.ocpp_worker_payment_sweep($T)::text'), '{"stuck": 0, "failed": 0, "cancelled": 1}');
 select pg_temp.chk('S5 cancelled, payment still pending', (select cs.state || '/' || p.state from public.payment_transactions p join public.charging_sessions cs on cs.id = p.session_id where p.id = pg_temp.c('P5')::uuid), 'cancelled/pending');
 select pg_temp.chk('late paid within 30 min → refund', pg_temp.event('ev-s5-p', 'paid', 'sbx_ref_s5', 70, 'PHP'), '{"result": "refund"}');
 insert into ctx select 'S6', pg_temp.start('D', 'con-pt-4', 50, 'gcash', 'pay-key-s6');
 insert into ctx values ('P6', pg_temp.j('S6', 'paymentId'));
 update public.payment_transactions set checkout_expires_at = now() - interval '31 minutes' where id = pg_temp.c('P6')::uuid;
-select pg_temp.chk('sweep fails pending 30 min after expiry', pg_temp.w('select public.ocpp_worker_payment_sweep($T)::text'), '{"failed": 1, "cancelled": 1}');
+select pg_temp.chk('sweep fails pending 30 min after expiry', pg_temp.w('select public.ocpp_worker_payment_sweep($T)::text'), '{"stuck": 0, "failed": 1, "cancelled": 1}');
 select pg_temp.chk('S6 failed and cancelled', (select p.state || '/' || cs.state from public.payment_transactions p join public.charging_sessions cs on cs.id = p.session_id where p.id = pg_temp.c('P6')::uuid), 'failed/cancelled');
 
 -- S7: adapter missing → payment failed, session cancelled

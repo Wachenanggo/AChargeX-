@@ -41,8 +41,9 @@ gateway.
 
 - **Lost webhooks:** every run, the job asks the gateway about open checkouts older than 2 minutes (`lookup`). A paid one takes
   the same path as a webhook. An overdue one is closed at the gateway (`expireCheckout`) before it is recorded as expired.
+  A payment already marked failed is still asked about hourly, for 7 days or until the gateway says it is closed or paid (0030).
 - **Refunds in progress:** `refund` may answer `pending`. The refund is then never sent again; the job asks for its state
-  (`refundStatus`) every 10 minutes at most.
+  (`refundStatus`) every 10 minutes at most. A last attempt that never got an answer fails after an hour, with an alert (0030).
 - **Claim links:** some QR Ph refunds need the customer to open a link. Whoever holds the link can take the money, so it is stored
   in `ocpp_private.refund_claims` and shown only to the customer who paid (Wallet and receipt). Emails and Control never contain it.
 - **Failed refunds:** an alert is raised and the customer is still owed the money. An admin sends it again from Control. If the

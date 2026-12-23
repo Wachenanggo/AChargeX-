@@ -117,6 +117,18 @@ select pg_temp.chk('adjustment', pg_temp.u('A1', 'cf_admin_ledger_adjust', forma
 select pg_temp.chk('the same key adjusts once', pg_temp.u('A1', 'cf_admin_ledger_adjust', format('%L, -3.66, ''Charger visit'', ''key-00001''', pg_temp.c('OA')))::jsonb ->> 'created', 'false');
 select pg_temp.chk('balance', pg_temp.bal('OA'), '40.00/0.00/40.00');
 
+-- 0030: the balance falls while a draft waits --------------------------------------------
+savepoint before_guard;
+select pg_temp.u('A1', 'cf_admin_payouts_create', '') \gset x_
+create temp table guard as select id::text p from ocpp_private.owner_payouts where state = 'draft';
+select pg_temp.u('A1', 'cf_admin_ledger_adjust', format('%L, -10, ''Refund'', ''key-00002''', pg_temp.c('OA'))) \gset x_
+select pg_temp.u('A2', 'cf_admin_payout_set', format('%L, ''approve'', null', p)) guard_answer from guard \gset
+select pg_temp.u('A1', 'cf_admin_payout_set', format('%L, ''cancel'', ''balance fell''', p)) guard_cancel from guard \gset
+select pg_temp.bal('OA') guard_balance \gset
+rollback to savepoint before_guard;
+select pg_temp.chk('0030: a draft above the balance cannot be approved', :'guard_answer', 'ERR 55000 the balance fell%');
+select pg_temp.chk('0030: it can be cancelled, and the rest is payable', (:'guard_cancel'::jsonb ->> 'state') || ' ' || :'guard_balance', 'cancelled 30.00/0.00/30.00');
+
 -- What an owner sees -----------------------------------------------------------------
 select pg_temp.chk('owner A sees own balance, DEMO apart', (v ->> 'available') || '/' || (v ->> 'demoBalance'), '40.00/89.10') from (select pg_temp.u('OA', 'cf_owner_earnings', '')::jsonb v) x;
 select pg_temp.chk('owner A sees nothing of B', (pg_temp.u('OA', 'cf_owner_earnings', '') like '%Ledger B%')::text, 'false');

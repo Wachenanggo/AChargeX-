@@ -47,7 +47,8 @@ select id, state, charger_identity, started_at, energy_wh, cost_php, limit_php, 
 select id, command, status, detail, created_at, completed_at from public.remote_commands where charger_identity = 'CP-ID' order by created_at desc limit 10;
 ```
 - `starting` too long: the DO waits 90 s for StartTransaction, then calls `ocpp_worker_start_failed`
-  (session failed, hold released). If it stays, the charger is probably offline → §1.
+  (session failed, hold released). If that call was lost, the payment job does the same after 5 minutes (0030, only while
+  `PAYMENT_JOBS` is on). If it still stays, the charger is probably offline → §1.
 - `stopping`: the RemoteStop is queued in the DO for 24 h if the charger is offline and sent on reconnect.
   The session settles when the charger sends StopTransaction (with its meter value).
 - Use Control → session → Stop. Watch the command row: `Accepted` / `Rejected` / `timeout` / `offline`.
