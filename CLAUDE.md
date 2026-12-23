@@ -64,6 +64,7 @@ npm run test:worker    # Cloudflare Worker in local workerd
 npm run build
 sudo bash supabase/tests/sql_check.sh
 sudo bash supabase/tests/rls_check.sh
+sudo bash supabase/tests/restore_rehearsal.sh   # backup and restore with scripts/ops
 node scripts/check-docs.mjs
 node scripts/screens.mjs http://localhost:4173 screenshots
 node scripts/e2e.mjs http://localhost:4173 screenshots/e2e

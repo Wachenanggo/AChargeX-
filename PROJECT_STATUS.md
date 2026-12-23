@@ -37,7 +37,8 @@ signed in (AX-QA-001), there is no separate staging database, and known dependen
 | Account deletion, profile, meter alerts | TESTED | — |
 | Privacy notice and terms | IMPLEMENTED (draft) | Not in force; no legal review (AX-OPS-006) |
 | Responsive layout, 320–1440 px; accessibility | TESTED | No person has used a screen reader (AX-QA-003) |
-| Backup and restore, monitoring, incident response | Process written only | Nothing rehearsed (AX-OPS-004) |
+| Backup and restore | TESTED on local databases | Never run on Supabase; no live backup exists (AX-OPS-004) |
+| Monitoring, incident response | Process written only | No on-call person; nothing sends alerts (AX-OPS-004) |
 
 ## Environments
 
@@ -61,7 +62,7 @@ Details: [live state verification](docs/deployment/LIVE_STATE_VERIFICATION.md).
 | Dependency advisories in development tools only (runtime ones fixed, in review) | AX-SEC-004 |
 | No branch protection; the default branch is 130+ commits behind | AX-DEP-005 |
 | Leaked-password protection is off | AX-SEC-003 |
-| No tested restore, monitoring or on-call person | AX-OPS-004 |
+| No live backup, monitoring or on-call person | AX-OPS-004 |
 | No Philippine legal or tax review | AX-OPS-006 |
 
 ## Latest test results

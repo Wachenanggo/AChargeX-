@@ -68,6 +68,8 @@ jobs:
         run: sudo bash supabase/tests/sql_check.sh
       - name: RLS checks (0001)
         run: sudo bash supabase/tests/rls_check.sh
+      - name: Backup and restore rehearsal (scripts/ops)
+        run: sudo bash supabase/tests/restore_rehearsal.sh
 
   control-integration:
     name: End to end on real services (Postgres 16 + PostgREST + Worker + scripted OCPP 1.6J charger)
