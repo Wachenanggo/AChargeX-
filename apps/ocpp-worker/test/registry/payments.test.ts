@@ -213,6 +213,7 @@ describe('payment jobs', () => {
   it('sweep, settle through the adapter, report a missing adapter as a failure, run refunds', async () => {
     sb('POST', '/rest/v1/rpc/ocpp_worker_gateway_checks', []);
     sb('POST', '/rest/v1/rpc/ocpp_worker_refunds_pending', []);
+    sb('POST', '/rest/v1/rpc/ocpp_worker_ledger_post', { ok: true, posted: 0 });
     sb('POST', '/rest/v1/rpc/ocpp_worker_payment_sweep', { cancelled: 1, failed: 0 }, { body: withToken });
     sb('POST', '/rest/v1/rpc/ocpp_worker_card_sweep', { expired: 0 }, { body: withToken });
     sb('POST', '/rest/v1/rpc/ocpp_worker_reservation_sweep', { expired: 0, cancelled: 0 }, { body: withToken });
@@ -231,6 +232,7 @@ describe('payment jobs', () => {
   it('the scheduled() handler runs the jobs; with PAYMENT_JOBS off it does nothing', async () => {
     sb('POST', '/rest/v1/rpc/ocpp_worker_gateway_checks', []);
     sb('POST', '/rest/v1/rpc/ocpp_worker_refunds_pending', []);
+    sb('POST', '/rest/v1/rpc/ocpp_worker_ledger_post', { ok: true, posted: 0 });
     sb('POST', '/rest/v1/rpc/ocpp_worker_payment_sweep', { cancelled: 0, failed: 0 });
     sb('POST', '/rest/v1/rpc/ocpp_worker_settlements_due', []);
     sb('POST', '/rest/v1/rpc/ocpp_worker_refunds_due', []);
@@ -243,7 +245,7 @@ describe('payment jobs', () => {
 
 /** Only the lists named in `due` hold rows; every other job list is empty. */
 function jobQueues(due: Record<string, unknown[]>) {
-  for (const fn of ['payment_sweep', 'card_sweep', 'reservation_sweep']) sb('POST', `/rest/v1/rpc/ocpp_worker_${fn}`, {});
+  for (const fn of ['payment_sweep', 'card_sweep', 'reservation_sweep', 'ledger_post']) sb('POST', `/rest/v1/rpc/ocpp_worker_${fn}`, {});
   for (const fn of ['gateway_checks', 'settlements_due', 'refunds_due', 'refunds_pending']) sb('POST', `/rest/v1/rpc/ocpp_worker_${fn}`, due[fn] ?? [], { body: withToken });
 }
 const pmEnv = { ...env, PAYMONGO_SECRET_KEY: 'sk_test_unit_only', PAYMONGO_WEBHOOK_SECRET: 'whsk_unit_only' };
@@ -304,6 +306,20 @@ describe('payment jobs with a gateway that answers later (PayMongo, mocked)', ()
     pm('GET', '/refunds/ref_d', 200, { data: { id: 'ref_d', attributes: { status: 'failed' } } });
     sb('POST', '/rest/v1/rpc/ocpp_worker_refund_final', { ok: true }, { body: (b) => b.p_refund_id === 'r-d' && b.p_ok === false });
     expect(await runPaymentJobs(pmEnv)).toMatchObject({ refundPending: 1, refunded: 1, refundFailed: 2, errors: [] });
+  });
+});
+
+describe('owner settlement routes', () => {
+  const O = `/api/control/owners/${PAYMENT}`;
+  it('pass validated values to the database with the caller token', async () => {
+    sb('POST', '/rest/v1/rpc/cf_admin_owner_terms', { ok: true }, { headers: asUser, body: (b) => withToken(b) && b.p_owner === PAYMENT && b.p_commission === 12.5 && b.p_fee_bearer === 'owner' && b.p_hold_days === 7 && b.p_min_payout === 500 && b.p_payout_label === 'BPI 1234' });
+    expect((await api(`${O}/terms`, { method: 'POST', body: { commissionPercent: 12.5, feeBearer: 'owner', holdDays: 7, minPayout: 500, account: 'BPI 1234' } })).status).toBe(200);
+    // Not a number: sent as null, which the database refuses. Never guessed.
+    sb('POST', '/rest/v1/rpc/cf_admin_owner_terms', { ok: true }, { body: (b) => b.p_commission === null && b.p_hold_days === null });
+    await (await api(`${O}/terms`, { method: 'POST', body: { commissionPercent: '12', holdDays: 1.5 } })).arrayBuffer();
+    sb('POST', '/rest/v1/rpc/cf_admin_payout_set', { ok: true, state: 'paid' }, { headers: asUser, body: (b) => b.p_payout === PAYMENT && b.p_action === 'paid' && b.p_text === 'REF-1' });
+    expect((await api(`/api/control/payouts/${PAYMENT}`, { method: 'POST', body: { action: 'paid', text: 'REF-1' } })).status).toBe(200);
+    expect((await api('/api/control/payouts/not-an-id', { method: 'POST', body: {} })).status).toBe(404);
   });
 });
 

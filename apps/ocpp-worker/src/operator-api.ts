@@ -12,6 +12,9 @@
  *   GET  /api/control/payments                      (admin) with refunds and the refundable amount
  *   POST /api/control/payments/:id/refund           (admin) { amount, reason, idempotencyKey } (0012)
  *   POST /api/control/refunds/:id/retry             (admin) { reason, checked } re-issue a failed refund (0026)
+ *   GET  /api/control/settlements                   (admin) owner balances, terms and payouts (0027)
+ *   POST /api/control/owners/:id/terms|adjust       (admin) commission terms; ledger correction with a reason
+ *   POST /api/control/payouts, /payouts/:id         (admin) make drafts; { action: approve|paid|cancel|returned, text }
  *   POST /api/control/id-tags/block                 (admin) { tag, blocked, reason } (0014)
  *   GET  /api/control/account-deletions             (admin) open deletion requests (0018)
  *   POST /api/control/account-deletions/:id/complete (admin) remove personal data, keep financial records
@@ -228,6 +231,24 @@ export async function operatorRoute(request: Request, env: Env, path: string): P
     const reason = typeof b.reason === 'string' ? b.reason.trim().slice(0, 200) : '';
     if (reason.length < 3) throw new ApiError(400, 'A reason is required.', 'invalid');
     return rpc(env, 'cf_admin_refund_retry', caller, { p_refund_id: p[1], p_reason: reason, p_checked: b.checked === true });
+  }
+  if (path === '/api/control/settlements' && m === 'GET') return rpc(env, 'cf_control_settlements', caller, {});
+  if ((p = path.match(/^\/api\/control\/owners\/([^/]+)\/(terms|adjust)$/)) && m === 'POST') {
+    if (!UUID.test(p[1])) throw new ApiError(404, 'Owner not found.', 'not_found');
+    const b = await readBody(request);
+    const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 100) / 100 : null);
+    const text = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : null);
+    if (p[2] === 'adjust') return rpc(env, 'cf_admin_ledger_adjust', caller, { p_owner: p[1], p_amount: num(b.amount), p_reason: text(b.reason, 201), p_key: text(b.idempotencyKey, 65) });
+    return rpc(env, 'cf_admin_owner_terms', caller, {
+      p_owner: p[1], p_commission: num(b.commissionPercent), p_fee_bearer: text(b.feeBearer, 10), p_hold_days: Number.isInteger(b.holdDays) ? b.holdDays : null,
+      p_min_payout: num(b.minPayout), p_payout_label: text(b.account, 61),
+    });
+  }
+  if (path === '/api/control/payouts' && m === 'POST') return rpc(env, 'cf_admin_payouts_create', caller, {});
+  if ((p = path.match(/^\/api\/control\/payouts\/([^/]+)$/)) && m === 'POST') {
+    if (!UUID.test(p[1])) throw new ApiError(404, 'Payout not found.', 'not_found');
+    const b = await readBody(request);
+    return rpc(env, 'cf_admin_payout_set', caller, { p_payout: p[1], p_action: typeof b.action === 'string' ? b.action.slice(0, 20) : '', p_text: typeof b.text === 'string' ? b.text.slice(0, 201) : null });
   }
   if (path === '/api/control/id-tags/block' && m === 'POST') {
     const b = await readBody(request);

@@ -56,6 +56,25 @@ const ctlPayment: any = {
   refunds: [{ id: 'rf-claiming', kind: 'unused_prepayment', amount: 11, state: 'processing', claimExpiresAt: now, createdAt: now }, { id: 'rf-failed-1', kind: 'refund', amount: 7, state: 'failed', error: 'gateway timeout', createdAt: now }, { id: 'rf-unused-1', kind: 'unused_prepayment', amount: 152, state: 'succeeded', createdAt: now }],
 };
 const ctlRefundBodies: any[] = [];
+const terms = { commissionPercent: 10, feeBearer: 'owner', holdDays: 7, minPayout: 500, account: 'BPI 1234' };
+const settlements: any = {
+  payoutsEnabled: true, secondApprover: true,
+  owners: [
+    { ownerId: OWNER, name: 'Davao EV Hub', terms, available: 1250.5, pending: 320, payable: 1250.5, demoBalance: 43.2, unposted: 0 },
+    { ownerId: ADMIN, name: 'New Owner Co', terms: null, available: 0, pending: 0, payable: 0, demoBalance: 0, unposted: 3 },
+  ],
+  payouts: [
+    { id: '44444444-5555-4666-8777-888888888888', ownerId: OWNER, name: 'Davao EV Hub', amount: 900, state: 'draft', account: 'BPI 1234', createdAt: now, mine: false },
+    { id: '44444444-5555-4666-8777-888888888889', ownerId: OWNER, name: 'Mine EV', amount: 700, state: 'draft', account: 'BPI 1234', createdAt: now, mine: true },
+  ],
+};
+const settlementCalls: { path: string; body: any }[] = [];
+const line = (id: number, kind: string, amount: number, isDemo = false) => ({ id, kind, amount, isDemo, station: 'Owner live station', at: now, availableAt: now });
+const earnings = {
+  available: 1250.5, pending: 320, demoBalance: 43.2, terms,
+  lines: [line(6, 'refund', -20), line(5, 'gateway_fee', -1.34), line(4, 'commission', -5), line(3, 'voucher', 10), line(2, 'charging', 50), line(1, 'charging', 48, true)],
+  payouts: [{ id: 'po-1', ownerId: OWNER, amount: 900, state: 'paid', account: 'BPI 1234', reference: 'REF-0001', createdAt: now, paidAt: now }],
+};
 let session: any = null;
 let vehicles: any[] = [];
 const inbox: any = {
@@ -183,6 +202,7 @@ function ownerRoute(p: string, method: string, url: URL, body: any, send: (s: nu
     return send(200, ownerAvlPolls < 2 ? { id: 'oc-1', status: 'pending' } : { id: 'oc-1', status: 'Accepted', detail: { charger: 'Scheduled' } });
   }
   if (p === '/api/stations' && method === 'GET' && url.searchParams.get('scope') === 'mine') return send(200, ownerStations());
+  if (p === '/api/owner/earnings') return send(200, earnings);
   if (p === '/api/network/sessions') return send(200, [{ id: 'ns-1', stationId: 'stn-e2e-live', connectorId: 'c1', chargerIdentity: '=CMD()', state: 'completed', limitPhp: 100, pricePerKwh: 20,
     energyWh: 2500, powerW: 0, costPhp: 50, createdAt: '2026-12-18T16:30:00Z', startedAt: '2026-12-18T16:30:00Z', stoppedAt: '2026-12-18T17:00:00Z', isSimulated: true }]);
   if (p === '/api/stations' && method === 'POST') {
@@ -243,6 +263,12 @@ function controlRoute(p: string, method: string, url: URL, body: any, send: (s: 
   if (p === '/api/control/vouchers') return send(200, []);
   if (p === '/api/control/overview') return send(200, { stations: { total: 1, approved: 1, pending: 0 }, chargers: { total: 1, online: 1, simulated: 0 }, connectors: { available: 1, charging: 0, faulted: 0, offline: 0 }, sessions: { active: 0, completed: 0, energyKwh: 0 }, alerts: 0 });
   if (p === '/api/control/alerts' || p === '/api/control/sessions') return send(200, []);
+  if (p === '/api/control/settlements') return send(200, settlements);
+  if (p.startsWith('/api/control/owners/') || p.startsWith('/api/control/payouts')) {
+    settlementCalls.push({ path: p, body });
+    if (p.startsWith('/api/control/payouts/')) settlements.payouts[0].state = body.action === 'approve' ? 'approved' : 'paid';
+    return send(200, { ok: true });
+  }
   if (p === '/api/control/payments' && method === 'GET') return send(200, [ctlPayment]);
   if (p === '/api/control/reconciliation') {
     return send(200, [
@@ -576,6 +602,16 @@ async function setup(page: Page, as: 'driver' | 'owner' | 'admin' = 'driver') {
   const csv = await (await import('node:fs/promises')).readFile((await csvDl.path())!, 'utf8');
   check(/^\uFEFF"Started \(Asia\/Manila\)"/.test(csv) && csv.includes('"2026-12-19 00:30"') && csv.includes('"2.500","50.00","DEMO"'), 'owner CSV: Manila time, kWh, PHP, DEMO marked');
   check(csv.includes(`"'=CMD()"`), 'owner CSV neutralises a formula-like value');
+  for (const w of [320, 390, 768, 1440]) {
+    await op.setViewportSize({ width: w, height: 900 });
+    await op.goto(`${APP}/network/earnings`);
+    await op.getByText('Ready for payout').waitFor({ timeout: 10000 });
+    const over = await op.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    check(over <= 1, `owner earnings @${w}px: no horizontal overflow (${over}px)`);
+    await op.screenshot({ path: `${OUT}/owner-earnings-${w}.png` });
+  }
+  check(await op.getByText('₱1,250.50').isVisible() && await op.getByText('−₱5.00').isVisible() && await op.getByText('No real money. Never paid out.').isVisible() && await op.getByText(/ref REF-0001/).isVisible(),
+    'owner earnings: balance, commission, DEMO kept apart, payout reference');
   check(errors.length === 0, `no page errors in the owner phase ${errors.join(' | ')}`);
 
   // ---------------- operator console (Control) on the Worker ----------------
@@ -652,6 +688,33 @@ async function setup(page: Page, as: 'driver' | 'owner' | 'admin' = 'driver') {
   await cp.getByText('refund · requested').waitFor({ timeout: 5000 });
   check(true, 'the queued refund appears in the table after reload');
   await cp.screenshot({ path: `${OUT}/control-payments-1440.png`, fullPage: true });
+  await cp.goto(`${APP}/control/settlements`);
+  await cp.getByText('no terms · 3 sales waiting').waitFor({ timeout: 10000 });
+  check((await cp.getByRole('button', { name: 'Approve', exact: true }).count()) === 1 && await cp.getByText(/another administrator must approve/).isVisible(), 'an admin cannot approve their own payout draft');
+  await cp.screenshot({ path: `${OUT}/control-settlements-1440.png`, fullPage: true });
+  await cp.getByRole('button', { name: 'Terms for New Owner Co' }).click();
+  check((await cp.getByLabel('Commission (%)').inputValue()) === '', 'no commission is suggested for a new owner');
+  await cp.getByRole('button', { name: 'Save terms' }).click();
+  await cp.getByRole('alert').waitFor({ timeout: 5000 });
+  check(settlementCalls.length === 0, 'empty terms are not sent');
+  await cp.getByLabel('Commission (%)').fill('12.5');
+  await cp.waitForTimeout(400); // dialog fade-in
+  await cp.screenshot({ path: `${OUT}/control-terms-1440.png` });
+  await cp.getByRole('button', { name: 'Save terms' }).click();
+  await cp.getByText('Terms saved for New Owner Co. They apply to new sales only.').waitFor({ timeout: 5000 });
+  check(settlementCalls[0]?.path === `/api/control/owners/${ADMIN}/terms` && settlementCalls[0].body.commissionPercent === 12.5 && settlementCalls[0].body.feeBearer === 'owner', 'terms are sent as numbers');
+  await cp.getByRole('button', { name: 'Approve', exact: true }).click();
+  await cp.getByRole('dialog').getByRole('button', { name: 'Approve' }).click();
+  await cp.getByRole('button', { name: 'Record as paid' }).click();
+  await cp.getByLabel('Bank reference').fill('REF-0002');
+  await cp.getByRole('dialog').getByRole('button', { name: 'Record as paid' }).click();
+  await cp.getByRole('button', { name: 'Returned by bank' }).waitFor({ timeout: 5000 });
+  check(settlementCalls.length === 3 && settlementCalls[2].body.action === 'paid' && settlementCalls[2].body.text === 'REF-0002', 'approve, then record the bank reference');
+  for (const width of [390, 768]) {
+    await cp.setViewportSize({ width, height: 900 });
+    check(await cp.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `no horizontal overflow on Settlements at ${width}`);
+    await cp.screenshot({ path: `${OUT}/control-settlements-${width}.png` });
+  }
   const controlOnNode = nodeHits.filter((p) => /^\/api\/(control|stations)/.test(p));
   check(controlOnNode.length === 0, `no Control call went to Node (node hits: ${[...new Set(nodeHits)].join(', ') || 'none'})`);
   check(errors.length === 0, `no page errors in the control phase ${errors.join(' | ')}`);

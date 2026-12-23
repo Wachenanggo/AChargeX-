@@ -267,6 +267,7 @@ export async function ownerRoute(request: Request, env: Env, path: string): Prom
     }
   }
 
+  if (path === '/api/owner/earnings' && m === 'GET') return rpc(env, 'cf_owner_earnings', caller, {}); // 0027: the caller's own ledger
   if (path === '/api/network/sessions' && m === 'GET') {
     const limit = Math.min(500, Math.max(1, Number(url.searchParams.get('limit') ?? 100) || 100));
     return rpc(env, 'cf_owner_sessions', caller, { p_limit: limit });

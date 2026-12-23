@@ -1,5 +1,5 @@
 import { NavLink, Route, Routes, Link } from 'react-router-dom';
-import { LayoutDashboard, Building2, PlusCircle, History, ArrowLeftRight } from 'lucide-react';
+import { LayoutDashboard, Building2, PlusCircle, History, ArrowLeftRight, HandCoins } from 'lucide-react';
 import { Logo, DemoBadge } from '../ui';
 import { useAuth } from '../auth/AuthProvider';
 import { cx } from '../lib/format';
@@ -7,6 +7,8 @@ import NetworkDashboard from './pages/Dashboard';
 import StationsList from './pages/StationsList';
 import StationForm from './pages/StationForm';
 import StationManage from './pages/StationManage';
+import Earnings from './pages/Earnings';
+import { OWNER_API_ON_WORKER } from '../lib/config';
 import NetworkSessions from './pages/NetworkSessions';
 
 const NAV = [
@@ -14,6 +16,8 @@ const NAV = [
   { to: '/network/stations', label: 'Stations', icon: Building2 },
   { to: '/network/stations/new', label: 'Add station', icon: PlusCircle },
   { to: '/network/sessions', label: 'Sessions', icon: History },
+  // The owner ledger exists on the Cloudflare backend only (0027).
+  ...(OWNER_API_ON_WORKER ? [{ to: '/network/earnings', label: 'Earnings', icon: HandCoins }] : []),
 ];
 
 export default function NetworkApp() {
@@ -67,12 +71,13 @@ export default function NetworkApp() {
             <Route path="stations/new" element={<StationForm />} />
             <Route path="stations/:id" element={<StationManage />} />
             <Route path="sessions" element={<NetworkSessions />} />
+            {OWNER_API_ON_WORKER && <Route path="earnings" element={<Earnings />} />}
           </Routes>
         </main>
 
         {/* mobile tabs */}
         <nav aria-label="Network" className="fixed inset-x-0 bottom-0 z-[700] border-t border-ax-border bg-white lg:hidden" style={{ paddingBottom: 'var(--safe-bottom)' }}>
-          <ul className="grid h-[68px] grid-cols-4">
+          <ul className="grid h-[68px]" style={{ gridTemplateColumns: `repeat(${NAV.length}, minmax(0, 1fr))` }}>
             {NAV.map((n) => (
               <li key={n.to}>
                 <NavLink

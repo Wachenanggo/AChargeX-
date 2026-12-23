@@ -733,7 +733,7 @@ function NotificationHealth() {
   );
 }
 
-const BLOCKER_LABEL: Record<string, string> = { active_session: 'active charging session', active_reservation: 'open reservation', owns_stations: 'still owns stations (suspend or transfer them first)' };
+const BLOCKER_LABEL: Record<string, string> = { active_session: 'active charging session', active_reservation: 'open reservation', owns_stations: 'still owns stations (suspend or transfer them first)', owner_balance: 'owner balance is not zero', open_payout: 'open owner payout' };
 
 /** Account deletion requests (0018): admin completes; personal data removed, financial records kept. */
 function AccountDeletions() {
