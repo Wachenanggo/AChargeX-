@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Search, List, Map as MapIcon, SlidersHorizontal, LocateFixed, ChevronRight, Headset, Car, X, MapPin } from 'lucide-react';
+import { Search, List, Map as MapIcon, SlidersHorizontal, LocateFixed, ChevronRight, Headset, Car, X, MapPin, ExternalLink } from 'lucide-react';
 import { CONNECTOR_LABEL, type ConnectorType } from '@achargex/shared';
 import { Logo, IconButton, Chip, Sheet, Button, DemoBadge, Notice, EmptyState, Skeleton, Spinner } from '../../ui';
 import { EmptyArt } from '../../assets/illustrations';
@@ -13,6 +13,22 @@ import { ConnectorIcon } from '../../assets/illustrations';
 import { cx } from '../../lib/format';
 
 const TYPES: ConnectorType[] = ['CCS2', 'Type2', 'CHAdeMO', 'GBT'];
+
+/** The government's own map of registered stations. Only a link: no DOE data is copied (docs/research/DOE_EVCS_DATASET.md). */
+function DoeMapLink({ className }: { className?: string }) {
+  return (
+    <a
+      href="https://evindustry.ph/evcs-locations"
+      target="_blank"
+      rel="noreferrer"
+      className={cx('inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-ax-border bg-white px-4 py-2 text-[13px] font-semibold text-ax-navy', className)}
+    >
+      See DOE-registered stations
+      <ExternalLink className="h-4 w-4 shrink-0" aria-hidden />
+      <span className="sr-only">(opens the DOE website)</span>
+    </a>
+  );
+}
 
 export default function Find() {
   const { stations, loading, offline, location, setLocation, locate, selectedVehicle } = useGo();
@@ -194,6 +210,10 @@ export default function Find() {
           <StationCard key={s.id} station={s} sum={sum} offline={offline} to={`/station/${s.id}`} />
         ),
       )}
+      <div className="mt-2 flex flex-col items-center gap-2 text-center">
+        <DoeMapLink />
+        <p className="text-[12px] text-ax-muted">Opens the Department of Energy's map. Those stations may not be on AChargeX.</p>
+      </div>
     </div>
   );
 
@@ -283,7 +303,7 @@ export default function Find() {
           <DemoBadge label="DEMO DATA" />
         </div>
       )}
-      <div className={cx('absolute inset-x-3 z-[600] flex flex-col items-end gap-3', 'bottom-3')}>
+      <div className={cx('absolute inset-x-3 z-[600] flex flex-col items-end gap-3', preview ? 'bottom-3' : 'bottom-9')}>
         <IconButton label="Recenter on my location" className="shadow-card" onClick={recenter}>
           <LocateFixed className="h-5 w-5" />
         </IconButton>
@@ -302,6 +322,7 @@ export default function Find() {
             Show {items.length} stations as list
           </button>
         )}
+        {!preview && <DoeMapLink className="self-center shadow-float" />}
       </div>
       {filterSheet}
     </div>

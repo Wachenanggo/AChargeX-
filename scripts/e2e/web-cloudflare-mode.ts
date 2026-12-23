@@ -521,6 +521,20 @@ async function setup(page: Page, as: 'driver' | 'owner' | 'admin' = 'driver') {
   await page.getByRole('heading', { name: 'Terms of use' }).waitFor({ timeout: 10000 });
   check(await page.getByText('Draft — pending legal review').isVisible(), 'terms page reachable from the privacy notice, banner shown');
 
+  // link to DOE's own map (no DOE data in the app)
+  for (const [path, width] of [['/find', 320], ['/find', 390], ['/find?view=list', 390], ['/find', 768], ['/find', 1440]] as const) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(`${APP}${path}`);
+    const doe = page.getByRole('link', { name: /See DOE-registered stations/ });
+    await doe.scrollIntoViewIfNeeded({ timeout: 10000 });
+    await doe.click({ trial: true, timeout: 5000 });
+    check((await doe.count()) === 1 && (await doe.getAttribute('href')) === 'https://evindustry.ph/evcs-locations' && (await doe.getAttribute('target')) === '_blank', `DOE map link can be tapped at ${path} ${width}`);
+    check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `no sideways scroll at ${path} ${width}`);
+    await page.waitForTimeout(300);
+    await shot(page, `doe-${path.includes('list') ? 'list' : 'map'}-${width}`);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+
   // honest offline status for a real station
   await page.goto(`${APP}/station/st-real-1?connector=co-r1`);
   await page.getByText('Real station (charger offline)').first().waitFor({ timeout: 10000 });

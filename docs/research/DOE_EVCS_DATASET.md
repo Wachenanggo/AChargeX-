@@ -30,6 +30,12 @@ use must be recorded here and confirmed by the owner. Websites and other apps' m
 
 No page found states an open-data licence or reuse terms for a DOE station list.
 
+## Check on 2026-12-23
+
+The maintainer asked for the list inside Find, not a link. `evindustry.ph` and `foi.gov.ph` both refused this session's automated
+request with a security block (HTTP 403), so their terms, downloads and embedding rules are still unread. The block was not worked around.
+A person has to open the site and look for a download or terms of use, or send the request in `DOE_FOI_REQUEST_TEMPLATE.md`.
+
 ## What the import would need (not built yet)
 
 - A file the owner obtained from DOE (an FOI release or a written data-sharing permission) that states reuse terms.

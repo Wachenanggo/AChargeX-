@@ -16,6 +16,7 @@ No version has been released or tagged. Everything below is on `migration/cloudf
 - Refunds that a customer must claim appear in Wallet and on the receipt; admins can send a failed refund again (AX-PAY-004).
 - Network: Earnings page. Control: Settlements page with commission terms, balances and manual payouts, which are switched off (AX-PAY-005).
 - Owners choose opening hours with a form and can change them later; Go shows "Open now" or "Closed now" (AX-NET-001).
+- Find links to the Department of Energy's own map of registered stations. No DOE data is copied (AX-GO-003).
 - Control on the Worker shows a charger's last 100 OCPP messages, with card numbers and passwords masked, and lists chargers refused because nobody registered them (migration 0029) (AX-CTL-001).
 - Draft privacy notice and terms (not in force).
 

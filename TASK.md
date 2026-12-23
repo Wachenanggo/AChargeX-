@@ -30,7 +30,7 @@ A task without a named owner belongs to the next session, or to the maintainer w
 | AX-SEC-002 | Role and RLS negative tests on the live project | P0 | SECURITY | BLOCKED | AX-OPS-002 |
 | AX-OCPP-002 | Physical OCPP 1.6J charger pilot | P0 | OCPP | BLOCKED | Hardware, AX-OPS-002, AX-QA-001 |
 | AX-PAY-001 | Real payment gateway | P0 | PAYMENT | BLOCKED | Maintainer: choose provider, merchant account, credentials |
-| AX-GO-003 | DOE external station layer | P2 | DATA | BLOCKED | DOE data file and written reuse permission |
+| AX-GO-003 | DOE external station layer | P2 | DATA | BLOCKED | DOE data file and written reuse permission. Until then Find links to DOE's own map |
 | AX-OPS-005 | Turn on email notifications | P2 | DEPLOY | BLOCKED | Sender domain, provider key, approval |
 | AX-OPS-006 | Legal, tax and privacy review | P1 | DOCS | BLOCKED | Philippine lawyer and accountant |
 | AX-SEC-001 | Production configuration and origin review | P0 | SECURITY | BACKLOG | — |
