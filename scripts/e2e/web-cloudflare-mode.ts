@@ -201,6 +201,10 @@ const card = (identity: string, password?: string) => ({ identity, url: `wss://c
 const ownerAvl: any[] = [];
 let ownerAvlPolls = 0;
 function ownerRoute(p: string, method: string, url: URL, body: any, send: (s: number, d: unknown) => Promise<void>) {
+  if (p === '/api/stations/stn-e2e-live' && method === 'PATCH') {
+    Object.assign(liveStation, { is24h: body.is24h, openingHours: body.is24h ? 'Open 24 hours' : body.openingHours });
+    return send(200, liveStation);
+  }
   if (p === '/api/stations/stn-e2e-live/chargers/chg-e2e-live/availability' && method === 'POST') {
     ownerAvl.push(body);
     return send(200, { id: 'oc-1', command: 'availability', status: 'pending', params: { connectorId: 0, type: body.type } });
@@ -570,6 +574,18 @@ async function setup(page: Page, as: 'driver' | 'owner' | 'admin' = 'driver') {
   check(ownerCalls().some((c) => c.method === 'POST' && c.path === '/api/stations/stn-e2e-draft/status' && c.body.to === 'pending'), 'submit for review sent to the Worker');
 
   await op.goto(`${APP}/network/stations/stn-e2e-live`);
+  await op.getByRole('button', { name: 'Change hours' }).click();
+  await op.getByRole('radio', { name: 'Weekends differ' }).click();
+  await op.getByLabel('Monday to Friday: opens').fill('07:30');
+  await op.getByRole('group', { name: 'Saturday and Sunday' }).getByLabel('Closed').check();
+  await op.waitForTimeout(400); // sheet animation
+  await op.setViewportSize({ width: 320, height: 800 });
+  check(await op.getByRole('dialog').evaluate((d) => [d, ...d.querySelectorAll('*')].every((e) => e.getBoundingClientRect().right <= 320.5)), 'hours editor fits a 320 px phone');
+  await shot(op, 'owner-hours-320');
+  await op.setViewportSize({ width: 1440, height: 900 });
+  await op.getByRole('button', { name: 'Save hours' }).click();
+  await op.getByText('Mon–Fri 7:30 AM – 9:00 PM; Sat–Sun closed').waitFor({ timeout: 5000 });
+  check(ownerCalls().some((c) => c.method === 'PATCH' && c.path === '/api/stations/stn-e2e-live' && c.body.is24h === false && c.body.openingHours === 'Mon–Fri 7:30 AM – 9:00 PM; Sat–Sun closed'), 'owner changes hours: standard text sent to the Worker, page shows the saved answer');
   // out of service: pending until the (mocked) charger answers, then its word is shown
   await op.getByRole('button', { name: 'Take out of service' }).first().click();
   await op.getByRole('dialog').getByRole('button', { name: 'Take out of service' }).click();
