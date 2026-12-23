@@ -68,7 +68,8 @@ export function gatewayContract(name: string, make: () => ContractFixture): void
     it('rejects timestamps outside ±300 s and accepts them inside', async () => {
       const f = make();
       const now = Date.now();
-      for (const [skew, ok] of [[-301_000, false], [301_000, false], [-290_000, true], [290_000, true]] as const) {
+      // Real clock, so keep clear of the limit: a second may pass between signing and checking. payments.test.ts tests 301 s with a fixed clock.
+      for (const [skew, ok] of [[-310_000, false], [310_000, false], [-290_000, true], [290_000, true]] as const) {
         const ev = await f.sign('paid', 'ref_contract_2', 10_000, now + skew);
         expect(await f.gateway.verifyWebhook(ev.rawBody, new Headers(ev.headers)) !== null, `skew ${skew}`).toBe(ok);
       }

@@ -29,7 +29,7 @@ Evidence before 2026-12-23 is in the [task history](docs/archive/TASK_HISTORY_20
 | AX-OPS-005 | Turn on email notifications | P2 | DEPLOY | BLOCKED | Sender domain, provider key, approval |
 | AX-OPS-006 | Legal, tax and privacy review | P1 | DOCS | BLOCKED | Philippine lawyer and accountant |
 | AX-SEC-001 | Production configuration and origin review | P0 | SECURITY | BACKLOG | AX-DEP-004 |
-| AX-SEC-005 | Dependency and code scanning in CI | P1 | SECURITY | BACKLOG | AX-SEC-004; material in PR #2 |
+| AX-SEC-005 | Dependency and code scanning in CI | P1 | SECURITY | IN_REVIEW | Maintainer review of the PR |
 | AX-OPS-004 | Backup and restore, monitoring, on-call, rollback rehearsal | P0 | DEPLOY | BACKLOG | — |
 | AX-DB-002 | Separate production database, with hardened grants | P0 | DATA | BACKLOG | Maintainer: project and cost |
 | AX-DEP-006 | Production Worker and Pages release | P0 | DEPLOY | BACKLOG | AX-DB-002, AX-DEP-005, AX-SEC-001, AX-OPS-004 |
@@ -105,6 +105,29 @@ Evidence before 2026-12-23 is in the [task history](docs/archive/TASK_HISTORY_20
     They only see this repository's own tests on localhost. The fix (`@cloudflare/vitest-pool-workers` 0.23) needs vitest 4 and
     a rewrite of the Worker test mocks. The `wrangler pages deploy` advisory needs an attacker-chosen argument; Pages builds from Git here.
   - `workbox-build` runs at build time on this repository's own files.
+
+### AX-SEC-005 — Dependency and code scanning in CI
+
+- **Status:** IN_REVIEW
+- **Module:** Tooling
+- **Priority:** P1
+- **Risk:** SECURITY
+- **Owner:** Claude Code session
+- **Business requirement:** R-SEC-1
+- **User story:** As the maintainer, I want new vulnerabilities reported on every pull request, so that they are fixed before release.
+- **Dependencies:** AX-SEC-004
+- **Technical design:** `.github/workflows/security.yml` and `.github/dependabot.yml`, adapted from PR #2. Runtime advisories block; development-tool advisories are listed only, because the 17 known ones cannot be fixed yet (AX-SEC-004). `CODEOWNERS` from PR #2 is left out: it has no effect before branch protection (AX-DEP-005).
+- **Acceptance criteria:**
+  - [x] A high or critical runtime advisory fails the check
+  - [x] CodeQL runs on the pull request, and its findings are fixed or explained here
+  - [x] Secret scanning state is recorded
+- **Test cases:** the two jobs on the pull request
+- **Security impact:** Positive
+- **Database migration impact:** None
+- **Deployment impact:** None. The weekly run and Dependabot start only when these files are on the default branch
+- **Rollback:** Delete the two files
+- **Evidence:** 2026-12-23: `npm audit --omit=dev --audit-level=high` finds 0. GitHub secret scanning and push protection are on; Dependabot security updates are off (maintainer setting).
+  The first CodeQL run had 8 findings, all fixed: 7 workflow jobs without a permission limit (now `contents: read`), and a map-tile host check in the service worker that matched by ending (now exact).
 
 ### AX-QA-002 — Accessibility and tablet interaction check
 
