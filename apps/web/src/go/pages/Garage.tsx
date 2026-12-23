@@ -1,15 +1,14 @@
 import { useMemo, useState } from 'react';
 import { Plus, Check, Pencil, Trash2 } from 'lucide-react';
-import { can, CONNECTOR_LABEL, VEHICLE_CATALOG, type ConnectorType, type Vehicle } from '@achargex/shared';
-import { Button, ButtonLink, Card, EmptyState, Sheet, Input, Select, Notice, ConfirmDialog, SectionTitle, DemoBadge } from '../../ui';
+import { can, CONNECTOR_LABEL, type Vehicle } from '@achargex/shared';
+import { Button, ButtonLink, Card, EmptyState, Notice, ConfirmDialog, SectionTitle, DemoBadge } from '../../ui';
 import { VehicleArt, ConnectorIcon, EmptyArt } from '../../assets/illustrations';
 import { useAuth } from '../../auth/AuthProvider';
 import { useGo } from '../data';
 import { api } from '../../lib/api';
 import { Page } from '../GoLayout';
 import { cx } from '../../lib/format';
-
-const ALL: ConnectorType[] = ['CCS2', 'Type2', 'CHAdeMO', 'GBT', 'CCS1', 'Type1'];
+import { CONNECTOR_TYPES, VehicleSheet } from '../VehicleSheet';
 
 export default function Garage() {
   const { user } = useAuth();
@@ -74,7 +73,8 @@ export default function Garage() {
                       {selectedVehicle.make} {selectedVehicle.model}
                     </h2>
                     <p className="text-[13px] text-ax-navy-sub">
-                      {selectedVehicle.nickname ?? selectedVehicle.plate ?? 'No plate'}
+                      {selectedVehicle.nickname ? `${selectedVehicle.nickname} · ` : ''}
+                      <span className="num">{selectedVehicle.plate ?? 'No plate number'}</span>
                       {selectedVehicle.batteryKwh ? ` · ${selectedVehicle.batteryKwh} kWh battery` : ''}
                     </p>
                   </div>
@@ -87,7 +87,7 @@ export default function Garage() {
 
               <SectionTitle className="mt-6">Connector compatibility</SectionTitle>
               <div className="mt-3 grid grid-cols-3 gap-2">
-                {ALL.map((t) => {
+                {CONNECTOR_TYPES.map((t) => {
                   const ok = selectedVehicle.connectors.includes(t);
                   return (
                     <div key={t} className={cx('flex flex-col items-center gap-1.5 rounded-[16px] border p-3', ok ? 'border-ax-mint-strong bg-ax-mint' : 'border-dashed border-ax-border bg-white')}>
@@ -117,7 +117,7 @@ export default function Garage() {
                       <span className="block truncate text-[15px] font-semibold">
                         {v.make} {v.model}
                       </span>
-                      <span className="block truncate text-[12px] text-ax-muted">{v.connectors.map((c) => CONNECTOR_LABEL[c]).join(' / ')}</span>
+                      <span className="block truncate text-[12px] text-ax-muted">{v.plate && <><span className="num font-semibold text-ax-navy">{v.plate}</span> · </>}{v.connectors.map((c) => CONNECTOR_LABEL[c]).join(' / ')}</span>
                     </span>
                     {v.isSelected && (
                       <span className="flex h-6 w-6 items-center justify-center rounded-full bg-ax-green">
@@ -161,105 +161,5 @@ export default function Garage() {
         }}
       />
     </Page>
-  );
-}
-
-function VehicleSheet({ open, vehicle, onClose, onSaved }: { open: boolean; vehicle?: Vehicle; onClose: () => void; onSaved: () => void }) {
-  const makes = [...new Set(VEHICLE_CATALOG.map((v) => v.make))];
-  const [make, setMake] = useState(vehicle?.make ?? makes[0]);
-  const models = VEHICLE_CATALOG.filter((v) => v.make === make);
-  const [model, setModel] = useState(vehicle?.model ?? models[0]?.model);
-  const preset = VEHICLE_CATALOG.find((v) => v.make === make && v.model === model);
-  const [connectors, setConnectors] = useState<ConnectorType[]>(vehicle?.connectors ?? preset?.connectors ?? ['CCS2', 'Type2']);
-  const [plate, setPlate] = useState(vehicle?.plate ?? '');
-  const [battery, setBattery] = useState(String(vehicle?.batteryKwh ?? preset?.batteryKwh ?? ''));
-  const [err, setErr] = useState<string>();
-  const [busy, setBusy] = useState(false);
-
-  const pick = (mk: string, md?: string) => {
-    setMake(mk);
-    const m = VEHICLE_CATALOG.find((v) => v.make === mk && (!md || v.model === md));
-    if (m) {
-      setModel(m.model);
-      setConnectors(m.connectors);
-      setBattery(String(m.batteryKwh));
-    }
-  };
-
-  const save = async () => {
-    setErr(undefined);
-    setBusy(true);
-    try {
-      if (vehicle) {
-        await api(`/api/vehicles/${vehicle.id}`, { method: 'PATCH', body: { plate, connectors, batteryKwh: battery ? Number(battery) : undefined } });
-      } else {
-        await api('/api/vehicles', { method: 'POST', body: { make, model, plate: plate || undefined, connectors, batteryKwh: battery ? Number(battery) : undefined, bodyType: preset?.bodyType ?? 'sedan' } });
-      }
-      onSaved();
-    } catch (e) {
-      setErr((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <Sheet
-      open={open}
-      onClose={onClose}
-      title={vehicle ? `Edit ${vehicle.make} ${vehicle.model}` : 'Add vehicle'}
-      footer={
-        <Button block size="lg" onClick={save} loading={busy}>
-          {vehicle ? 'Save changes' : 'Add vehicle'}
-        </Button>
-      }
-    >
-      <div className="flex flex-col gap-4">
-        {!vehicle && (
-          <>
-            <div className="flex justify-center rounded-[18px] bg-ax-surface py-3">
-              <VehicleArt body={preset?.bodyType ?? 'sedan'} width={180} />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <Select label="Make" value={make} onChange={(e) => pick(e.target.value)}>
-                {makes.map((m) => (
-                  <option key={m}>{m}</option>
-                ))}
-              </Select>
-              <Select label="Model" value={model} onChange={(e) => pick(make, e.target.value)}>
-                {models.map((m) => (
-                  <option key={m.model}>{m.model}</option>
-                ))}
-              </Select>
-            </div>
-          </>
-        )}
-        <div className="grid grid-cols-2 gap-3">
-          <Input label="Plate (optional)" value={plate} onChange={(e) => setPlate(e.target.value.toUpperCase())} maxLength={12} />
-          <Input label="Battery (kWh)" inputMode="decimal" value={battery} onChange={(e) => setBattery(e.target.value.replace(/[^0-9.]/g, ''))} />
-        </div>
-        <fieldset>
-          <legend className="text-[13px] font-semibold">Supported connectors</legend>
-          <div className="mt-2 grid grid-cols-3 gap-2">
-            {ALL.map((t) => {
-              const on = connectors.includes(t);
-              return (
-                <button
-                  key={t}
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => setConnectors(on ? connectors.filter((x) => x !== t) : [...connectors, t])}
-                  className={cx('flex flex-col items-center gap-1 rounded-[14px] border p-2.5 text-[12px] font-semibold', on ? 'border-ax-green bg-ax-mint' : 'border-ax-border')}
-                >
-                  <ConnectorIcon type={t} size={24} />
-                  {CONNECTOR_LABEL[t]}
-                </button>
-              );
-            })}
-          </div>
-        </fieldset>
-        {err && <Notice tone="error">{err}</Notice>}
-      </div>
-    </Sheet>
   );
 }

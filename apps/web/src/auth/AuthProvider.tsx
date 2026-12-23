@@ -22,6 +22,12 @@ interface AuthCtx {
   signIn(email: string, password: string): Promise<void>;
   signUp(name: string, email: string, password: string): Promise<{ needsConfirmation: boolean }>;
   resetPassword(email: string): Promise<void>;
+  /** Sends the sign-up confirmation again. Supabase sends nothing when the address is already confirmed. */
+  resendConfirmation(email: string): Promise<void>;
+  /** true after opening a password reset link, until a new password is saved */
+  recovering: boolean;
+  /** `current` is checked first, unless the user came from a reset link. */
+  changePassword(next: string, current?: string): Promise<void>;
   signInWithGoogle(): Promise<void>;
   continueAsGuest(): void;
   signOut(): Promise<void>;
@@ -50,6 +56,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AppUser | null>(() => (mode === 'demo' ? loadDemo() : null));
   const [loading, setLoading] = useState(mode === 'supabase');
   const [sessionExpired, setExpired] = useState(false);
+  const [recovering, setRecovering] = useState(false);
 
   // Keep the API client's demo role in sync. Set during render (idempotent) so child
   // effects that fetch on mount already use the right role.
@@ -70,6 +77,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setLoading(false);
     });
     const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
+      if (event === 'PASSWORD_RECOVERY') setRecovering(true);
+      if (event === 'SIGNED_OUT') setRecovering(false);
       if (s) {
         wasSignedIn = true;
         setUser(fromSupabase(s.user));
@@ -118,9 +127,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const resetPassword = useCallback(async (email: string) => {
     if (!supabase) throw new Error('Password reset needs Supabase Auth. This build is running in demo mode.');
-    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${APP_URL}/account` });
+    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${APP_URL}/new-password` });
     if (error) throw new Error(error.message);
   }, []);
+
+  const resendConfirmation = useCallback(async (email: string) => {
+    if (!supabase) return;
+    const { error } = await supabase.auth.resend({ type: 'signup', email, options: { emailRedirectTo: `${APP_URL}/` } });
+    if (error) throw new Error(error.message);
+  }, []);
+
+  const changePassword = useCallback(
+    async (next: string, current?: string) => {
+      if (!supabase) throw new Error('Changing a password needs Supabase Auth. This build is running in demo mode.');
+      if (!recovering) {
+        const { error } = await supabase.auth.signInWithPassword({ email: user?.email ?? '', password: current ?? '' });
+        if (error) throw new Error(error.code === 'invalid_credentials' ? 'Your current password is not correct.' : error.message);
+      }
+      const { error } = await supabase.auth.updateUser({ password: next });
+      if (error) throw new Error(error.message);
+      setRecovering(false);
+      // Other devices must use the new password. The change itself is already saved if this fails.
+      await supabase.auth.signOut({ scope: 'others' }).catch(() => undefined);
+    },
+    [recovering, user?.email],
+  );
 
   const signInWithGoogle = useCallback(async () => {
     if (!supabase || !GOOGLE_OAUTH) throw new Error('Google sign-in is not configured.');
@@ -158,6 +189,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signIn,
       signUp,
       resetPassword,
+      resendConfirmation,
+      recovering,
+      changePassword,
       signInWithGoogle,
       continueAsGuest,
       signOut,
@@ -165,7 +199,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       sessionExpired,
       clearExpired: () => setExpired(false),
     }),
-    [user, loading, mode, signIn, signUp, resetPassword, signInWithGoogle, continueAsGuest, signOut, setDemoRoleFor, sessionExpired],
+    [user, loading, mode, signIn, signUp, resetPassword, resendConfirmation, recovering, changePassword, signInWithGoogle, continueAsGuest, signOut, setDemoRoleFor, sessionExpired],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

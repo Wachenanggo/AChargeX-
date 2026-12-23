@@ -1,12 +1,12 @@
-import { lazy, Suspense } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom';
+import { lazy, Suspense, useEffect } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './auth/AuthProvider';
 import { RequirePermission } from './auth/RequireRole';
 import { GoLayout } from './go/GoLayout';
 import { GoDataProvider } from './go/data';
 import Home from './go/pages/Home';
 import Welcome, { isOnboarded } from './go/pages/Welcome';
-import { SignIn, SignUp, ResetPassword } from './go/pages/Auth';
+import { SignIn, SignUp, ResetPassword, NewPassword } from './go/pages/Auth';
 import StationDetails from './go/pages/StationDetails';
 import ChargeSetup from './go/pages/ChargeSetup';
 import LiveSession from './go/pages/LiveSession';
@@ -35,6 +35,16 @@ function FirstRunGate({ children }: { children: React.ReactNode }) {
   const loc = useLocation();
   if (!user && !isOnboarded() && loc.pathname === '/') return <Navigate to="/welcome" replace />;
   return <>{children}</>;
+}
+
+/** A reset link can open any page (Supabase falls back to its Site URL); the next step is always a new password. */
+function RecoveryGate() {
+  const { recovering } = useAuth();
+  const nav = useNavigate();
+  useEffect(() => {
+    if (recovering) nav('/new-password', { replace: true });
+  }, [recovering, nav]);
+  return null;
 }
 
 function SessionExpired() {
@@ -68,6 +78,7 @@ export default function App() {
     <AuthProvider>
       <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '') || '/'}>
         <SessionExpired />
+        <RecoveryGate />
         <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[3000] focus:rounded-lg focus:bg-white focus:p-3">
           Skip to content
         </a>
@@ -79,6 +90,7 @@ export default function App() {
               <Route path="/signin" element={<SignIn />} />
               <Route path="/signup" element={<SignUp />} />
               <Route path="/reset" element={<ResetPassword />} />
+              <Route path="/new-password" element={<NewPassword />} />
               <Route
                 path="/session/:id"
                 element={

@@ -13,6 +13,7 @@ import { RfidCards } from '../RfidCards';
 import { NotificationsPanel } from '../NotificationsPanel';
 import { AccountDeletion } from '../AccountDeletion';
 import { ProfileEditor } from '../ProfileEditor';
+import { YourCar } from '../YourCar';
 
 const DEMO_ROLES: Role[] = ['driver', 'owner', 'operator', 'admin'];
 const STAFF: Role[] = ['owner', 'operator', 'admin', 'super_admin'];
@@ -38,10 +39,12 @@ export default function Account() {
       </Card>
 
       {CHARGING_API_URL && user && user.role !== 'guest' && !user.isDemo && !offline && <ProfileEditor />}
+      {user && can(user.role, 'vehicles:own') && !offline && <YourCar />}
 
       <SectionTitle className="mt-7">Your AChargeX</SectionTitle>
       <Card className="mt-3 divide-y divide-ax-border">
         <Row to="/sessions" icon={<History className="h-5 w-5" />} label="Charging sessions" />
+        {user && user.role !== 'guest' && !user.isDemo && <Row to="/new-password" icon={<KeyRound className="h-5 w-5" />} label="Change password" />}
         {user && can(user.role, 'network:manage_own_stations') && <Row to="/network" icon={<Building2 className="h-5 w-5" />} label="AChargeX Network" sub="Manage your stations" />}
         {user && can(user.role, 'control:view') && <Row to="/control" icon={<Gauge className="h-5 w-5" />} label="AChargeX Control" sub="Chargers, sessions and operations" />}
         {user && !can(user.role, 'network:manage_own_stations') && user.role !== 'guest' && <Row to="/network" icon={<Building2 className="h-5 w-5" />} label="Own a charger?" sub="List it on AChargeX Network" />}

@@ -35,6 +35,17 @@ describe('demo staff lock', () => {
     expect((await call('/api/vehicles', { 'x-demo-role': 'driver' })).status).toBe(200);
   });
 
+  it('lets a driver change a car, its plate and clear the battery; a bad make changes nothing', async () => {
+    const h = { 'x-demo-role': 'driver' };
+    const id = (await call('/api/vehicles', h)).body[0].id as string;
+    const patch = (body: object) => call(`/api/vehicles/${id}`, h, { method: 'PATCH', body: JSON.stringify(body) });
+    const ok = await patch({ make: 'Nissan', model: 'Leaf', bodyType: 'sedan', plate: 'NAB 1234', batteryKwh: null });
+    expect(ok.body).toMatchObject({ make: 'Nissan', model: 'Leaf', bodyType: 'sedan', plate: 'NAB 1234' });
+    expect(ok.body.batteryKwh).toBeUndefined();
+    expect((await patch({ make: '', plate: 'X' })).status).toBe(400);
+    expect((await call('/api/vehicles', h)).body[0]).toMatchObject({ make: 'Nissan', plate: 'NAB 1234' });
+  });
+
   it('rejects a wrong passcode and unlocks with the right one', async () => {
     expect((await call('/api/demo/unlock', {}, { method: 'POST', body: JSON.stringify({ passcode: 'nope' }) })).status).toBe(401);
     const ok = await call('/api/demo/unlock', {}, { method: 'POST', body: JSON.stringify({ passcode: 'test-pass-123' }) });
