@@ -15,6 +15,8 @@ No version has been released or tagged. Everything below is on `migration/cloudf
 - PayMongo adapter (QR Ph, GCash, Maya, card), switched off and not yet run against PayMongo (AX-PAY-004).
 - Refunds that a customer must claim appear in Wallet and on the receipt; admins can send a failed refund again (AX-PAY-004).
 - Network: Earnings page. Control: Settlements page with commission terms, balances and manual payouts, which are switched off (AX-PAY-005).
+- Owners choose opening hours with a form and can change them later; Go shows "Open now" or "Closed now" (AX-NET-001).
+- Control on the Worker shows a charger's last 100 OCPP messages, with card numbers and passwords masked, and lists chargers refused because nobody registered them (migration 0029) (AX-CTL-001).
 - Draft privacy notice and terms (not in force).
 
 ### Fixed
@@ -29,14 +31,9 @@ No version has been released or tagged. Everything below is on `migration/cloudf
 - Charger passwords use HMAC-SHA256 with a random salt; profile write permissions reduced.
 - `ws` and React Router updated; no known advisory remains in a runtime dependency (AX-SEC-004).
 
-### Added (AX-NET-001)
-- Owners choose opening hours with a form and can change them later; Go shows "Open now" or "Closed now".
-
-### Added (AX-CTL-001)
-- Control on the Worker shows a charger's last 100 OCPP messages, with card numbers and passwords masked, and lists chargers refused because nobody registered them (migration 0029).
-
 ### Documentation
 - Encrypted backup and restore scripts, rehearsed in CI, with a runbook (AX-OPS-007).
+- Finished task records archived; merged and deployed tracked separately; session handoff moved to `docs/` (AX-OPS-008).
 - One development process, task list and project status; replaced documents archived (AX-OPS-003).
 
 ### Database

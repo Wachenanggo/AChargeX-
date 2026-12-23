@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { dirname, join, normalize } from 'node:path';
 
 const REQUIRED = [
-  'SDLC.md', 'CLAUDE.md', 'ROADMAP.md', 'TASK.md', 'PROJECT_STATUS.md', 'SESSION_HANDOFF.md',
+  'SDLC.md', 'CLAUDE.md', 'ROADMAP.md', 'TASK.md', 'PROJECT_STATUS.md', 'docs/SESSION_HANDOFF.md',
   'ARCHITECTURE.md', 'DEPLOY.md', 'CHANGELOG.md', 'README.md',
   ...['requirements', 'design', 'testing', 'releases', 'incidents', 'decisions', 'archive'].map((d) => `docs/${d}/README.md`),
   'docs/requirements/TASK_TEMPLATE.md', '.github/pull_request_template.md',
