@@ -290,3 +290,71 @@ The work was done by Claude sessions. The maintainer approved the merges; no ind
 - **Deployment impact:** Web build only
 - **Rollback:** Revert the PR
 - **Evidence:** 2026-12-23. Fixed: the distance was cut off in the station list. Kept on purpose: no GCash, Maya or card choices until a gateway exists; a fourth, custom limit; DEMO labels; compatibility shown as a result, not as buttons. Not built: saving a favourite station (bookmark in reference 04)
+
+### AX-PAY-007 — Recover payments, refunds and starts that get stuck
+
+- **Status:** DONE
+- **Merged:** 2026-12-23, PR #15, `6870b88`. Not deployed
+- **Module:** Payments, database, SQL tests
+- **Priority:** P0
+- **Risk:** PAYMENT, DATA
+- **Owner:** Claude Code session
+- **Business requirement:** R-PAY-1
+- **User story:** As a driver, I want my money back when something stops halfway, so that I never have to notice it and ask.
+- **Dependencies:** AX-PAY-004, AX-PAY-005, AX-PAY-006
+- **Technical design:** Found by reading the merged payment code again on 2026-12-23. Four existing functions are redefined in 0030; the Worker code does not change.
+- **Acceptance criteria:**
+  - [x] A payment that AChargeX marked failed is still asked about at the gateway until it is known to be closed or paid
+  - [x] A refund whose last attempt never got an answer fails with an alert, and an admin can send it again
+  - [x] A paid session whose start was never confirmed fails after 5 minutes, frees the connector and returns the money
+  - [x] A payout draft above the owner's balance cannot be approved; a transfer already made can still be recorded
+  - [x] An SQL check with an empty answer counts as a failure
+- **Test cases:** the "0030" checks in `gateway_async_test.sql`, `payments_test.sql` and `owner_ledger_test.sql`. Each failed before the migration
+- **Security impact:** None: same callers and grants
+- **Database migration impact:** 0030, four functions replaced, no table or data change. Not live
+- **Deployment impact:** Apply 0030 after 0029. The recovery runs only while `PAYMENT_JOBS` is on, which gateways need anyway
+- **Rollback:** In the header of 0030
+- **Evidence:** 2026-12-23, local: SQL 699 checks, 0 failed; RLS 13/13; restore 13/13; Worker 97 + 127 + 10; real-stack E2E 130/130.
+  Four older SQL checks had never tested anything, because an empty answer was counted as neither pass nor fail. They were test mistakes, not product faults, and now test what they say.
+  The gateway answers are mocked; PayMongo has not been called
+
+### AX-OPS-008 — Repository and SDLC reconciliation
+
+- **Status:** DONE
+- **Merged:** 2026-12-23, PR #16, `1818283`. Nothing to deploy
+- **Module:** All (documentation only)
+- **Priority:** P1
+- **Risk:** DOCS
+- **Owner:** Claude Code session; reviewer: maintainer
+- **Business requirement:** One verified view of branches, pull requests, tasks and readiness (requested 2026-12-23).
+- **User story:** As the maintainer, I want the documents to match GitHub, so that the next session does not repeat or lose work.
+- **Dependencies:** AX-PAY-007 (its PR is the base of this one)
+- **Technical design:** Update the existing documents; archive finished records; no second status file.
+- **Acceptance criteria:**
+  - [x] Every branch, open PR and issue is listed with its state
+  - [x] Merged tasks are `DONE` with PR and merge commit
+  - [x] Merged and deployed are recorded apart from the evidence levels
+  - [x] Required checks are named exactly
+  - [x] The merged payment, ledger, security, accessibility, deployment and restore work was run again; payment findings are in AX-PAY-007
+  - [x] CI green on the PR's final commit; maintainer approved the merge
+- **Test cases:** `node scripts/check-docs.mjs`; full CI
+- **Security impact:** None
+- **Database migration impact:** None
+- **Deployment impact:** None
+- **Rollback:** Revert the PR
+- **Evidence:** 2026-12-23: branch inventory below; results in PROJECT_STATUS.md
+
+**Branch inventory** (GitHub, 2026-12-23). "Contained" means it has no commit that the integration branch lacks.
+
+| Branch | State | Action |
+|---|---|---|
+| `migration/cloudflare` | Integration branch, `1a6c3df` | Keep |
+| 11 branches of PRs #4 to #14 | Merged, contained | Delete |
+| `feat/cloudflare-ocpp-durable-objects` | Contained | Delete |
+| `chore/engineering-foundation-and-deployment` | One commit whose change is already in the integration branch | Delete |
+| `claude/nice-meitner-26a3s1` | Default branch and GitHub Pages source, `a085685`, contained | Keep until AX-DEP-005 |
+| `main`, `develop` | The same commit, `e476f83`. Two commits that are not in the integration branch: Docker deploy workflows and related documents, in conflict with ADR-005 | Decide in AX-DEP-005 |
+| `chore/controlled-deployment-architecture` | Draft PR #2, one more commit of the same kind | Close PR #2 (recommended), then delete |
+| `fix/payment-recovery` | PR #15 | Review |
+
+**Issue #3** (owner and operator API on Cloudflare): built and tested, merged. Its live and physical checks are AX-QA-001, AX-SEC-002 and AX-OCPP-002. The maintainer can close it or keep it open until those pass.

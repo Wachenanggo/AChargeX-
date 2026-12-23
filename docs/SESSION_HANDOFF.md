@@ -6,21 +6,20 @@
 
 ## Last session
 
-- PRs #4 to #14 were merged into `migration/cloudflare` with the maintainer's approval. Checks on the result (`1a6c3df`) are green.
-- The merged payment code was read again. Four gaps were fixed in PR #15 (AX-PAY-007, migration 0030).
-- The documents were reconciled with GitHub in PR #16, based on #15 (AX-OPS-008). The branch inventory is in that task.
+- PRs #4 to #16 were merged into `migration/cloudflare` (`1818283`) with the maintainer's approval.
+- Reading the merged payment code again found four gaps, fixed in PR #15 (AX-PAY-007, migration 0030).
+- PR #16 reconciled the documents with GitHub (AX-OPS-008). The branch inventory is in the [task history](archive/TASK_HISTORY_2026-12-23.md).
 - The maintainer reported that the site does not work. Cause: no public address is connected to a backend (AX-DEP-007).
 - Nothing was deployed and no live system was changed.
 
 ## Next action
 
-1. Fix any failed check or review comment on PRs #15 and #16.
-2. With the maintainer's approval, merge #15 first, set the other PR's base to `migration/cloudflare`, wait for CI, then merge it. Set AX-PAY-007 and AX-OPS-008 to `DONE`.
-3. To get a working site, ask for approval for each step, in this order:
-   1. AX-DB-001: check that the database answers, take a backup, apply 0025–0030.
-   2. AX-DEP-004: choose the test Worker's mode and deploy it.
-   3. AX-DEP-007: set the preview variables on Cloudflare Pages and rebuild.
-   4. AX-OPS-002: staff sign-up and promotion. Then AX-QA-001, the signed-in live run.
+To get a working site, ask for the maintainer's approval for each step, in this order:
+
+1. AX-DB-001: check that the database answers, take a backup, apply 0025–0030.
+2. AX-DEP-004: choose the test Worker's mode and deploy it.
+3. AX-DEP-007: set the preview variables on Cloudflare Pages and rebuild.
+4. AX-OPS-002: staff sign-up and promotion. Then AX-QA-001, the signed-in live run.
 
 There is no `READY` task. Do not start new features to fill the gap.
 
