@@ -20,7 +20,7 @@ export function RefundClaims({ sessionId }: { sessionId?: string }) {
             Claim your <span className="num">{formatPhp(c.amount)}</span> refund {c.isDemo && <DemoBadge />}
           </p>
           <p className="mt-1 text-[13px] text-ax-muted">
-            Choose where to receive it before {dateTime(c.expiresAt)}. The payment provider&apos;s page opens; it never needs your PIN or OTP from AChargeX.
+            Choose where to receive it before {dateTime(c.expiresAt)}. The payment provider&apos;s page opens. AChargeX never asks for your PIN or OTP.
           </p>
           <a
             href={c.url}

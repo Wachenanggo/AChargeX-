@@ -203,7 +203,7 @@ These get the full template record when the blocker is removed.
 - **Deployment impact:** none until approved. Two new optional Worker secrets.
 - **Rollback:** disable the gateway; redeploy the previous Worker. Details are in the migration header.
 - **Evidence:** local, 2026-12-23: typecheck and build OK; `npm test` 96/96; Worker 91 + 126 + 10; SQL 607 checks, 0 failed;
-  RLS 13/13; real-stack E2E 122/122 (sandbox gateway).
+  RLS 13/13; real-stack E2E 122/122 (sandbox gateway); browser E2E with a mocked Worker 131/131.
   All PayMongo answers were mocked.
 
 ## Legacy IDs
