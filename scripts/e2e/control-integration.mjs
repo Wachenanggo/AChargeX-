@@ -369,6 +369,13 @@ const s3 = r.data;
 await fetch(s3.checkoutUrl, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'outcome=failed', redirect: 'manual' });
 d = await detailOf(s3.id);
 check(d?.session?.state === 'cancelled' && d.payment?.state === 'failed', `failed payment → session cancelled (${d?.session?.state}/${d?.payment?.state})`);
+// The money arrives anyway (0028): all of it goes back without staff, and nothing starts.
+await fetch(s3.checkoutUrl, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'outcome=paid', redirect: 'manual' });
+check(!(await cp2.nextCall('RemoteStartTransaction', 800)), 'payment after failure starts nothing');
+await runJobs();
+d = await detailWhen(s3.id, (x) => x?.payment?.state === 'voided' && x.payment.refunds?.[0]?.state === 'succeeded');
+check(d?.payment?.state === 'voided' && d.payment.refunds?.length === 1 && d.payment.refunds[0].amount === 30 && d.payment.refunds[0].state === 'succeeded' && /returned in full/.test(d.session.error ?? ''),
+  `payment after failure returned in full, and the driver is told (${d?.payment?.state}, ${d?.session?.error})`);
 // Reconciliation (0025) after the paid, late-paid-after-cancel and failed paths: none of them is money kept on an
 // unfinished session or refunds above a capture. This stack runs with allow_demo_on_live on, so every sandbox
 // session on the (non CF-TEST) charger is listed as demo_on_live_charger, including the charged one.

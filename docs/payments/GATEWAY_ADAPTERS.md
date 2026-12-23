@@ -33,7 +33,8 @@ gateway (sandbox included) is enabled on any live database.
 
 The database owns every money rule: limits from ₱1 to ₱1,500, capture ≤ hold, amount and
 currency checks, duplicate events, late payments (after cancel or expiry: returned in full,
-no start), and payment after failure (flagged for review). The adapter only talks to the
+no start), and payment after failure (also returned in full since 0028; a different amount or
+currency needs a person). The adapter only talks to the
 gateway.
 
 ### Gateways that answer later (0026)

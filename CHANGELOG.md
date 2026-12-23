@@ -18,6 +18,7 @@ No version has been released or tagged. Everything below is on `migration/cloudf
 - Draft privacy notice and terms (not in force).
 
 ### Fixed
+- A payment that arrives after it was marked failed is returned in full by itself. Before, staff were told to refund it but could not (AX-PAY-006).
 - Lists that fail to load now say so and offer "Try again". Before, Wallet, Sessions, Network and several Control pages showed "none yet" or ₱0.00 (AX-QA-002).
 - Accessibility: visible focus on every field, arrow keys in option groups, dialogs that block the page behind them, scrollable tables by keyboard, better contrast (AX-QA-002).
 
@@ -31,7 +32,7 @@ No version has been released or tagged. Everything below is on `migration/cloudf
 
 ### Database
 - Migrations 0002–0025. The live test project had 0001–0024 on 2026-12-19; 0025 awaits approval (AX-DB-001).
-- Migrations 0026 (AX-PAY-004) and 0027 (AX-PAY-005), not live.
+- Migrations 0026 (AX-PAY-004), 0027 (AX-PAY-005) and 0028 (AX-PAY-006), not live.
 
 ## Before the migration branch (to 2026-12-17)
 

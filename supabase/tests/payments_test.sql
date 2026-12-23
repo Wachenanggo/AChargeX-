@@ -52,6 +52,14 @@ create function pg_temp.pay(p_k text) returns public.payment_transactions langua
   select * from public.payment_transactions where id = (pg_temp.j(p_k, 'sessionId'))::uuid
      or id = (select payment_transaction_id from public.charging_sessions where id = (pg_temp.j(p_k, 'sessionId'))::uuid);
 $$;
+-- Tries failed → authorized with this settlement, then undoes it.
+create function pg_temp.reopen(p_amount numeric) returns text language plpgsql as $$
+begin
+  insert into public.payment_transactions (user_id, provider, gateway, state, hold_amount, idempotency_key) values (pg_temp.c('D')::uuid, 'qrph', 'sandbox', 'failed', 60, 'reopen-test');
+  update public.payment_transactions set state = 'authorized', settle_amount = p_amount, settle_requested_at = now() where state = 'failed' and idempotency_key = 'reopen-test';
+  return 'ok';
+exception when others then return 'ERR ' || sqlstate || ' ' || sqlerrm;
+end $$;
 create function pg_temp.recon() returns text language sql as $$
   select pg_temp.try_as('authenticated', pg_temp.c('AD'), format('select public.cf_control_reconciliation(%L)::text', pg_temp.c('T')));
 $$;
@@ -209,10 +217,18 @@ select pg_temp.w(format('select public.ocpp_worker_payment_attach($T, %L, %L, %L
 select pg_temp.chk('failed event → failed', pg_temp.event('ev-s4-f', 'failed', 'sbx_ref_s4', 60, 'PHP'), '{"result": "failed"}');
 select pg_temp.chk('S4 payment failed, session cancelled', (select p.state || '/' || cs.state from public.payment_transactions p join public.charging_sessions cs on cs.id = p.session_id where p.id = pg_temp.c('P4')::uuid), 'failed/cancelled');
 select pg_temp.chk('replay after failure: no checkout', coalesce(pg_temp.start('D', 'con-pt-4', 60, 'qrph', 'pay-key-s4')::jsonb ->> 'checkoutUrl', 'none'), 'none');
-select pg_temp.chk('paid after failure → alert, stays failed', pg_temp.event('ev-s4-p', 'paid', 'sbx_ref_s4', 60, 'PHP') || '/' || (select state::text from public.payment_transactions where id = pg_temp.c('P4')::uuid),
+select pg_temp.chk('wrong amount after failure → a person, stays failed', pg_temp.event('ev-s4-w', 'paid', 'sbx_ref_s4', 59, 'PHP') || '/' || (select state::text from public.payment_transactions where id = pg_temp.c('P4')::uuid),
   '{"result": "paid_after_failure"}/failed');
-select pg_temp.chk('critical "paid after failure" alert', (select count(*)::text from public.alerts where severity = 'critical' and message like 'Payment ' || pg_temp.c('P4') || ' was paid after failure%'), '1');
+select pg_temp.chk('critical "paid after failure" alert', (select count(*)::text from public.alerts where severity = 'critical' and message like 'Payment ' || pg_temp.c('P4') || ' was paid after failure%dashboard.'), '1');
 select pg_temp.chk('reconciliation: paid_after_failure', pg_temp.has_kind('paid_after_failure', pg_temp.c('P4')::uuid), 'true');
+select pg_temp.chk('paid after failure → all of it goes back, nothing starts', pg_temp.event('ev-s4-p', 'paid', 'sbx_ref_s4', 60, 'PHP') || '/' ||
+  (select p.state || '/' || p.settle_amount || '/' || cs.state || '/' || cs.error from public.payment_transactions p join public.charging_sessions cs on cs.id = p.session_id where p.id = pg_temp.c('P4')::uuid),
+  '{"result": "refund"}/authorized/0.00/cancelled/Your payment arrived too late to start charging. It is being returned in full.');
+select pg_temp.chk('no longer in reconciliation', pg_temp.has_kind('paid_after_failure', pg_temp.c('P4')::uuid), 'false');
+select pg_temp.chk('a second paid event changes nothing', pg_temp.event('ev-s4-q', 'paid', 'sbx_ref_s4', 60, 'PHP'), '{"state": "authorized", "result": "already_paid"}');
+select pg_temp.chk('settled: voided, the full PHP 60 queued once', pg_temp.w(format('select (public.ocpp_worker_payment_settled($T, %L, true, null) ->> ''state'')', pg_temp.c('P4'))) || '/' ||
+  (select count(*) || '/' || sum(amount) || '/' || min(kind) from public.refunds where payment_id = pg_temp.c('P4')::uuid), 'voided/1/60.00/unused_prepayment');
+select pg_temp.chk('a failed payment cannot be reopened to keep money', pg_temp.reopen(5), 'ERR P0001 invalid payment transition failed -> authorized');
 select pg_temp.chk('other event type is recorded and ignored', pg_temp.event('ev-s4-o', 'other', 'sbx_ref_s4', 60, 'PHP'), '{"result": "ignored"}');
 
 -- S5: expiry sweep, then late paid inside the 30-minute window → refund; S6: failed 30 min after expiry
