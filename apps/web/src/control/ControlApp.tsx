@@ -1,5 +1,5 @@
 import { NavLink, Route, Routes, Link } from 'react-router-dom';
-import { Gauge, PlugZap, Activity, ClipboardCheck, Bell, ScrollText, Receipt, ShieldCheck, ArrowLeftRight } from 'lucide-react';
+import { Gauge, PlugZap, Activity, ClipboardCheck, Bell, ScrollText, Receipt, ShieldCheck, ArrowLeftRight, HandCoins } from 'lucide-react';
 import { can, ROLE_LABEL, type Permission } from '@achargex/shared';
 import { Logo, DemoBadge } from '../ui';
 import { useAuth } from '../auth/AuthProvider';
@@ -7,6 +7,8 @@ import { cx } from '../lib/format';
 import Overview from './pages/Overview';
 import Chargers from './pages/Chargers';
 import ChargerDetail from './pages/ChargerDetail';
+import Settlements from './pages/Settlements';
+import { CONTROL_API_ON_WORKER } from '../lib/config';
 import { ControlSessions, Approvals, Alerts, Audit, Payments, Access } from './pages/Ops';
 
 const NAV: { to: string; label: string; icon: typeof Gauge; perm: Permission; end?: boolean }[] = [
@@ -16,6 +18,8 @@ const NAV: { to: string; label: string; icon: typeof Gauge; perm: Permission; en
   { to: '/control/approvals', label: 'Approvals', icon: ClipboardCheck, perm: 'admin:approve_stations' },
   { to: '/control/alerts', label: 'Alerts', icon: Bell, perm: 'control:view' },
   { to: '/control/payments', label: 'Payments', icon: Receipt, perm: 'admin:audit' },
+  // Owner settlements exist on the Cloudflare backend only (0027).
+  ...(CONTROL_API_ON_WORKER ? [{ to: '/control/settlements', label: 'Settlements', icon: HandCoins, perm: 'admin:audit' as const }] : []),
   { to: '/control/audit', label: 'Audit log', icon: ScrollText, perm: 'admin:audit' },
   { to: '/control/access', label: 'Access', icon: ShieldCheck, perm: 'control:view' },
 ];
@@ -87,6 +91,7 @@ export default function ControlApp() {
             <Route path="approvals" element={<Approvals />} />
             <Route path="alerts" element={<Alerts />} />
             <Route path="payments" element={<Payments />} />
+            {CONTROL_API_ON_WORKER && <Route path="settlements" element={<Settlements />} />}
             <Route path="audit" element={<Audit />} />
             <Route path="access" element={<Access />} />
           </Routes>

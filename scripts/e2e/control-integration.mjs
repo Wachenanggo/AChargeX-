@@ -313,11 +313,26 @@ check(d?.session?.state === 'completed' && d.session.costPhp === 48 && d.payment
 r = await call('admin', 'GET', '/api/control/reconciliation');
 // demo_on_live_charger (0025) is informational and expected here: this stack runs with allow_demo_on_live on.
 check(r.status === 200 && !r.data.some((x) => x.paymentId === d.payment.id && x.kind !== 'demo_on_live_charger'), 'a settlement queued < 1 h is not flagged');
+// Owner ledger (0027): terms first, then the same job posts the sale.
+const OWNER_ID = '0e2e0000-0000-4000-8000-00000000000a';
+r = await call('operator', 'POST', `/api/control/owners/${OWNER_ID}/terms`, { commissionPercent: 10, feeBearer: 'owner', holdDays: 0, minPayout: 20, account: 'BPI 1234' });
+check(r.status === 403, `operator cannot set owner terms (${r.status})`);
+r = await call('admin', 'POST', `/api/control/owners/${OWNER_ID}/terms`, { commissionPercent: 10, feeBearer: 'owner', holdDays: 0, minPayout: 20, account: 'BPI 1234' });
+check(r.status === 200, `admin sets owner terms (${r.status})`);
 check((await runJobs()) === 200, 'scheduled payment jobs ran');
 // The job queues the refund and then sends it, so wait for its final state; the check below still decides.
 d = await detailWhen(sess.id, (x) => x?.payment?.state === 'captured' && x.payment.refunds?.[0]?.state === 'succeeded');
 check(d?.payment?.state === 'captured' && d.payment.capturedAmount === 48, `captured ₱48.00 (${d?.payment?.state} ${d?.payment?.capturedAmount})`);
 check(d?.payment?.refunds?.length === 1 && d.payment.refunds[0].kind === 'unused_prepayment' && d.payment.refunds[0].amount === 52 && d.payment.refunds[0].state === 'succeeded', 'unused ₱52.00 prepayment refunded by the job');
+const earningsWhen = async (ok) => {
+  let e;
+  for (const end = Date.now() + 8000; Date.now() < end; await sleep(200)) { e = (await call('owner', 'GET', '/api/owner/earnings')).data; if (ok(e)) break; }
+  return e;
+};
+let earn = await earningsWhen((e) => e?.demoBalance === 43.2);
+check(earn?.demoBalance === 43.2 && earn.available === 0, `owner ledger: ₱48.00 sale − 10% commission = ₱43.20, DEMO only (${earn?.demoBalance}, real ${earn?.available})`);
+r = await call('admin', 'POST', '/api/control/payouts', {});
+check(r.status >= 400 && r.status < 500, `payouts are switched off (${r.status} ${r.data?.error})`);
 r = await call('operator', 'POST', `/api/control/payments/${d.payment.id}/refund`, { amount: 5, reason: 'E2E goodwill', idempotencyKey: 'e2e-refund-0001' });
 check(r.status === 403, `operator cannot refund (${r.status})`);
 r = await call('admin', 'POST', `/api/control/payments/${d.payment.id}/refund`, { amount: 48.01, reason: 'E2E goodwill', idempotencyKey: 'e2e-refund-0001' });
@@ -329,6 +344,8 @@ check(r.status === 200 && r.data.created === false, 'the same refund key does no
 await runJobs();
 d = await detailWhen(sess.id, (x) => x?.payment?.state === 'partially_refunded');
 check(d?.payment?.state === 'partially_refunded' && d.payment.refunds.some((x) => x.kind === 'refund' && x.amount === 5 && x.state === 'succeeded'), `admin refund processed → partially_refunded (${d?.payment?.state})`);
+earn = await earningsWhen((e) => e?.demoBalance === 38.7);
+check(earn?.demoBalance === 38.7, `owner ledger: ₱5.00 refund taken back, ₱0.50 commission returned (${earn?.demoBalance})`);
 r = await call('admin', 'GET', '/api/control/payments');
 const row = r.data?.find?.((p) => p.id === d.payment.id);
 check(!!row && row.refundable === 43 && !('provider_ref' in row) && !('checkoutUrl' in row && row.checkoutUrl), 'Control payments: refundable ₱43.00, no provider reference');

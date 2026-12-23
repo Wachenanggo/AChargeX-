@@ -14,6 +14,7 @@ No version has been released or tagged. Everything below is on `migration/cloudf
 - Payments: gateway-neutral checkout, signed webhooks, settlement and refunds, with a sandbox gateway only.
 - PayMongo adapter (QR Ph, GCash, Maya, card), switched off and not yet run against PayMongo (AX-PAY-004).
 - Refunds that a customer must claim appear in Wallet and on the receipt; admins can send a failed refund again (AX-PAY-004).
+- Network: Earnings page. Control: Settlements page with commission terms, balances and manual payouts, which are switched off (AX-PAY-005).
 - Draft privacy notice and terms (not in force).
 
 ### Security
@@ -26,7 +27,7 @@ No version has been released or tagged. Everything below is on `migration/cloudf
 
 ### Database
 - Migrations 0002–0025. The live test project had 0001–0024 on 2026-12-19; 0025 awaits approval (AX-DB-001).
-- Migration 0026 (AX-PAY-004), not live.
+- Migrations 0026 (AX-PAY-004) and 0027 (AX-PAY-005), not live.
 
 ## Before the migration branch (to 2026-12-17)
 

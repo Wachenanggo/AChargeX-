@@ -13,6 +13,7 @@ Evidence before 2026-12-23 is in the [task history](docs/archive/TASK_HISTORY_20
 | AX-OPS-003 | SDLC and governance cleanup | P1 | DOCS | IN_REVIEW | Maintainer review of the PR |
 | AX-SEC-004 | Fix high and critical dependency advisories | P0 | SECURITY | IN_REVIEW | Maintainer review of the PR |
 | AX-PAY-004 | PayMongo adapter, delayed refunds and missed-webhook recovery | P0 | PAYMENT | IN_REVIEW | Maintainer review of the PR |
+| AX-PAY-005 | Commission, owner ledger and manual payouts | P1 | PAYMENT | IN_REVIEW | Maintainer review of the PR |
 | AX-QA-002 | Accessibility and tablet interaction check | P1 | UI | READY | — |
 | AX-DEP-004 | Decide test Worker environment and redeploy | P0 | DEPLOY | BLOCKED | Maintainer: choose `test` or `production` mode, approve deploy |
 | AX-DB-001 | Apply migration 0025 to the live test project | P0 | DATA | BLOCKED | Maintainer approval |
@@ -205,6 +206,32 @@ These get the full template record when the blocker is removed.
 - **Evidence:** local, 2026-12-23: typecheck and build OK; `npm test` 96/96; Worker 91 + 126 + 10; SQL 607 checks, 0 failed;
   RLS 13/13; real-stack E2E 122/122 (sandbox gateway); browser E2E with a mocked Worker 131/131.
   All PayMongo answers were mocked.
+
+### AX-PAY-005 — Commission, owner ledger and manual payouts
+
+- **Status:** IN_REVIEW
+- **Module:** Control (Settlements), Network (Earnings), Worker payment job, database
+- **Priority:** P1
+- **Risk:** PAYMENT, DATA, SECURITY, UI
+- **Owner:** Claude Code
+- **Business requirement:** AChargeX collects first, keeps a commission and pays station owners in batches.
+- **User story:** As a station owner, I want to see what I earned and when I am paid, so that I can trust AChargeX with my sales.
+- **Dependencies:** AX-PAY-004. Real payouts also need AX-PAY-001 and AX-OPS-006.
+- **Technical design:** an append-only ledger in the private schema, written by the existing payment job. Transfers are made by
+  hand and recorded. See [OWNER_SETTLEMENTS.md](docs/payments/OWNER_SETTLEMENTS.md).
+- **Acceptance criteria:**
+  - [x] Sale, commission, provider fee, voucher and refund are posted once, and add up.
+  - [x] No commission is assumed; DEMO money can never be paid out.
+  - [x] A second admin must approve; a payout needs a bank reference; a returned transfer is owed again.
+  - [x] Owners see only their own money; operators cannot see or change settlements.
+- **Test cases:** `supabase/tests/owner_ledger_test.sql`; `test/registry/payments.test.ts`; `scripts/e2e/control-integration.mjs`;
+  `scripts/e2e/web-cloudflare-mode.ts`.
+- **Security impact:** admin-only functions with audit entries; no account numbers stored; payouts off by default.
+- **Database migration impact:** 0027, additive, after 0026.
+- **Deployment impact:** apply 0026 and 0027 before deploying this Worker.
+- **Rollback:** switch payouts off and redeploy the previous Worker. Keep the tables; they are financial records.
+- **Evidence:** local, 2026-12-23: typecheck and build OK; `npm test` 96/96; Worker 91 + 127 + 10; SQL 670 checks, 0 failed;
+  RLS 13/13; real-stack E2E 127/127; browser E2E with a mocked Worker 143/143.
 
 ## Legacy IDs
 

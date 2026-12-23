@@ -28,6 +28,7 @@
 | Authorization | SQL role and wrong-owner tests; `web-contract.test.ts` (401 without a session) | test, sql-migrations | As above |
 | Payments | `payments_test.sql`, `vouchers_test.sql`; Worker payment tests and adapter contract; sandbox E2E | test, sql-migrations, control-integration | No real gateway (AX-PAY-001) |
 | Reconciliation | `payments_test.sql`, `control_test.sql`, `reconciliation_gaps_test.sql` | sql-migrations | 0025 is not live (AX-DB-001) |
+| Owner ledger and payouts | `owner_ledger_test.sql`; both E2E scripts | sql-migrations, control-integration | 0027 is not live |
 | Notifications | `notifications_test.sql`; Worker and web `notifications.test.ts` | test, sql-migrations | No real email sent (AX-OPS-005) |
 | Browser E2E | `scripts/e2e/control-integration.sh` with `WEB_E2E=1` | control-integration | Chromium only |
 | Responsive UI | `scripts/visual-audit.sh`: 17 routes × 7 widths, overflow and console errors | visual-audit | Someone must still look at the screenshots |

@@ -10,6 +10,8 @@ interface DeletionStatus {
 const BLOCKER: Record<string, string> = {
   active_session: 'finish your active charging session',
   active_reservation: 'cancel your open reservation',
+  owner_balance: 'settle your station earnings with AChargeX',
+  open_payout: 'wait until your payout is finished',
   owns_stations: 'suspend or hand over your stations in AChargeX Network',
 };
 

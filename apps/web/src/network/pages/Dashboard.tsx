@@ -56,7 +56,7 @@ export default function NetworkDashboard() {
           </Card>
         ))}
       </div>
-      <p className="mt-2 text-[12px] text-ax-muted">Earnings and settlements appear once a payment provider and payout account are connected — AChargeX never estimates them.</p>
+      <p className="mt-2 text-[12px] text-ax-muted">Earnings appear once a payment provider is connected. AChargeX never estimates them.</p>
 
       <SectionTitle className="mt-8">Stations</SectionTitle>
       {stations.loading ? (

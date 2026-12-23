@@ -7,6 +7,7 @@
  *   2. ocpp_worker_settlements_due     → adapter.settle → ocpp_worker_payment_settled
  *   3. ocpp_worker_refunds_due         → adapter.refund → ocpp_worker_refund_result
  *   4. ocpp_worker_refunds_pending     accepted refunds → adapter.refundStatus → ocpp_worker_refund_final
+ *   5. ocpp_worker_ledger_post         write finished sales, fees and refunds to the station owners' ledger (0027)
  * The database claims rows (attempt count + backoff), so overlapping runs do not double-send,
  * and adapters get stable idempotency keys. A gateway with no adapter on this Worker is
  * reported as a failure: it retries with backoff and raises a critical alert at 10 attempts.
@@ -113,6 +114,8 @@ export async function runPaymentJobs(env: Env): Promise<JobReport> {
     else report.refundFailed++;
   }
   await checkPendingRefunds(env, report);
+  const ledger = await registryRpc(env, 'ocpp_worker_ledger_post', {});
+  if (!ledger.ok) report.errors.push(`ledger_post: ${ledger.detail}`);
   for (const e of report.errors) console.error(`[payments] job: ${e}`);
   return report;
 }

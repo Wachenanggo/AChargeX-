@@ -31,6 +31,7 @@ signed in (AX-QA-001), there is no separate staging database, and known dependen
 | OCPP 2.0.1 | TESTED on Node only | Not on the Worker (AX-OCPP-003) |
 | Live updates | TESTED | Real Realtime service not exercised (AX-QA-001) |
 | Payments, refunds, reconciliation | TESTED with a sandbox gateway; PayMongo adapter TESTED against a fake | No real gateway has been called (AX-PAY-001) |
+| Commission, owner ledger, payouts | TESTED | Payouts are off; no owner has terms; needs legal review (AX-OPS-006) |
 | Stored-value wallet | Not built | Deferred (AX-PAY-002) |
 | Notifications | TESTED | Delivery is off; no email has been sent (AX-OPS-005) |
 | Account deletion, profile, meter alerts | TESTED | — |
@@ -47,7 +48,7 @@ signed in (AX-QA-001), there is no separate staging database, and known dependen
 | Cloudflare Pages production | Off | 2026-12-23 |
 | Test Worker `achargex-ocpp` | v12, unchanged since 2026-12-19; variables differ from the repository | 2026-12-23 |
 | Production Worker | Configured in the repository, not deployed | 2026-12-23 |
-| Supabase test project | Schema equalled repository migrations 0001–0024 on 2026-12-19; 0025 and 0026 not applied. **Could not be reached on 2026-12-23** (two timeouts, cause unknown) | 2026-12-19 |
+| Supabase test project | Schema equalled repository migrations 0001–0024 on 2026-12-19; 0025–0027 not applied. **Could not be reached on 2026-12-23** (two timeouts, cause unknown) | 2026-12-19 |
 | Render | No AChargeX service | 2026-12-23 |
 
 Details: [live state verification](docs/deployment/LIVE_STATE_VERIFICATION.md).

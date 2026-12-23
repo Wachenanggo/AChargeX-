@@ -337,3 +337,69 @@ export interface Alert {
   message: string;
   acknowledged: boolean;
 }
+
+// ---------------------------------------------------------------- owner settlements (Cloudflare backend, migration 0027)
+export interface OwnerTerms {
+  commissionPercent: number;
+  feeBearer: 'owner' | 'platform';
+  holdDays: number;
+  minPayout: number;
+  /** A label with at most 4 digits, never an account number. */
+  account?: string | null;
+}
+
+export interface OwnerPayout {
+  id: string;
+  ownerId: string;
+  name?: string;
+  amount: number;
+  state: 'draft' | 'approved' | 'paid' | 'cancelled' | 'returned';
+  account: string;
+  reference?: string;
+  note?: string;
+  createdAt: string;
+  paidAt?: string;
+  /** Control: the signed-in admin made this draft. */
+  mine?: boolean;
+}
+
+export type OwnerLedgerKind =
+  | 'charging' | 'reservation' | 'voucher' | 'commission' | 'gateway_fee' | 'refund' | 'commission_reversal' | 'payout' | 'payout_reversal' | 'adjustment';
+
+/** Positive: AChargeX owes the owner. */
+export interface OwnerLedgerLine {
+  id: number;
+  kind: OwnerLedgerKind;
+  amount: number;
+  station?: string;
+  note?: string;
+  isDemo: boolean;
+  at: string;
+  availableAt: string;
+}
+
+export interface OwnerEarnings {
+  available: number;
+  pending: number;
+  demoBalance: number;
+  terms: OwnerTerms | null;
+  lines: OwnerLedgerLine[];
+  payouts: OwnerPayout[];
+}
+
+export interface ControlSettlements {
+  payoutsEnabled: boolean;
+  secondApprover: boolean;
+  owners: {
+    ownerId: string;
+    name: string;
+    terms: OwnerTerms | null;
+    available: number;
+    pending: number;
+    payable: number;
+    demoBalance: number;
+    /** Real sales waiting because the owner has no terms. */
+    unposted: number;
+  }[];
+  payouts: OwnerPayout[];
+}
