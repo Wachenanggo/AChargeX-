@@ -10,7 +10,7 @@ This is not a customer wallet and holds no customer balance ([wallet scope](WALL
 1. A customer pays AChargeX through the payment provider ("collect first").
 2. When the session ends and the payment settles, the payment job writes the sale to the owner's ledger.
 3. After the hold period, the sale becomes available.
-4. An admin makes payout drafts. A **different** admin approves. Someone makes the bank transfer by hand and records its reference.
+4. An admin makes payout drafts. A **different** admin approves; if the balance fell since, the draft must be cancelled and made again (0030). Someone makes the bank transfer by hand and records its reference.
 
 AChargeX never sends money by itself.
 

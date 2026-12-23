@@ -101,5 +101,31 @@ select pg_temp.chk('fee stored, amount agrees', (select gateway_fee || '/' || co
 select pg_temp.w('ocpp_worker_gateway_report', format('%L, 90, 9', pg_temp.c('P1'))) \gset x_
 select pg_temp.chk('first fee kept; a different amount is flagged for review', (select gateway_fee || '/' || review_note from public.payment_transactions where id = pg_temp.c('P1')::uuid), '1.34/Gateway reports PHP 90 paid; expected PHP 100.00.');
 
+-- 0030: a payment AChargeX gave up on is still asked about until the gateway confirms it is closed ----
+update public.payment_transactions set checkout_expires_at = now() - interval '31 minutes' where id = pg_temp.c('LATE')::uuid;
+select pg_temp.w('ocpp_worker_payment_sweep', '') \gset x_
+select pg_temp.chk('the sweep gave up on it', (select state::text from public.payment_transactions where id = pg_temp.c('LATE')::uuid), 'failed');
+update public.payment_transactions set gateway_checked_at = now() - interval '50 minutes' where id = pg_temp.c('LATE')::uuid;
+select pg_temp.chk('0030: asked hourly, not more often', (pg_temp.w('ocpp_worker_gateway_checks', '10') like '%cs_LATE%')::text, 'false');
+update public.payment_transactions set gateway_checked_at = now() - interval '61 minutes' where id = pg_temp.c('LATE')::uuid;
+select pg_temp.chk('0030: a failed payment is still asked about, as open and overdue', (select (e ->> 'open') || '/' || (e ->> 'overdue')
+  from jsonb_array_elements(pg_temp.w('ocpp_worker_gateway_checks', '10')::jsonb) e where e ->> 'providerRef' = 'cs_LATE'), 'true/true');
+select pg_temp.chk('0030: found paid: returned in full', pg_temp.w('ocpp_worker_payment_event', '''paymongo_test'', ''lookup:pay_late'', ''paid'', ''cs_LATE'', 100, ''PHP''')::jsonb ->> 'result', 'refund');
+select pg_temp.mkpay('SHUT', 'paymongo_test', 'pending', interval '2 hours');
+select pg_temp.w('ocpp_worker_payment_sweep', '') \gset x_
+select pg_temp.w('ocpp_worker_payment_event', '''paymongo_test'', ''expired:cs_SHUT'', ''expired'', ''cs_SHUT'', null, ''PHP''') \gset x_
+select pg_temp.chk('0030: closed at the gateway: not asked again', (pg_temp.w('ocpp_worker_gateway_checks', '10') like '%cs_SHUT%')::text, 'false');
+
+-- 0030: the Worker stopped during the last attempt ------------------------------------------
+insert into ctx values ('R9', gen_random_uuid()::text);
+insert into public.refunds (id, payment_id, amount, state, kind, idempotency_key, attempts, last_attempt_at)
+  values (pg_temp.c('R9')::uuid, pg_temp.c('P1')::uuid, 5, 'processing', 'unused_prepayment', 'prepay:R9', 10, now() - interval '59 minutes');
+select pg_temp.w('ocpp_worker_refunds_due', '5') \gset x_
+select pg_temp.chk('0030: the last attempt gets an hour to answer', pg_temp.r('R9'), 'processing/10/-/prepay:R9');
+update public.refunds set last_attempt_at = now() - interval '61 minutes' where id = pg_temp.c('R9')::uuid;
+select pg_temp.w('ocpp_worker_refunds_due', '5') \gset x_
+select pg_temp.chk('0030: then it fails, with an alert', pg_temp.r('R9') || '/' || (select count(*) from public.alerts where message like '%' || pg_temp.c('R9') || '%'), 'failed/10/-/prepay:R9/1');
+select pg_temp.chk('0030: sending it again needs a look at the gateway', pg_temp.u('AD', 'cf_admin_refund_retry', format('%L, ''again'', false', pg_temp.c('R9'))), 'ERR 55000 check at the gateway%');
+
 \ir report.psql
 rollback;

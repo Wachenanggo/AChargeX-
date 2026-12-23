@@ -90,8 +90,8 @@ select pg_temp.chk('used: a cancel is refused', pg_temp.d('D', format('select pu
 
 -- Rejected by the charger; cancel needs the charger's answer; expiry -------------------
 insert into ctx values ('R2', pg_temp.mk('D2', 'con-rl-2', null, 'k-d2-00002'));
-select pg_temp.chk('charger rejected → failed with the reason', pg_temp.ev('CP-RESV-LIVE', pg_temp.j('R2', 'id'), 'rejected')
-  || '/' || (select error from public.reservations where id = pg_temp.j('R2', 'id')::uuid), 'failed/The charger did not accept the reservation.');
+select pg_temp.chk('charger rejected → failed', pg_temp.ev('CP-RESV-LIVE', pg_temp.j('R2', 'id'), 'rejected'), 'failed');
+select pg_temp.chk('the reason is stored', (select error from public.reservations where id = pg_temp.j('R2', 'id')::uuid), 'The charger did not accept the reservation.');
 insert into ctx values ('R3', pg_temp.mk('D2', 'con-rl-2', null, 'k-d2-00003'));
 select pg_temp.ev('CP-RESV-LIVE', pg_temp.j('R3', 'id'), 'accepted');
 select pg_temp.chk('other drivers cannot cancel it', pg_temp.d('D', format('select public.cf_reservation_cancel($T, %L)::text', pg_temp.j('R3', 'id'))), 'ERR P0002 reservation not found%');
@@ -163,9 +163,9 @@ select pg_temp.chk('unpaid checkout: sweep cancels', (pg_temp.w('select public.o
 insert into ctx values ('G4', pg_temp.mk('D', 'con-rt-2', 'gcash', 'k-gw-00004'));
 select pg_temp.chk('cancel before payment: cancelled at once', pg_temp.d('D', format('select (public.cf_reservation_cancel($T, %L) ->> ''state'')', pg_temp.j('G4', 'id'))), 'cancelled');
 insert into ctx values ('GL', pg_temp.w(format('select public.ocpp_worker_payment_attach($T, %L, ''SBX-RESV-0004'', ''https://pay.test/y'', null)::text', pg_temp.j('G4', 'paymentId'))));
-select pg_temp.chk('late paid after cancel → full refund queued, no reserve',
-  pg_temp.w('select public.ocpp_worker_payment_event($T, ''sandbox'', ''evt-resv-4'', ''paid'', ''SBX-RESV-0004'', 30, ''PHP'')::jsonb ->> ''result''')
-  || '/' || (select p.settle_amount::text from public.payment_transactions p where p.id = pg_temp.j('G4', 'paymentId')::uuid), 'refund/0.00');
+select pg_temp.chk('late paid after cancel → refund, no reserve',
+  pg_temp.w('select public.ocpp_worker_payment_event($T, ''sandbox'', ''evt-resv-4'', ''paid'', ''SBX-RESV-0004'', 30, ''PHP'')::jsonb ->> ''result'''), 'refund');
+select pg_temp.chk('all of it is queued to go back', (select p.settle_amount::text from public.payment_transactions p where p.id = pg_temp.j('G4', 'paymentId')::uuid), '0.00');
 
 -- Audit --------------------------------------------------------------------------------
 select pg_temp.chk('audit trail for create, active, used, failed, cancelled, expired',

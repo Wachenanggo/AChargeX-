@@ -15,10 +15,11 @@ Evidence before 2026-12-23 is in the [task history](docs/archive/TASK_HISTORY_20
 | AX-PAY-004 | PayMongo adapter, delayed refunds and missed-webhook recovery | P0 | PAYMENT | IN_REVIEW | Maintainer review of the PR |
 | AX-PAY-005 | Commission, owner ledger and manual payouts | P1 | PAYMENT | IN_REVIEW | Maintainer review of the PR |
 | AX-PAY-006 | Return payments that arrive after a failure | P0 | PAYMENT | IN_REVIEW | Maintainer review of the PR |
+| AX-PAY-007 | Recover payments, refunds and starts that get stuck | P0 | PAYMENT | IN_REVIEW | Maintainer review of the PR |
 | AX-QA-002 | Accessibility and tablet interaction check | P1 | UI | IN_REVIEW | Maintainer review of the PR |
 | AX-QA-003 | Screen-reader check by a person | P1 | UI | BLOCKED | A person with a phone or computer that has a screen reader |
 | AX-DEP-004 | Decide test Worker environment and redeploy | P0 | DEPLOY | BLOCKED | Maintainer: choose `test` or `production` mode, approve deploy |
-| AX-DB-001 | Apply migrations 0025–0029 to the live test project | P0 | DATA | BLOCKED | Maintainer approval |
+| AX-DB-001 | Apply migrations 0025–0030 to the live test project | P0 | DATA | BLOCKED | Maintainer approval |
 | AX-OPS-002 | Create first live admin and approved owner | P0 | SECURITY | BLOCKED | Maintainer: sign up, approve role promotion |
 | AX-SEC-003 | Turn on leaked-password protection | P1 | SECURITY | BLOCKED | Maintainer: Supabase Auth setting |
 | AX-DEP-005 | Branch migration and protection | P1 | DEPLOY | BLOCKED | Maintainer decisions listed in the record |
@@ -130,6 +131,32 @@ Evidence before 2026-12-23 is in the [task history](docs/archive/TASK_HISTORY_20
 - **Deployment impact:** Apply 0028 after 0027. The Worker needs no deploy for it
 - **Rollback:** In the header of 0028
 - **Evidence:** 2026-12-23, local: SQL suites 673 checks, 0 failed; RLS 13/13; real-stack E2E 129/129, including a payment failed and then paid
+
+### AX-PAY-007 — Recover payments, refunds and starts that get stuck
+
+- **Status:** IN_REVIEW
+- **Module:** Payments, database, SQL tests
+- **Priority:** P0
+- **Risk:** PAYMENT, DATA
+- **Owner:** Claude Code session
+- **Business requirement:** R-PAY-1
+- **User story:** As a driver, I want my money back when something stops halfway, so that I never have to notice it and ask.
+- **Dependencies:** AX-PAY-004, AX-PAY-005, AX-PAY-006
+- **Technical design:** Found by reading the merged payment code again on 2026-12-23. Four existing functions are redefined in 0030; the Worker code does not change.
+- **Acceptance criteria:**
+  - [x] A payment that AChargeX marked failed is still asked about at the gateway until it is known to be closed or paid
+  - [x] A refund whose last attempt never got an answer fails with an alert, and an admin can send it again
+  - [x] A paid session whose start was never confirmed fails after 5 minutes, frees the connector and returns the money
+  - [x] A payout draft above the owner's balance cannot be approved; a transfer already made can still be recorded
+  - [x] An SQL check with an empty answer counts as a failure
+- **Test cases:** the "0030" checks in `gateway_async_test.sql`, `payments_test.sql` and `owner_ledger_test.sql`. Each failed before the migration
+- **Security impact:** None: same callers and grants
+- **Database migration impact:** 0030, four functions replaced, no table or data change. Not live
+- **Deployment impact:** Apply 0030 after 0029. The recovery runs only while `PAYMENT_JOBS` is on, which gateways need anyway
+- **Rollback:** In the header of 0030
+- **Evidence:** 2026-12-23, local: SQL 699 checks, 0 failed; RLS 13/13; restore 13/13; Worker 97 + 127 + 10; real-stack E2E 130/130.
+  Four older SQL checks had never tested anything, because an empty answer was counted as neither pass nor fail. They were test mistakes, not product faults, and now test what they say.
+  The gateway answers are mocked; PayMongo has not been called
 
 ### AX-NET-001 — Structured opening-hours editor
 
@@ -295,11 +322,11 @@ These get the full template record when the blocker is removed.
 - **Acceptance criteria:** live variables equal the repository; `scripts/verify-worker-routes.mts` all PASS; rollback version noted.
 - **Details:** [live state](docs/deployment/LIVE_STATE_VERIFICATION.md) sections 2 and 3.
 
-### AX-DB-001 — Apply migrations 0025–0029 to the live test project
+### AX-DB-001 — Apply migrations 0025–0030 to the live test project
 
 - **Status:** BLOCKED
 - **Decision needed:** approval, after the PRs that contain them are merged. In order, and before the new Worker is deployed:
-  0025 reporting function; 0026 delayed refunds; 0027 commission, ledger, payouts; 0028 late payments; 0029 unregistered chargers. Each header has its rollback. Take a backup first (AX-OPS-007).
+  0025 reporting function; 0026 delayed refunds; 0027 commission, ledger, payouts; 0028 late payments; 0029 unregistered chargers; 0030 payment recovery. Each header has its rollback. Take a backup first (AX-OPS-007).
 - **Acceptance criteria:** applied; schema fingerprint equals the repository on all kinds; the project answers (two connection timeouts on 2026-12-23 need checking first).
 
 ### AX-OPS-002 — Create first live admin and approved owner
