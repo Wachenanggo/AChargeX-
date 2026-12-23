@@ -1,7 +1,8 @@
 # Payment gateway adapters (M7)
 
-Status (2026-12-18): the payment backbone is built and tested with a **sandbox gateway
-only**. No real gateway is chosen, no credentials exist, and no real money can move.
+Status (2026-12-23): the payment backbone is built and tested with the **sandbox gateway**. A
+[PayMongo adapter](PAYMONGO_ADAPTER.md) exists and passes the contract tests against a fake of PayMongo's documented
+API; it has never called PayMongo. No provider contract or credentials exist, and no real money can move.
 Migration `0012_cf_payments.sql` is live on the test Supabase project since 2026-12-19; no
 gateway (sandbox included) is enabled on any live database.
 
@@ -35,6 +36,18 @@ currency checks, duplicate events, late payments (after cancel or expiry: return
 no start), and payment after failure (flagged for review). The adapter only talks to the
 gateway.
 
+### Gateways that answer later (0026)
+
+- **Lost webhooks:** every run, the job asks the gateway about open checkouts older than 2 minutes (`lookup`). A paid one takes
+  the same path as a webhook. An overdue one is closed at the gateway (`expireCheckout`) before it is recorded as expired.
+- **Refunds in progress:** `refund` may answer `pending`. The refund is then never sent again; the job asks for its state
+  (`refundStatus`) every 10 minutes at most.
+- **Claim links:** some QR Ph refunds need the customer to open a link. Whoever holds the link can take the money, so it is stored
+  in `ocpp_private.refund_claims` and shown only to the customer who paid (Wallet and receipt). Emails and Control never contain it.
+- **Failed refunds:** an alert is raised and the customer is still owed the money. An admin sends it again from Control. If the
+  gateway did not itself report the failure, the admin must first confirm that it was not paid.
+- **Fees:** `payment_transactions.gateway_fee` is what the gateway reported, never an estimate.
+
 ## What an adapter must implement
 
 `apps/ocpp-worker/src/payments/gateway.ts`, interface `PaymentGateway`:
@@ -45,7 +58,10 @@ gateway.
 | `createCheckout(req)` | Create one checkout for `amountCentavos` PHP that expires no later than `req.expiresAt`. Send the customer back to `req.returnUrl`. Return a unique `providerRef` (`[A-Za-z0-9_:.-]{4,128}`) and an http(s) `checkoutUrl` (≤ 1000 chars). | Start a charge, store anything, or log the URL with tokens. |
 | `verifyWebhook(rawBody, headers)` | Verify the gateway's signature over the **exact raw body**, in constant time, with a timestamp tolerance (`verifyHmacSignature` in `hmac.ts` gives ±300 s for HMAC-SHA256 schemes). Map the event to `paid` / `failed` / `expired` / `other`, with the gateway's event id, reference, amount in centavos and currency. | Throw on bad input (return `null`), trust unsigned fields, or keep the raw body. |
 | `settle(req)` | Holds: capture `amountCentavos` (≤ hold) or void when it is 0. Prepaid: confirm only. Repeating the call with the same `idempotencyKey` must not move money twice. Return `{ ok: false, detail }` on failure. | Decide amounts. They come from the database. |
-| `refund(req)` | Refund `amountCentavos` against `providerRef`, idempotent on `idempotencyKey`. | Refund more than requested. |
+| `refund(req)` | Refund `amountCentavos` against `providerRef`, idempotent on `idempotencyKey`. Answer `pending` when the gateway finishes later, `final` when it refused for good. | Refund more than requested. Log a claim link. |
+| `lookup(ref)`, optional | Report open, expired or paid, with the paid amount and the gateway's fee. Throw when unsure. | Guess. |
+| `expireCheckout(ref)`, optional | Close an unpaid checkout. Return `false` if it could not be closed. | Close a paid one. |
+| `refundStatus(ref)` | Required if `refund` can be `pending`. | — |
 
 Rules for every adapter:
 
@@ -92,9 +108,7 @@ origin.
 
 The Go `/wallet` screen currently displays payment methods, session holds, captured payments and refunds; it is not a stored-value balance. A stored-value ledger is intentionally gated on the decision and controls in `docs/payments/WALLET_SCOPE_AND_LEDGER_GATE.md`. Do not implement top-ups or expose a spendable balance until that gate is approved.
 
-## Waiting for the owner
+## Waiting for the maintainer
 
-- Which real gateway to use (for example PayMongo, Xendit, Maya Business or DragonPay) and
-  its credentials. Each needs an adapter, a fixture for the contract tests, and a disabled
-  `payment_gateways` row.
-- Applying 0012 to the live database, and enabling any gateway there (sandbox included).
+- Provider approval and test keys (AX-PAY-001), then the test-mode run in [PAYMONGO_ADAPTER.md](PAYMONGO_ADAPTER.md).
+- Applying migration 0026, and enabling any gateway on a live database (sandbox included).

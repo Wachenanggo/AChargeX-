@@ -63,7 +63,18 @@ export interface RefundRequest {
   reason: 'unused_prepayment' | 'refund';
 }
 
-export type GatewayResult = { ok: true; providerRef?: string } | { ok: false; detail: string };
+/**
+ * `pending`: the gateway accepted a refund and will finish it later (providerRef is required then). `claimUrl` is a
+ * page where the customer says where the money goes; anyone holding it can take the money, so never log it.
+ * `final`: the gateway refused for good; the job must not retry.
+ */
+export type GatewayResult =
+  | { ok: true; providerRef?: string; pending?: boolean; claimUrl?: string; claimExpiresAt?: Date }
+  | { ok: false; detail: string; final?: boolean };
+
+export type GatewayLookup =
+  | { state: 'open' | 'expired' }
+  | { state: 'paid'; paymentRef: string; amountCentavos: number; currency: string; feeCentavos: number | null };
 
 export interface PaymentGateway {
   /** Matches ocpp_private.payment_gateways.gateway. */
@@ -81,6 +92,12 @@ export interface PaymentGateway {
    */
   settle(req: SettleRequest): Promise<GatewayResult>;
   refund(req: RefundRequest): Promise<GatewayResult>;
+  /** What the gateway knows about a checkout (missed webhooks, its fee). Throws when it cannot tell. */
+  lookup?(providerRef: string): Promise<GatewayLookup>;
+  /** For gateways whose checkouts do not expire by themselves. False: it could not be closed (maybe paid). */
+  expireCheckout?(providerRef: string): Promise<boolean>;
+  /** Required when refund() can answer `pending`. */
+  refundStatus?(refundRef: string): Promise<'succeeded' | 'failed' | 'pending'>;
 }
 
 /** Centavos from the database's numeric text ("123.45"), without floating-point pesos. */

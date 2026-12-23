@@ -12,3 +12,6 @@ OCPP_LOOKUP_TOKEN=
 # Token: at least 32 random characters, e.g. `openssl rand -hex 24`.
 OCPP_TEST_TRIGGERS=false
 OCPP_TEST_TRIGGER_TOKEN=
+# PayMongo TEST mode (docs/payments/PAYMONGO_ADAPTER.md). sk_live_ keys are refused outside production.
+PAYMONGO_SECRET_KEY=
+PAYMONGO_WEBHOOK_SECRET=

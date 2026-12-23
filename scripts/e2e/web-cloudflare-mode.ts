@@ -53,7 +53,7 @@ const offlineStation = {
 const ctlPayment: any = {
   id: 'pay-ctl-0001-aaaa', userId: USER, sessionId: 'sess-ctl-1', provider: 'gcash', gateway: 'sandbox', state: 'captured', holdAmount: 200, capturedAmount: 48,
   idempotencyKey: 'idem-ctl-0001', isDemo: true, createdAt: now, updatedAt: now, refundable: 48,
-  refunds: [{ id: 'rf-unused-1', kind: 'unused_prepayment', amount: 152, state: 'succeeded', createdAt: now }],
+  refunds: [{ id: 'rf-claiming', kind: 'unused_prepayment', amount: 11, state: 'processing', claimExpiresAt: now, createdAt: now }, { id: 'rf-failed-1', kind: 'refund', amount: 7, state: 'failed', error: 'gateway timeout', createdAt: now }, { id: 'rf-unused-1', kind: 'unused_prepayment', amount: 152, state: 'succeeded', createdAt: now }],
 };
 const ctlRefundBodies: any[] = [];
 let session: any = null;
@@ -72,6 +72,11 @@ const profileBodies: any[] = [];
 const deletionCompletes: string[] = [];
 const deletionRequests: any[] = [{ id: '99999999-aaaa-4bbb-8ccc-dddddddddddd', email: 'leaving@example.test', name: 'Leaving Driver', requestedAt: now, reason: 'moving', blockers: [] }];
 let payment: any = null;
+const refundClaims: any[] = [
+  { refundId: 'rf-claim-1', sessionId: 'sess-1', amount: 152, url: 'https://pay.test/claim/1', expiresAt: new Date(Date.now() + 2 * 86_400_000).toISOString(), isDemo: true },
+  { refundId: 'rf-claim-2', sessionId: 'sess-other', amount: 20, url: 'https://pay.test/claim/2', expiresAt: new Date(Date.now() + 86_400_000).toISOString(), isDemo: true },
+];
+const retryBodies: any[] = [];
 let gets = 0;
 const nodeHits: string[] = [];
 const cfCalls: { method: string; path: string; auth: string | null; body?: any; at: number }[] = [];
@@ -113,6 +118,7 @@ async function cfRoute(route: Route) {
     return send(200, session);
   }
   if (p === '/api/sessions' && method === 'GET') return send(200, session ? [{ ...session, isDemoPayment: true }] : []);
+  if (p === '/api/refund-claims') return send(200, refundClaims);
   if (p === '/api/payments') return send(200, payment ? [payment] : []);
   if (p === '/api/profile' && method === 'GET') return send(200, profile);
   if (p === '/api/profile' && method === 'PATCH') {
@@ -245,6 +251,11 @@ function controlRoute(p: string, method: string, url: URL, body: any, send: (s: 
       { kind: 'refunds_exceed_capture', paymentId: 'pay-over-0003', gateway: 'sandbox', capturedPhp: 150, amountPhp: 160, isDemo: true, at: now },
       { kind: 'demo_on_live_charger', sessionId: 'ses-demo-0004', paymentId: 'pay-demo-0004', chargerIdentity: 'CP-LIVE-DEMO', costPhp: 50, isDemo: true, at: now },
     ]);
+  }
+  if (p === '/api/control/refunds/rf-failed-1/retry' && method === 'POST') {
+    retryBodies.push(body);
+    ctlPayment.refunds.find((x: any) => x.id === 'rf-failed-1').state = 'processing';
+    return send(200, { state: 'requested' });
   }
   if (p === `/api/control/payments/${ctlPayment.id}/refund` && method === 'POST') {
     const b = body ?? {};
@@ -386,6 +397,9 @@ async function setup(page: Page, as: 'driver' | 'owner' | 'admin' = 'driver') {
   check(await page.getByText('DEMO RECEIPT · NO REAL PAYMENT WAS MADE').isVisible(), 'receipt is labelled DEMO, no real payment');
   const receiptText = await page.textContent('body');
   check(/1\.5/.test(receiptText ?? '') && /30\.00/.test(receiptText ?? ''), 'receipt shows 1.5 kWh and ₱30.00 from the server');
+  const claim = page.getByRole('link', { name: 'Claim refund' });
+  await claim.first().waitFor({ timeout: 5000 });
+  check((await claim.count()) === 1 && (await claim.getAttribute('href')) === 'https://pay.test/claim/1' && /noopener/.test((await claim.getAttribute('rel')) ?? ''), 'the receipt offers only its own refund claim, opened safely');
   await page.screenshot({ path: `${OUT}/receipt-390.png`, fullPage: true });
   const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download' }).click()]);
   const dlText = await new Promise<string>((res, rej) => {
@@ -406,6 +420,8 @@ async function setup(page: Page, as: 'driver' | 'owner' | 'admin' = 'driver') {
   await page.goto(`${APP}/wallet`);
   await page.getByText('Transactions').waitFor({ timeout: 10000 });
   await page.waitForTimeout(1500);
+  await page.getByRole('link', { name: 'Claim refund' }).first().waitFor({ timeout: 5000 });
+  check((await page.getByRole('link', { name: 'Claim refund' }).count()) === 2, 'the wallet lists every refund to claim');
   await page.screenshot({ path: `${OUT}/wallet-390.png`, fullPage: true });
   const wallet = (await page.textContent('main')) ?? '';
   check(/30\.00/.test(wallet) && !/Hold active/.test(wallet), 'wallet shows the captured ₱30.00, no active hold');
@@ -602,6 +618,18 @@ async function setup(page: Page, as: 'driver' | 'owner' | 'admin' = 'driver') {
   check(await cp.getByText('Refunds exceed capture').isVisible() && await cp.getByText(/captured ₱150\.00 · refunded ₱160\.00/).isVisible(), 'reconciliation (0025): refunds above the capture, with both amounts');
   check(await cp.getByText('DEMO payment on a real charger (nothing collected)').isVisible() && await cp.getByText(/CP-LIVE-DEMO/).isVisible(), 'reconciliation (0025): DEMO payment on a real charger, with the charger');
   check(await cp.getByText('unused prepayment · succeeded').isVisible(), 'payments table lists the unused prepayment refund');
+  check(await cp.getByText(/processing · customer must claim by/).isVisible(), 'Control shows a refund waiting for the customer');
+  await cp.getByRole('button', { name: 'Send again' }).click();
+  await cp.getByLabel('Reason (shown in the audit log)').fill('Checked with provider');
+  await cp.waitForTimeout(400); // dialog fade-in
+  await cp.screenshot({ path: `${OUT}/control-refund-retry-1440.png` });
+  await cp.getByRole('dialog').getByRole('button', { name: 'Send again' }).click();
+  await cp.waitForTimeout(300);
+  check(retryBodies.length === 0, 'a refund that may have been paid is not sent again without the check');
+  await cp.getByRole('dialog').getByRole('checkbox').check();
+  await cp.getByRole('dialog').getByRole('button', { name: 'Send again' }).click();
+  await cp.getByText('Refund of ₱7.00 queued again.').waitFor({ timeout: 5000 });
+  check(retryBodies.length === 1 && retryBodies[0].checked === true && retryBodies[0].reason === 'Checked with provider', 'after the check it is sent once, with the reason');
   await cp.getByRole('button', { name: 'Refund', exact: true }).click();
   const amountBox = cp.getByLabel('Amount (PHP)');
   await amountBox.fill('48.01');

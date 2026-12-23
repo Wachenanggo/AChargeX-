@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, X, BadgeCheck } from 'lucide-react';
-import { ALL_ROLES, ROLE_LABEL, can, CONNECTOR_LABEL, type Alert, type AuditLog, type ChargingSession, type PaymentTransaction, type StationWithDetail, type Permission } from '@achargex/shared';
+import { ALL_ROLES, ROLE_LABEL, can, CONNECTOR_LABEL, type Alert, type AuditLog, type ChargingSession, type PaymentRefund, type PaymentTransaction, type StationWithDetail, type Permission } from '@achargex/shared';
 import { useApi } from '../../lib/hooks';
 import { useLive, useRefreshOn } from '../../lib/live';
 import { api, idempotencyKey } from '../../lib/api';
@@ -334,6 +334,8 @@ export function Payments() {
   const [refundErr, setRefundErr] = useState<string>();
   const [done, setDone] = useState<string>();
   const key = useRef('');
+  const [retryFor, setRetryFor] = useState<PaymentRefund>();
+  const [checked, setChecked] = useState(false);
 
   const rows = q.data ?? [];
   const captured = rows.filter((p) => p.state === 'captured' || p.state === 'partially_refunded').reduce((a, p) => a + (p.capturedAmount ?? 0), 0);
@@ -368,6 +370,23 @@ export function Payments() {
     } catch (e) {
       setRefundErr((e as Error).message);
       setStage('edit');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const submitRetry = async () => {
+    if (!retryFor || !reasonOk || (!retryFor.gatewayFailed && !checked)) return;
+    setBusy(true);
+    setRefundErr(undefined);
+    try {
+      await api(`/api/control/refunds/${retryFor.id}/retry`, { method: 'POST', body: { reason: reason.trim(), checked } });
+      setDone(`Refund of ${formatPhp(retryFor.amount)} queued again.`);
+      setRetryFor(undefined);
+      q.reload();
+      recon.reload();
+    } catch (e) {
+      setRefundErr((e as Error).message);
     } finally {
       setBusy(false);
     }
@@ -453,6 +472,21 @@ export function Payments() {
                       : (p.refunds ?? []).map((r) => (
                           <span key={r.id} className="block">
                             <span className="num">{formatPhp(r.amount)}</span> {r.kind === 'unused_prepayment' ? 'unused prepayment' : 'refund'} · {r.state}
+                            {r.state === 'processing' && r.claimExpiresAt && ` · customer must claim by ${dateTime(r.claimExpiresAt)}`}
+                            {r.state === 'failed' && CONTROL_API_ON_WORKER && (
+                              <button
+                                type="button"
+                                className="ml-2 min-h-[24px] font-semibold text-ax-green underline"
+                                onClick={() => {
+                                  setRetryFor(r);
+                                  setReason('');
+                                  setChecked(false);
+                                  setRefundErr(undefined);
+                                }}
+                              >
+                                Send again
+                              </button>
+                            )}
                           </span>
                         ))}
                   </td>
@@ -474,6 +508,35 @@ export function Payments() {
         </div>
       </Panel>
 
+      <ConfirmDialog
+        open={!!retryFor}
+        dark
+        busy={busy}
+        title="Send refund again"
+        confirmLabel="Send again"
+        onCancel={() => setRetryFor(undefined)}
+        onConfirm={submitRetry}
+        body={
+          retryFor && (
+            <div className="flex flex-col gap-3 text-[13px]">
+              <p className="text-ctl-sub">
+                <span className="num text-white">{formatPhp(retryFor.amount)}</span> failed: {retryFor.error ?? 'no reason given'}.
+              </p>
+              {!retryFor.gatewayFailed && (
+                <label className="flex items-start gap-2">
+                  <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} className="mt-0.5 h-5 w-5" />
+                  <span>I checked in the payment provider&apos;s dashboard that this refund was not paid.</span>
+                </label>
+              )}
+              <label className="flex flex-col gap-1">
+                <span className="text-ctl-sub">Reason (shown in the audit log)</span>
+                <input value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} className="rounded-[10px] border border-ctl-line bg-ctl-bg px-3 py-2 text-white" aria-invalid={!reasonOk} />
+              </label>
+              {refundErr && <p className="text-ax-deal">{refundErr}</p>}
+            </div>
+          )
+        }
+      />
       <ConfirmDialog
         open={!!refundFor && stage === 'edit'}
         dark

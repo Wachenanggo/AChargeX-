@@ -6,6 +6,7 @@ import { Logo, Button, DemoBadge, ConfirmDialog, Notice } from '../../ui';
 import { api } from '../../lib/api';
 import { useLive, useRefreshOn } from '../../lib/live';
 import { paymentName, paymentOutcome, receiptFigures, receiptFileName, receiptText, refundLine, type ReceiptData } from '../receipt';
+import { RefundClaims } from '../RefundClaims';
 import { useNow } from '../../lib/hooks';
 import { duration, formatPhp, kwh, kw, dateTime, cx } from '../../lib/format';
 import { ProgressRing } from '../components/ProgressRing';
@@ -392,6 +393,7 @@ function Receipt({ d }: { d: Detail }) {
             </dl>
           </div>
         </section>
+        <RefundClaims sessionId={s.id} />
         <div className="mt-6 grid grid-cols-2 gap-2 print:hidden">
           <Button variant="secondary" size="lg" block onClick={() => window.print()} icon={<Printer className="h-4 w-4" aria-hidden />}>
             Print / PDF

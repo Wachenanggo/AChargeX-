@@ -55,7 +55,7 @@ packages/shared: domain rules, OCPP-J framing, credentials, web ↔ Worker call 
 - **Backend selection:** `VITE_CHARGING_API_URL` sends customer calls to the Worker; `VITE_OWNER_API_ON_WORKER` and `VITE_CONTROL_API_ON_WORKER` add the other two. The 60 calls are listed in `packages/shared/src/web-worker-calls.ts` and tested on both sides.
 - **Worker flags** (`apps/ocpp-worker/wrangler.jsonc`): the test environment has `CUSTOMER_API`, `OWNER_API` and `CONTROL_API` on. The production environment has only `CUSTOMER_API` on. Payment and notification jobs are off in both.
 - **Live updates:** Supabase Realtime signals a change and the page reloads through the API ([ADR-003](docs/decisions/ADR-003-live-updates-on-cloudflare.md)). Node uses SSE.
-- **Payments:** gateway-neutral checkout, signed webhooks, settlement, refunds and reconciliation. Only a sandbox gateway exists. There is no stored balance.
+- **Payments:** gateway-neutral checkout, signed webhooks, settlement, refunds and reconciliation. A sandbox gateway and an unproven, disabled PayMongo adapter exist. There is no stored balance.
 - **Notifications:** queued in the database and sent by the Worker's scheduled job. The default provider only logs.
 - **Map:** Leaflet with OpenStreetMap tiles and Nominatim search, no API key. The list works if tiles fail. The public services give no uptime guarantee.
 

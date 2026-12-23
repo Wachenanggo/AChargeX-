@@ -221,6 +221,8 @@ describe('fee through the payment backbone', () => {
     sb('POST', '/rest/v1/rpc/ocpp_worker_reservation_sweep', { expired: 1, cancelled: 2 }, { body: withToken });
     sb('POST', '/rest/v1/rpc/ocpp_worker_settlements_due', []);
     sb('POST', '/rest/v1/rpc/ocpp_worker_refunds_due', []);
+    sb('POST', '/rest/v1/rpc/ocpp_worker_gateway_checks', []);
+    sb('POST', '/rest/v1/rpc/ocpp_worker_refunds_pending', []);
     const report = await runPaymentJobs(env);
     expect(report.reservationSweep).toEqual({ expired: 1, cancelled: 2 });
     expect(report.errors).toEqual([]);

@@ -9,6 +9,8 @@ import { EVENT_ID_RE, type PaymentGateway, REF_RE } from '../../src/payments/gat
 export interface ContractFixture {
   gateway: PaymentGateway;
   workerOrigin: string;
+  /** Events this gateway sends besides 'paid'. Default: both. */
+  otherEvents?: ('failed' | 'expired')[];
   /** A webhook signed as the gateway would send it, at time nowMs (default: now). */
   sign(type: 'paid' | 'failed' | 'expired', providerRef: string, amountCentavos: number, nowMs?: number): Promise<{ rawBody: string; headers: Record<string, string> }>;
   /** The same, signed with a different (wrong) secret. */
@@ -17,7 +19,7 @@ export interface ContractFixture {
 
 const checkout = (f: ContractFixture, amountCentavos = 12_345) =>
   f.gateway.createCheckout({
-    paymentId: '0b9c3f1e-2d4a-4c5b-8e6f-7a8b9c0d1e2f',
+    paymentId: crypto.randomUUID(), // a gateway may answer the same payment with the same checkout
     sessionId: '1c0d4e2f-3a5b-4d6c-9f70-8b9cad0e1f30',
     amountCentavos,
     currency: 'PHP',
@@ -46,7 +48,7 @@ export function gatewayContract(name: string, make: () => ContractFixture): void
       const out = await f.gateway.verifyWebhook(ev.rawBody, new Headers(ev.headers));
       expect(out).toMatchObject({ type: 'paid', providerRef, amountCentavos: 12_345, currency: 'PHP' });
       expect(out!.eventId).toMatch(EVENT_ID_RE);
-      for (const t of ['failed', 'expired'] as const) {
+      for (const t of f.otherEvents ?? (['failed', 'expired'] as const)) {
         const e = await f.sign(t, providerRef, 12_345);
         expect((await f.gateway.verifyWebhook(e.rawBody, new Headers(e.headers)))?.type).toBe(t);
       }

@@ -55,7 +55,7 @@ async function authHeaders(): Promise<Record<string, string>> {
 }
 
 /** Customer charging calls the Worker serves (see apps/ocpp-worker/src/customer-api.ts). */
-const WORKER_GET = /^\/api\/(config|stations|stations\/[^/?]+|sessions|sessions\/[^/?]+|payments|vehicles|id-tags|reservations|notifications|account\/deletion|profile)$/;
+const WORKER_GET = /^\/api\/(config|stations|stations\/[^/?]+|sessions|sessions\/[^/?]+|payments|refund-claims|vehicles|id-tags|reservations|notifications|account\/deletion|profile)$/;
 const WORKER_POST = /^\/api\/(account\/deletion|notifications\/read|notifications\/preferences|sessions|sessions\/[^/?]+\/stop|vehicles|id-tags|reservations|reservations\/[^/?]+\/cancel)$/;
 /** The driver's garage (migration 0011). */
 const WORKER_VEHICLE = /^\/api\/(vehicles|id-tags)\/[^/?]+$/;

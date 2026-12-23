@@ -39,6 +39,9 @@ export interface Env {
    * Only used when ENVIRONMENT is "development"; refused in production.
    */
   PAYMENT_SANDBOX_SECRET?: string;
+  /** Worker secrets for PayMongo. sk_live_ keys only when ENVIRONMENT is "production"; sk_test_ keys never there. */
+  PAYMONGO_SECRET_KEY?: string;
+  PAYMONGO_WEBHOOK_SECRET?: string;
   /** "true" lets the scheduled() handler run the payment jobs (sweep, settlements, refunds). */
   PAYMENT_JOBS?: string;
   /** "true" lets the scheduled() handler send queued notifications (src/notifications.ts). */
@@ -90,6 +93,15 @@ export function checkConfig(env: Env): ConfigCheck {
   }
   if (env.PAYMENT_SANDBOX_SECRET && isProduction) {
     return { ok: false, reason: 'PAYMENT_SANDBOX_SECRET is not allowed when ENVIRONMENT is production' };
+  }
+  if (env.PAYMONGO_SECRET_KEY) {
+    // "test" is strict like production elsewhere, but it is where test keys belong.
+    const nonProd = ['test', 'preview', 'development'].includes(env.ENVIRONMENT);
+    const live = env.PAYMONGO_SECRET_KEY.startsWith('sk_live_');
+    if (!live && !env.PAYMONGO_SECRET_KEY.startsWith('sk_test_')) return { ok: false, reason: 'PAYMONGO_SECRET_KEY must be a secret key (sk_test_… or sk_live_…)' };
+    if (live && env.ENVIRONMENT !== 'production') return { ok: false, reason: 'a live PayMongo key is only allowed when ENVIRONMENT is production' };
+    if (!live && !nonProd) return { ok: false, reason: 'a test PayMongo key is not allowed when ENVIRONMENT is production' };
+    if (!env.PAYMONGO_WEBHOOK_SECRET) return { ok: false, reason: 'PAYMONGO_WEBHOOK_SECRET is required with PAYMONGO_SECRET_KEY' };
   }
   const supabaseReady = registryMode(env) !== null;
   return { ok: true, devMode, supabaseReady };

@@ -241,6 +241,8 @@ export function mapRefund(r: Json): Json {
     kind: r.kind ?? 'refund',
     reason: opt(r.reason),
     error: opt(r.error),
+    claimExpiresAt: opt(r.claimExpiresAt),
+    gatewayFailed: r.gatewayFailed === true ? true : undefined,
     createdAt: r.created_at ?? r.createdAt,
   };
 }

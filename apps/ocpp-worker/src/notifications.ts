@@ -68,6 +68,11 @@ export function render(event: string, data: Data, name: string | null): { subjec
       return { subject: `${station} needs changes`, text: `${hi}\n\n${station} was not approved. Open AChargeX Network to see the review note and resubmit.${sign}` };
     case 'refund_completed':
       return { subject: `Refund of ${php(data.amountPhp)} completed`, text: `${hi}\n\nA refund of ${php(data.amountPhp)} was completed. It may take a few days to appear, depending on your payment method.${demo}${sign}` };
+    case 'refund_claim': {
+      const until = new Date(String(data.expiresAt));
+      const by = Number.isNaN(until.getTime()) ? 'within 3 days' : `before ${until.toLocaleString('en-PH', { timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short' })}`;
+      return { subject: `Claim your ${php(data.amountPhp)} refund`, text: `${hi}\n\nYour ${php(data.amountPhp)} refund is ready. Open AChargeX, go to Wallet and choose where to receive it ${by}. We never ask for your PIN or OTP.${demo}${sign}` };
+    }
     case 'maintenance_alert':
       return { subject: `${data.severity === 'critical' ? 'Critical' : 'Warning'}: ${station}`, text: `${hi}\n\n${station}${data.charger ? ` (charger ${clean(data.charger, 48)})` : ''}: ${clean(data.message, 200)}\n\nOpen AChargeX Network for details.${sign}` };
     default:
