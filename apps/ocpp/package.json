@@ -12,13 +12,13 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.0",
-    "ws": "^8.18.0"
+    "ws": "^8.23.4"
   },
   "devDependencies": {
     "@achargex/shared": "0.1.0",
     "@types/node": "^22.10.0",
     "@types/ws": "^8.5.13",
-    "esbuild": "^0.24.0",
+    "esbuild": "^0.28.2",
     "tsx": "^4.19.2"
   }
 }

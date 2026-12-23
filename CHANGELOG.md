@@ -17,6 +17,7 @@ No version has been released or tagged. Everything below is on `migration/cloudf
 ### Security
 - The server refuses unsafe production settings at start.
 - Charger passwords use HMAC-SHA256 with a random salt; profile write permissions reduced.
+- `ws` and React Router updated; no known advisory remains in a runtime dependency (AX-SEC-004).
 
 ### Documentation
 - One development process, task list and project status; replaced documents archived (AX-OPS-003).

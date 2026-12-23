@@ -314,7 +314,8 @@ r = await call('admin', 'GET', '/api/control/reconciliation');
 // demo_on_live_charger (0025) is informational and expected here: this stack runs with allow_demo_on_live on.
 check(r.status === 200 && !r.data.some((x) => x.paymentId === d.payment.id && x.kind !== 'demo_on_live_charger'), 'a settlement queued < 1 h is not flagged');
 check((await runJobs()) === 200, 'scheduled payment jobs ran');
-d = await detailWhen(sess.id, (x) => x?.payment?.state === 'captured' && x.payment.refunds?.length);
+// The job queues the refund and then sends it, so wait for its final state; the check below still decides.
+d = await detailWhen(sess.id, (x) => x?.payment?.state === 'captured' && x.payment.refunds?.[0]?.state === 'succeeded');
 check(d?.payment?.state === 'captured' && d.payment.capturedAmount === 48, `captured ₱48.00 (${d?.payment?.state} ${d?.payment?.capturedAmount})`);
 check(d?.payment?.refunds?.length === 1 && d.payment.refunds[0].kind === 'unused_prepayment' && d.payment.refunds[0].amount === 52 && d.payment.refunds[0].state === 'succeeded', 'unused ₱52.00 prepayment refunded by the job');
 r = await call('operator', 'POST', `/api/control/payments/${d.payment.id}/refund`, { amount: 5, reason: 'E2E goodwill', idempotencyKey: 'e2e-refund-0001' });

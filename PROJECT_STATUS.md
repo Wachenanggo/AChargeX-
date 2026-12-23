@@ -57,7 +57,7 @@ Details: [live state verification](docs/deployment/LIVE_STATE_VERIFICATION.md).
 | Risk | Task |
 |---|---|
 | Live test project accepts DEMO (free) payments on real chargers: `allow_demo_on_live = true`. Must be reverted before real money | AX-PAY-001 |
-| High and critical dependency advisories, three of them in runtime dependencies | AX-SEC-004 |
+| Dependency advisories in development tools only (runtime ones fixed, in review) | AX-SEC-004 |
 | No branch protection; the default branch is 130+ commits behind | AX-DEP-005 |
 | Leaked-password protection is off | AX-SEC-003 |
 | No tested restore, monitoring or on-call person | AX-OPS-004 |
