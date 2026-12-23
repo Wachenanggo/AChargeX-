@@ -22,6 +22,9 @@ if curl -fsS "http://127.0.0.1:$PORT/api/config" >/dev/null 2>&1; then
   exit 1
 fi
 
+# Always build: without this the audit silently tests whatever build was left in apps/web/dist.
+(cd "$ROOT" && npm run build -w @achargex/web) >"$OUT/build.log" 2>&1 || { tail -n 30 "$OUT/build.log"; exit 1; }
+
 # Demo mode uses the repository's seeded in-memory station network. No Supabase,
 # provider secrets, external API or real charger is used by this visual audit.
 set -m # the server gets its own process group
@@ -54,5 +57,11 @@ if [ "$ready" != true ]; then
   exit 1
 fi
 
-node "$ROOT/scripts/screens.mjs" "http://127.0.0.1:$PORT" "$OUT/screens"
-node "$ROOT/scripts/a11y.mjs" "http://127.0.0.1:$PORT"
+# Side by side: both mostly wait for the browser. Both must pass.
+node "$ROOT/scripts/a11y.mjs" "http://127.0.0.1:$PORT" >"$OUT/a11y.log" 2>&1 &
+A11Y=$!
+status=0
+node "$ROOT/scripts/screens.mjs" "http://127.0.0.1:$PORT" "$OUT/screens" || status=1
+wait "$A11Y" || status=1
+cat "$OUT/a11y.log"
+exit "$status"
