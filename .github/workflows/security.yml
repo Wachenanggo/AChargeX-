@@ -1,0 +1,46 @@
+name: Security checks
+
+# Secret scanning and push protection are GitHub settings (on for this repository), not part of this file.
+on:
+  push:
+    branches: [main, migration/cloudflare]
+  pull_request:
+  schedule:
+    - cron: '23 3 * * 1' # runs only once this file is on the default branch
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dependency-audit:
+    name: Dependency advisories
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # What reaches users or servers: a high or critical advisory fails the check.
+      - name: Runtime dependencies (blocking)
+        run: npm audit --omit=dev --audit-level=high
+      # Development tools: shown for review, not blocking.
+      - name: All dependencies (report)
+        if: always()
+        run: npm audit || true
+
+  codeql:
+    name: Code scanning (CodeQL)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: javascript-typescript, actions
+      - uses: github/codeql-action/analyze@v4

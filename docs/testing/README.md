@@ -35,7 +35,7 @@
 | Accessibility | `scripts/a11y.mjs`: axe-core on 28 pages × 3 widths, the live session and receipt, keyboard use, charging by keyboard, dialogs, failed requests; axe also runs in `web-cloudflare-mode.ts` | visual-audit, control-integration | No person has tried a screen reader (AX-QA-003) |
 | Docker | Image build | deployment-build | Container health is checked by hand |
 | Deployment | `live-smoke.yml` (manual); `scripts/verify-worker-routes.mts`; `pilot_preflight.sql` | manual | Signed-in calls |
-| Security | Tests above and the [review](../security/CLOUDFLARE_SECURITY_REVIEW.md) | none | Dependency and code scanning (AX-SEC-004, AX-SEC-005); no independent test |
+| Security | Tests above and the [review](../security/CLOUDFLARE_SECURITY_REVIEW.md); `security.yml`: runtime advisories and CodeQL | dependency-audit, codeql | No independent test |
 | Load | None | none | AX-QA-004 |
 | Physical charger | [Pilot checklist](../deployment/PILOT_ACCEPTANCE.md), on site | none | No hardware (AX-OCPP-002) |
 | Documentation | `node scripts/check-docs.mjs` | test | |
