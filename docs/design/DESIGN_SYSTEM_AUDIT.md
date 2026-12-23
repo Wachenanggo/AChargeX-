@@ -99,3 +99,16 @@ Control has a separate dark-workspace primitive set in `apps/web/src/control/ui.
 - Corrected the shared Sheet/ConfirmDialog accessible name to reference the visible dialog heading with `aria-labelledby` (rather than duplicating its text in `aria-label`). This keeps the announced name tied to the actual heading.
 - Password-reset email now has native required/email semantics, email autocomplete and an email-optimized input mode. The sign-in and sign-up screens retain their existing custom validation behavior.
 - Remaining verification is explicitly manual: keyboard + screen-reader testing, modal background inertness/nested overlays, color contrast/focus-visible review, and end-to-end form/status announcement checks. Source-level semantics do not establish WCAG conformance.
+
+### Measured accessibility pass (2026-12-23, AX-QA-002)
+
+`scripts/a11y.mjs` measures the running app with axe-core (WCAG 2.1 A and AA) and a keyboard. It replaces source review as evidence.
+
+- **Focus colour:** `--focus` in `index.css`. Green `#007A55` on light surfaces, brand green on dark ones. Fields use `.field-focus`.
+- **Dialogs:** `Sheet` renders outside `#root` and makes everything behind it inert. Only the top dialog takes keys.
+- **`RadioGroup`:** arrow keys, Home and End for every group of `role="radio"` buttons. `Segmented` uses it.
+- **`TableScroll`:** use it for every table that scrolls sideways. It has a name and takes keyboard focus.
+- **`LoadError`:** use it next to every list. A failed request must not look like "none".
+- **One `main` per page:** layouts provide it; `App.tsx` provides it for full-screen pages.
+
+Still open: a person must try a screen reader (AX-QA-003). Automated checks do not prove conformance.

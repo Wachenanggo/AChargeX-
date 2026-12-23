@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams, Link } from 'react-router-dom';
 import { ArrowLeft, Navigation, Clock, MapPin, Tag, Zap, Share2 } from 'lucide-react';
 import { can, canStartCharging, type StationWithDetail } from '@achargex/shared';
-import { Button, Card, DemoBadge, Notice, Skeleton, Stat, EmptyState, IconButton } from '../../ui';
+import { Button, Card, DemoBadge, Notice, Skeleton, Stat, EmptyState, IconButton, RadioGroup } from '../../ui';
 import { EmptyArt, StationArt } from '../../assets/illustrations';
 import { useGo } from '../data';
 import { useAuth } from '../../auth/AuthProvider';
@@ -162,7 +162,7 @@ export default function StationDetails() {
                 {offline ? 'Preview — not live' : `Updated ${timeAgo(lastUpdate, now)}`} · {station.source === 'demo' ? 'DEMO · simulator' : station.source === 'ocpp' ? 'Live OCPP' : 'Owner-reported'}
               </span>
             </div>
-            <div className="mt-3 flex flex-col gap-2.5" role="radiogroup" aria-label="Choose a connector">
+            <RadioGroup className="mt-3 flex flex-col gap-2.5" label="Choose a connector">
               {station.connectors.map((c) => {
                 const ch = chargerOf(c.chargerId);
                 const ok = !offline && eligFor(c).ok;
@@ -179,7 +179,7 @@ export default function StationDetails() {
                   />
                 );
               })}
-            </div>
+            </RadioGroup>
             {resv.enabled && showResv && latest && <ReservationCard r={latest} onChange={(r) => resv.setList((l) => l.map((x) => (x.id === r.id ? r : x)))} />}
             {resv.enabled && !resv.open && signedInDriver && selConnector && !offline && elig?.ok && selConnector.status === 'Available' && (
               <ReserveAction station={station} connector={selConnector} onReserved={(r) => resv.setList((l) => [r, ...l])} />

@@ -115,7 +115,7 @@ export default function Find() {
       </Link>
 
       <div className="flex gap-2">
-        <form onSubmit={runSearch} role="search" className="flex h-[46px] flex-1 items-center gap-2 rounded-[14px] border border-ax-border bg-white px-3.5 shadow-card focus-within:border-ax-green">
+        <form onSubmit={runSearch} role="search" className="flex h-[46px] flex-1 items-center gap-2 rounded-[14px] border border-ax-border bg-white px-3.5 shadow-card field-focus">
           {geoBusy ? <Spinner className="h-[18px] w-[18px]" /> : <Search className="h-[18px] w-[18px] shrink-0 text-ax-muted" aria-hidden />}
           <input
             value={qInput}

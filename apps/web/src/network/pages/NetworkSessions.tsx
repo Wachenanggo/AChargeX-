@@ -1,6 +1,6 @@
 import type { ChargingSession } from '@achargex/shared';
 import { Download } from 'lucide-react';
-import { Button, Card, EmptyState, Skeleton, DemoBadge } from '../../ui';
+import { Button, Card, EmptyState, Skeleton, DemoBadge, TableScroll, LoadError } from '../../ui';
 import { downloadText, manilaStamp, toCsv } from '../../lib/csv';
 import { EmptyArt } from '../../assets/illustrations';
 import { useApi } from '../../lib/hooks';
@@ -28,12 +28,14 @@ export default function NetworkSessions() {
           <Button size="sm" variant="secondary" icon={<Download className="h-4 w-4" aria-hidden />} onClick={exportCsv}>Download CSV</Button>
         )}
       </div>
+      <LoadError what="your session records" of={[q]} className="mt-4" />
       {q.loading ? (
         <Skeleton className="mt-4 h-40" />
-      ) : !q.data?.length ? (
+      ) : !q.data?.length ? !q.error && (
         <EmptyState art={<EmptyArt kind="sessions" />} title="No sessions yet" />
       ) : (
-        <Card className="mt-4 overflow-x-auto">
+        <Card className="mt-4 overflow-hidden">
+         <TableScroll label="Charging sessions">
           <table className="w-full min-w-[640px] text-left text-[13px]">
             <thead className="bg-ax-surface text-[11px] uppercase tracking-[1.2px] text-ax-muted">
               <tr>
@@ -60,6 +62,7 @@ export default function NetworkSessions() {
               ))}
             </tbody>
           </table>
+         </TableScroll>
         </Card>
       )}
     </>

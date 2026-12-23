@@ -30,8 +30,18 @@
   #root {
     min-height: 100dvh;
   }
+  /* Focus colour: at least 3:1 against what is around it. Brand green is too pale on white. */
+  :root {
+    --focus: #007a55;
+  }
+  :is(div, section, header, main, aside, nav, footer):is(.bg-ax-navy, .bg-ax-navy-deep, .bg-ax-navy-card, .bg-ctl-bg, .bg-ctl-panel) {
+    --focus: #00bf80;
+  }
+  :is(div, section, header, main, aside, nav, footer):is(.bg-white, .bg-ax-bg) {
+    --focus: #007a55;
+  }
   :focus-visible {
-    outline: 2px solid #00bf80;
+    outline: 2px solid var(--focus);
     outline-offset: 2px;
   }
   button {
@@ -44,6 +54,12 @@
   /* micro-label — 10–11px uppercase tracking (reference style) */
   .eyebrow {
     @apply text-[11px] font-semibold uppercase tracking-[1.3px] text-ax-muted;
+  }
+  /* A box that shows focus for the borderless input inside it, or a select. */
+  .field-focus:focus-within {
+    border-color: var(--focus);
+    outline: 2px solid var(--focus);
+    outline-offset: -1px;
   }
   .num {
     @apply font-mono;
@@ -113,4 +129,9 @@
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* Outside @layer: Tailwind would drop a class it does not see in our source. */
+.leaflet-control-attribution a {
+  text-decoration: underline !important;
 }

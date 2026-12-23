@@ -1,6 +1,6 @@
 import { ExternalLink } from 'lucide-react';
 import type { RefundClaim } from '@achargex/shared';
-import { DemoBadge } from '../ui';
+import { DemoBadge, LoadError } from '../ui';
 import { useApi } from '../lib/hooks';
 import { useRefreshOn } from '../lib/live';
 import { CHARGING_API_URL } from '../lib/config';
@@ -11,7 +11,7 @@ export function RefundClaims({ sessionId }: { sessionId?: string }) {
   const q = useApi<RefundClaim[]>(CHARGING_API_URL ? '/api/refund-claims' : null);
   useRefreshOn(['payment_transactions'], q.reload);
   const list = (q.data ?? []).filter((c) => !sessionId || c.sessionId === sessionId);
-  if (!list.length) return null;
+  if (!list.length) return <LoadError what="refunds you may need to claim" of={[q]} className="mt-5 print:hidden" />;
   return (
     <section aria-label="Refunds to claim" className="mt-5 flex flex-col gap-3 print:hidden">
       {list.map((c) => (

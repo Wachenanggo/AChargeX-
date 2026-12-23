@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import QRCode from 'qrcode';
 import { ArrowLeft, Check, Circle, Download, Printer, QrCode as QrIcon, RotateCcw, Ban, Wifi, WifiOff, Send } from 'lucide-react';
 import { CONNECTOR_LABEL, can, type StationWithDetail, type QrCode as Qr, type Charger } from '@achargex/shared';
-import { Button, Card, Notice, Skeleton, StatusBadge, ConfirmDialog, SectionTitle, DemoBadge, Input, Sheet } from '../../ui';
+import { Button, Card, Notice, Skeleton, StatusBadge, ConfirmDialog, SectionTitle, DemoBadge, Input, Sheet, LoadError } from '../../ui';
 import { api } from '../../lib/api';
 import { useApi, useNow } from '../../lib/hooks';
 import { useLive, useRefreshOn } from '../../lib/live';
@@ -173,6 +173,8 @@ export default function StationManage() {
             </SectionTitle>
             {s.listingStatus !== 'approved' ? (
               <Notice className="mt-3">QR labels can be generated after the station is approved. They contain only an opaque code that opens the station in the app — never payment details.</Notice>
+            ) : qrs.error && !qrs.data ? (
+              <LoadError what="the QR labels" of={[qrs]} className="mt-3" />
             ) : (
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
                 {s.connectors.map((k) => {

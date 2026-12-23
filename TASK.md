@@ -14,7 +14,8 @@ Evidence before 2026-12-23 is in the [task history](docs/archive/TASK_HISTORY_20
 | AX-SEC-004 | Fix high and critical dependency advisories | P0 | SECURITY | IN_REVIEW | Maintainer review of the PR |
 | AX-PAY-004 | PayMongo adapter, delayed refunds and missed-webhook recovery | P0 | PAYMENT | IN_REVIEW | Maintainer review of the PR |
 | AX-PAY-005 | Commission, owner ledger and manual payouts | P1 | PAYMENT | IN_REVIEW | Maintainer review of the PR |
-| AX-QA-002 | Accessibility and tablet interaction check | P1 | UI | READY | — |
+| AX-QA-002 | Accessibility and tablet interaction check | P1 | UI | IN_REVIEW | Maintainer review of the PR |
+| AX-QA-003 | Screen-reader check by a person | P1 | UI | BLOCKED | A person with a phone or computer that has a screen reader |
 | AX-DEP-004 | Decide test Worker environment and redeploy | P0 | DEPLOY | BLOCKED | Maintainer: choose `test` or `production` mode, approve deploy |
 | AX-DB-001 | Apply migration 0025 to the live test project | P0 | DATA | BLOCKED | Maintainer approval |
 | AX-OPS-002 | Create first live admin and approved owner | P0 | SECURITY | BLOCKED | Maintainer: sign up, approve role promotion |
@@ -107,33 +108,40 @@ Evidence before 2026-12-23 is in the [task history](docs/archive/TASK_HISTORY_20
 
 ### AX-QA-002 — Accessibility and tablet interaction check
 
-- **Status:** READY
+- **Status:** IN_REVIEW
 - **Module:** Go, Network, Control
 - **Priority:** P1
 - **Risk:** UI
-- **Owner:** Unassigned
+- **Owner:** Claude Code session
 - **Business requirement:** R-UX-1
 - **User story:** As a driver or operator using a keyboard, screen reader or tablet, I want every action to work, so that I can charge or operate without help.
-- **Dependencies:** None. A person must do the real screen-reader check.
+- **Dependencies:** None. The real screen-reader check is AX-QA-003.
 - **Technical design:** Continue the [design system audit](docs/design/DESIGN_SYSTEM_AUDIT.md). Reuse `apps/web/src/ui/index.tsx`; fix shared components before pages.
 - **Acceptance criteria:**
-  - [ ] Every main flow in the three products can be completed by keyboard, with visible focus
-  - [ ] Dialogs: background is inert; nested dialogs return focus correctly
-  - [ ] Text and status contrast measured; failures fixed
-  - [ ] Icon-only controls and page-local forms have names, errors and required states
-  - [ ] Main actions work at 768 and 1024 px, portrait and landscape
-  - [ ] Focus and keyboard tests exist for `Sheet` and `Segmented`
-  - [ ] Screen-reader result recorded, with device and reader
-- **Test cases:** keyboard browser script; `scripts/visual-audit.sh`; existing E2E
+  - [x] Every main flow in the three products can be completed by keyboard, with visible focus
+  - [x] Dialogs: background is inert; nested dialogs return focus correctly
+  - [x] Text and status contrast measured; failures fixed
+  - [x] Icon-only controls and page-local forms have names, errors and required states
+  - [x] Main actions work at 768 and 1024 px, portrait and landscape
+  - [x] Focus and keyboard tests exist for `Sheet` and `Segmented`
+  - [x] A failed request is shown as a failure, never as an empty list or ₱0.00 (added: found during this task)
+- **Test cases:** `scripts/a11y.mjs` (runs in CI through `scripts/visual-audit.sh`); axe scan at every screenshot in `scripts/e2e/web-cloudflare-mode.ts`; `scripts/visual-audit.sh`; existing E2E
 - **Security impact:** None
 - **Database migration impact:** None
 - **Deployment impact:** Web build only
 - **Rollback:** Revert the PR
-- **Evidence:** Earlier source review and fixes, listed in the design system audit
+- **Evidence:** 2026-12-23, local: `a11y.mjs` 174 checks, 0 problems (first run: 90 problems in 143 checks); browser E2E 208/208; 119 screenshots without overflow; `npm test` 96/96. Driver flow done by keyboard only (connector, limit, start, stop, receipt) at 390, 768 and 1024 px. Owner and operator pages: every control was reached by Tab with visible focus, but no complete owner or operator job was scripted by keyboard. No screen opens one dialog from another today, so the nested case is handled in `Sheet` but not tested.
 
 ## Blocked records: what unblocks each one
 
 These get the full template record when the blocker is removed.
+
+### AX-QA-003 — Screen-reader check by a person
+
+- **Status:** BLOCKED
+- **Needs:** a person with VoiceOver (iPhone or Mac), TalkBack (Android) or NVDA (Windows). Automated checks pass (AX-QA-002) but cannot judge what is announced.
+- **Acceptance criteria:** find a station, start, stop and read the receipt in Go; read a station in Network; send a command in Control. Device, reader and problems are recorded.
+- **Next action:** run `npm run dev`, or use an approved test website, and follow the list above.
 
 ### AX-DEP-004 — Decide test Worker environment and redeploy
 

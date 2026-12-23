@@ -90,10 +90,10 @@ export default function Garage() {
                 {ALL.map((t) => {
                   const ok = selectedVehicle.connectors.includes(t);
                   return (
-                    <div key={t} className={cx('flex flex-col items-center gap-1.5 rounded-[16px] border p-3', ok ? 'border-ax-mint-strong bg-ax-mint' : 'border-ax-border bg-white opacity-60')}>
+                    <div key={t} className={cx('flex flex-col items-center gap-1.5 rounded-[16px] border p-3', ok ? 'border-ax-mint-strong bg-ax-mint' : 'border-dashed border-ax-border bg-white')}>
                       <ConnectorIcon type={t} size={30} color={ok ? '#007A55' : '#5E6F86'} />
                       <span className="text-[12px] font-semibold">{CONNECTOR_LABEL[t]}</span>
-                      <span className={cx('text-[10px] font-bold tracking-[1px]', ok ? 'text-ax-green-text' : 'text-ax-muted')}>{ok ? 'SUPPORTED' : 'NOT SUPPORTED'}</span>
+                      <span className={cx('text-center text-[10px] font-bold tracking-[1px]', ok ? 'text-ax-green-text' : 'text-ax-muted')}>{ok ? 'SUPPORTED' : 'NOT SUPPORTED'}</span>
                     </div>
                   );
                 })}
@@ -109,7 +109,7 @@ export default function Garage() {
             <div className="mt-3 flex flex-col gap-2">
               {vehicles.map((v) => (
                 <Card key={v.id} className={cx('flex items-center gap-3 p-3', v.isSelected && 'border-ax-green')}>
-                  <button type="button" onClick={() => !v.isSelected && select(v)} className="flex min-w-0 flex-1 items-center gap-3 text-left" aria-pressed={v.isSelected} aria-label={`Select ${v.make} ${v.model}`}>
+                  <button type="button" onClick={() => !v.isSelected && select(v)} className="flex min-w-0 flex-1 items-center gap-3 text-left" aria-pressed={v.isSelected}>
                     <span className="flex h-12 w-[76px] shrink-0 items-center justify-center rounded-[12px] bg-ax-surface">
                       <VehicleArt body={v.bodyType} width={68} />
                     </span>

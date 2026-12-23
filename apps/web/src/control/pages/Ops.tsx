@@ -7,7 +7,7 @@ import { useLive, useRefreshOn } from '../../lib/live';
 import { api, idempotencyKey } from '../../lib/api';
 import { CONTROL_API_ON_WORKER } from '../../lib/config';
 import { useAuth } from '../../auth/AuthProvider';
-import { ConfirmDialog, Notice, Segmented } from '../../ui';
+import { ConfirmDialog, Notice, Segmented, TableScroll, LoadError } from '../../ui';
 import { Panel, PageHead, CtlBadge, CtlButton, th, td } from '../ui';
 import { dateTime, formatPhp, kwh, timeAgo, cx } from '../../lib/format';
 
@@ -25,8 +25,9 @@ export function ControlSessions() {
   return (
     <div className="flex flex-col gap-5">
       <PageHead title="Sessions" sub="All charging sessions across the network" action={<Segmented dark label="Filter" value={f} onChange={setF} options={[{ value: 'all', label: 'All' }, { value: 'active', label: 'Active' }, { value: 'completed', label: 'Done' }, { value: 'failed', label: 'Failed' }]} />} />
+      <LoadError dark what="sessions" of={[q]} />
       <Panel pad={false}>
-        <div className="overflow-x-auto">
+        <TableScroll label="Sessions">
           <table className="w-full min-w-[860px] text-[13px]">
             <thead>
               <tr className="border-b border-ctl-line">
@@ -62,13 +63,13 @@ export function ControlSessions() {
               {rows.length === 0 && (
                 <tr>
                   <td colSpan={8} className={cx(td, 'text-ctl-sub')}>
-                    {q.loading ? 'Loading…' : 'No sessions.'}
+                    {q.data ? 'No sessions.' : q.error ? 'Not loaded.' : 'Loading…'}
                   </td>
                 </tr>
               )}
             </tbody>
           </table>
-        </div>
+        </TableScroll>
       </Panel>
     </div>
   );
@@ -118,8 +119,9 @@ export function Approvals() {
   return (
     <div className="flex flex-col gap-5">
       <PageHead title="Approvals & commissioning" sub="Review station listings and enable verified chargers for live charging" />
+      <LoadError dark what="stations" of={[q]} />
       {err && <Notice dark tone="error">{err}</Notice>}
-      <Panel title={`Pending review · ${pending.length}`} pad={false}>
+      <Panel title={q.data ? `Pending review · ${pending.length}` : 'Pending review'} pad={false}>
         <ul className="divide-y divide-ctl-line">
           {pending.map((s) => (
             <li key={s.id} className="flex flex-col gap-3 p-4 md:flex-row md:items-center">
@@ -142,11 +144,11 @@ export function Approvals() {
               </div>
             </li>
           ))}
-          {pending.length === 0 && <li className="p-4 text-[13px] text-ctl-sub">Nothing waiting for review.</li>}
+          {pending.length === 0 && <li className="p-4 text-[13px] text-ctl-sub">{q.data ? 'Nothing waiting for review.' : q.error ? 'Not loaded.' : 'Loading…'}</li>}
         </ul>
       </Panel>
 
-      <Panel title={`Awaiting commissioning · ${needsCommission.length}`} pad={false}>
+      <Panel title={q.data ? `Awaiting commissioning · ${needsCommission.length}` : 'Awaiting commissioning'} pad={false}>
         <ul className="divide-y divide-ctl-line">
           {needsCommission.map(({ s, c }) => (
             <li key={c.id} className="flex flex-wrap items-center gap-3 p-4">
@@ -161,11 +163,11 @@ export function Approvals() {
               </CtlButton>
             </li>
           ))}
-          {needsCommission.length === 0 && <li className="p-4 text-[13px] text-ctl-sub">All approved chargers are commissioned.</li>}
+          {needsCommission.length === 0 && <li className="p-4 text-[13px] text-ctl-sub">{q.data ? 'All approved chargers are commissioned.' : q.error ? 'Not loaded.' : 'Loading…'}</li>}
         </ul>
       </Panel>
 
-      <Panel title={`Approved stations · ${approved.length}`} pad={false}>
+      <Panel title={q.data ? `Approved stations · ${approved.length}` : 'Approved stations'} pad={false}>
         <ul className="divide-y divide-ctl-line">
           {approved.map((s) => (
             <li key={s.id} className="flex flex-wrap items-center gap-3 px-4 py-3 text-[13px]">
@@ -213,6 +215,7 @@ export function Alerts() {
   return (
     <div className="flex flex-col gap-5">
       <PageHead title="Alerts" action={<Segmented dark label="Show" value={showAck ? 'all' : 'open'} onChange={(v) => setShowAck(v === 'all')} options={[{ value: 'open', label: 'Open' }, { value: 'all', label: 'All' }]} />} />
+      <LoadError dark what="alerts" of={[q]} />
       <Panel pad={false}>
         <ul className="divide-y divide-ctl-line">
           {rows.map((a) => (
@@ -241,7 +244,7 @@ export function Alerts() {
               )}
             </li>
           ))}
-          {rows.length === 0 && <li className="p-4 text-[13px] text-ctl-sub">No alerts.</li>}
+          {rows.length === 0 && <li className="p-4 text-[13px] text-ctl-sub">{q.data ? 'No alerts.' : q.error ? 'Not loaded.' : 'Loading…'}</li>}
         </ul>
       </Panel>
     </div>
@@ -398,6 +401,7 @@ export function Payments() {
         title="Payments & reconciliation"
         sub={CONTROL_API_ON_WORKER ? 'Holds, prepayments, captures, refunds and money checks.' : 'Holds, captures and releases. Real provider settlement appears once a provider is connected.'}
       />
+      <LoadError dark what="payments" of={[q]} />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {[
           ['Captured', captured],
@@ -407,7 +411,7 @@ export function Payments() {
         ].map(([label, v]) => (
           <div key={label as string} className="rounded-[14px] border border-ctl-line bg-ctl-panel px-4 py-3">
             <p className="text-[11px] font-semibold uppercase tracking-[1.2px] text-ctl-sub">{label}</p>
-            <p className="num mt-1 text-[20px] font-bold text-white">{formatPhp(v as number)}</p>
+            <p className="num mt-1 text-[20px] font-bold text-white">{q.data ? formatPhp(v as number) : '—'}</p>
           </div>
         ))}
       </div>
@@ -437,7 +441,7 @@ export function Payments() {
       )}
 
       <Panel pad={false}>
-        <div className="overflow-x-auto">
+        <TableScroll label="Payments">
           <table className="w-full min-w-[860px] text-[13px]">
             <thead>
               <tr className="border-b border-ctl-line">
@@ -499,13 +503,13 @@ export function Payments() {
               {rows.length === 0 && (
                 <tr>
                   <td colSpan={8} className={cx(td, 'text-ctl-sub')}>
-                    No transactions yet.
+                    {q.data ? 'No transactions yet.' : q.error ? 'Not loaded.' : 'Loading…'}
                   </td>
                 </tr>
               )}
             </tbody>
           </table>
-        </div>
+        </TableScroll>
       </Panel>
 
       <ConfirmDialog
@@ -599,8 +603,9 @@ export function Audit() {
   return (
     <div className="flex flex-col gap-5">
       <PageHead title="Audit log" sub="Every privileged action, with actor and role" action={<CtlButton onClick={q.reload}>Refresh</CtlButton>} />
+      <LoadError dark what="the audit log" of={[q]} />
       <Panel pad={false}>
-        <div className="overflow-x-auto">
+        <TableScroll label="Audit log">
           <table className="w-full min-w-[720px] text-[13px]">
             <thead>
               <tr className="border-b border-ctl-line">
@@ -626,13 +631,13 @@ export function Audit() {
               {!q.data?.length && (
                 <tr>
                   <td colSpan={5} className={cx(td, 'text-ctl-sub')}>
-                    No audited actions yet.
+                    {q.data ? 'No audited actions yet.' : q.error ? 'Not loaded.' : 'Loading…'}
                   </td>
                 </tr>
               )}
             </tbody>
           </table>
-        </div>
+        </TableScroll>
       </Panel>
     </div>
   );
@@ -831,6 +836,7 @@ function Vouchers() {
         <CtlButton tone="primary" disabled={!ok || busy} onClick={create}>Create voucher</CtlButton>
       </div>
       {err && <p className="mt-2 text-[12px] text-ax-deal">{err}</p>}
+      <LoadError dark what="vouchers" of={[q]} className="mt-3" />
       <ul className="mt-3 divide-y divide-ctl-line text-[12px]">
         {(q.data ?? []).map((v) => (
           <li key={v.id} className="flex flex-wrap items-center gap-3 py-2">
@@ -851,7 +857,7 @@ export function Access() {
     <div className="flex flex-col gap-5">
       <PageHead title="Access control" sub="Role permissions enforced by the OCPP service and Supabase row-level security" />
       <Panel pad={false}>
-        <div className="overflow-x-auto">
+        <TableScroll label="Permissions by role">
           <table className="w-full min-w-[760px] text-[12px]">
             <thead>
               <tr className="border-b border-ctl-line">
@@ -878,7 +884,7 @@ export function Access() {
               ))}
             </tbody>
           </table>
-        </div>
+        </TableScroll>
       </Panel>
       {CONTROL_API_ON_WORKER && can(user?.role, 'admin:approve_stations') && <CardBlock />}
       {CONTROL_API_ON_WORKER && can(user?.role, 'admin:approve_stations') && <Vouchers />}

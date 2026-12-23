@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { Info, ShieldCheck, Check, Calculator } from 'lucide-react';
 import type { IdTag } from '@achargex/shared';
 import { LIMIT_OPTIONS, kwhForLimit, canStartCharging, CONNECTOR_LABEL, FULL_CHARGE_CAP_PHP, ESTIMATE_CHARGING_EFFICIENCY, normalizeChargeLimit, estimateBatteryBudget, type ChargingSession } from '@achargex/shared';
-import { Button, Card, DemoBadge, Notice, EmptyState } from '../../ui';
+import { Button, Card, DemoBadge, Notice, EmptyState, RadioGroup } from '../../ui';
 import { EmptyArt } from '../../assets/illustrations';
 import { useGo } from '../data';
 import { api, idempotencyKey } from '../../lib/api';
@@ -144,7 +144,7 @@ export default function ChargeSetup() {
         )}
 
         <h3 className="eyebrow mt-6">Charging limit</h3>
-        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4" role="radiogroup" aria-label="Charging limit">
+        <RadioGroup className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4" label="Charging limit">
           {LIMIT_OPTIONS.map((l) => (
             <button
               key={l.id}
@@ -170,7 +170,7 @@ export default function ChargeSetup() {
             <span className="text-[18px] font-bold">Custom</span>
             <span className={cx('text-[11px]', limitId === 'custom' ? 'text-ax-navy-sub' : 'text-ax-muted')}>₱1 to ₱1,500</span>
           </button>
-        </div>
+        </RadioGroup>
         {limitId === 'custom' && (
           <div className="mt-3 rounded-[16px] border border-ax-border bg-white p-4">
             <label htmlFor="custom-charge-amount" className="eyebrow">Enter amount (PHP)</label>
@@ -237,7 +237,7 @@ export default function ChargeSetup() {
         </section>
 
         <h3 className="eyebrow mt-6">Pay with</h3>
-        <div className="mt-3 flex flex-col gap-2" role="radiogroup" aria-label="Payment method">
+        <RadioGroup className="mt-3 flex flex-col gap-2" label="Payment method">
           {usable.length === 0 && (
             <Notice tone="warn" title="No payment method available">
               {charger?.isSimulated ? 'The service has no payment providers enabled.' : 'Live chargers need a real payment provider (GCash, Maya or card). None is configured yet.'}
@@ -267,12 +267,12 @@ export default function ChargeSetup() {
             </button>
           ))}
           <p className="text-[12px] text-ax-muted">GCash, Maya, cards and QR Ph appear here once the operator enables them.</p>
-        </div>
+        </RadioGroup>
 
         {cardOk && (
           <>
             <h3 className="eyebrow mt-6">Start with</h3>
-            <div className="mt-3 flex flex-col gap-2" role="radiogroup" aria-label="Start with">
+            <RadioGroup className="mt-3 flex flex-col gap-2" label="Start with">
               {[
                 { id: undefined as string | undefined, title: 'The app', sub: 'The charger starts as soon as you press start' },
                 ...cards.map((c) => ({ id: c.id as string | undefined, title: `Tap my card · ${c.label ?? 'Charging card'}`, sub: `${cardEnding(c)} · tap it on the charger within 5 minutes` })),
@@ -285,7 +285,7 @@ export default function ChargeSetup() {
                   </span>
                 </button>
               ))}
-            </div>
+            </RadioGroup>
           </>
         )}
 

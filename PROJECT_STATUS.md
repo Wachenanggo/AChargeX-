@@ -36,7 +36,7 @@ signed in (AX-QA-001), there is no separate staging database, and known dependen
 | Notifications | TESTED | Delivery is off; no email has been sent (AX-OPS-005) |
 | Account deletion, profile, meter alerts | TESTED | — |
 | Privacy notice and terms | IMPLEMENTED (draft) | Not in force; no legal review (AX-OPS-006) |
-| Responsive layout, 320–1440 px | TESTED | Accessibility not verified (AX-QA-002) |
+| Responsive layout, 320–1440 px; accessibility | TESTED | No person has used a screen reader (AX-QA-003) |
 | Backup and restore, monitoring, incident response | Process written only | Nothing rehearsed (AX-OPS-004) |
 
 ## Environments

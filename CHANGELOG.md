@@ -17,6 +17,10 @@ No version has been released or tagged. Everything below is on `migration/cloudf
 - Network: Earnings page. Control: Settlements page with commission terms, balances and manual payouts, which are switched off (AX-PAY-005).
 - Draft privacy notice and terms (not in force).
 
+### Fixed
+- Lists that fail to load now say so and offer "Try again". Before, Wallet, Sessions, Network and several Control pages showed "none yet" or ₱0.00 (AX-QA-002).
+- Accessibility: visible focus on every field, arrow keys in option groups, dialogs that block the page behind them, scrollable tables by keyboard, better contrast (AX-QA-002).
+
 ### Security
 - The server refuses unsafe production settings at start.
 - Charger passwords use HMAC-SHA256 with a random salt; profile write permissions reduced.

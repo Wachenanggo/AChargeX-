@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Zap, ChevronRight } from 'lucide-react';
 import { can, type ChargingSession } from '@achargex/shared';
-import { Card, DemoBadge, EmptyState, ButtonLink, Skeleton, StatusBadge } from '../../ui';
+import { Card, DemoBadge, EmptyState, ButtonLink, Skeleton, StatusBadge, LoadError } from '../../ui';
 import { EmptyArt } from '../../assets/illustrations';
 import { useApi } from '../../lib/hooks';
 import { useLive, useRefreshOn } from '../../lib/live';
@@ -36,6 +36,7 @@ export default function Sessions() {
     <Page>
       <h1 className="pt-6 text-[26px] font-extrabold tracking-[-0.6px] lg:pt-8">Sessions</h1>
       <p className="mt-1 text-[14px] text-ax-muted">Your charging history and receipts.</p>
+      <LoadError what="your sessions" of={[q]} className="mt-5" />
       {!allowed ? (
         <EmptyState art={<EmptyArt kind="sessions" />} title={offline ? 'Unavailable offline' : 'Sign in to see sessions'} action={!offline && <ButtonLink to="/signin?next=/sessions">Sign in</ButtonLink>} />
       ) : q.loading ? (
@@ -44,7 +45,7 @@ export default function Sessions() {
             <Skeleton key={k} className="h-[72px]" />
           ))}
         </div>
-      ) : !q.data?.length ? (
+      ) : !q.data?.length ? !q.error && (
         <EmptyState art={<EmptyArt kind="sessions" />} title="No sessions yet" action={<ButtonLink to="/find" variant="charge">Find a charger</ButtonLink>}>
           Your charging sessions and receipts will appear here.
         </EmptyState>

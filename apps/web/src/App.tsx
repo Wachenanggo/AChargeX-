@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './auth/AuthProvider';
 import { RequirePermission } from './auth/RequireRole';
 import { GoLayout } from './go/GoLayout';
@@ -73,22 +73,25 @@ export default function App() {
         </a>
         <Suspense fallback={<Loading />}>
           <Routes>
-            <Route path="/welcome" element={<Welcome />} />
-            <Route path="/signin" element={<SignIn />} />
-            <Route path="/signup" element={<SignUp />} />
-            <Route path="/reset" element={<ResetPassword />} />
+            {/* Full-screen pages: no layout, so the main landmark comes from here. */}
+            <Route element={<main id="main"><Outlet /></main>}>
+              <Route path="/welcome" element={<Welcome />} />
+              <Route path="/signin" element={<SignIn />} />
+              <Route path="/signup" element={<SignUp />} />
+              <Route path="/reset" element={<ResetPassword />} />
+              <Route
+                path="/session/:id"
+                element={
+                  <RequirePermission permission="sessions:own">
+                    <GoDataProvider>
+                      <LiveSession />
+                    </GoDataProvider>
+                  </RequirePermission>
+                }
+              />
+            </Route>
             <Route path="/privacy" element={<PrivacyPage />} />
             <Route path="/terms" element={<TermsPage />} />
-            <Route
-              path="/session/:id"
-              element={
-                <RequirePermission permission="sessions:own">
-                  <GoDataProvider>
-                    <LiveSession />
-                  </GoDataProvider>
-                </RequirePermission>
-              }
-            />
             <Route
               element={
                 <FirstRunGate>

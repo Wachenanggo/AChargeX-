@@ -2,7 +2,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import type { ControlSettlements, OwnerPayout } from '@achargex/shared';
 import { useApi } from '../../lib/hooks';
 import { api, idempotencyKey } from '../../lib/api';
-import { ConfirmDialog, Notice } from '../../ui';
+import { ConfirmDialog, Notice, TableScroll } from '../../ui';
 import { Panel, PageHead, CtlBadge, CtlButton, th, td } from '../ui';
 import { cx, dateTime, formatPhp } from '../../lib/format';
 
@@ -97,7 +97,7 @@ export default function Settlements() {
       {done && <Notice dark tone="success">{done}</Notice>}
 
       <Panel title="Owners" pad={false}>
-        <div className="relative overflow-x-auto">
+        <TableScroll label="Owners">
           <table className="w-full min-w-[820px] text-[13px]">
             <thead>
               <tr className="border-b border-ctl-line">
@@ -134,7 +134,7 @@ export default function Settlements() {
               {d && d.owners.length === 0 && <tr><td colSpan={6} className={cx(td, 'text-ctl-sub')}>No station owners yet.</td></tr>}
             </tbody>
           </table>
-        </div>
+        </TableScroll>
       </Panel>
 
       <Panel title="Payouts" pad={false}>

@@ -59,7 +59,7 @@ if (skipStaff) console.log('- staff routes skipped (server is locked; set DEMO_S
 
 const browser = await chromium.launch();
 const report = [];
-for (const [w, h] of VIEWPORTS) {
+async function capture([w, h]) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, serviceWorkers: 'block', hasTouch: w < 1024, isMobile: w < 768 });
   await ctx.route('https://tile.openstreetmap.org/**', (r) => r.fulfill({ status: 200, contentType: 'image/png', body: TILE }));
   for (const r of ROUTES) {
@@ -102,6 +102,9 @@ for (const [w, h] of VIEWPORTS) {
   }
   await ctx.close();
 }
+// Three viewports at a time: faster, and light enough for a CI machine.
+const queue = [...VIEWPORTS];
+await Promise.all([1, 2, 3].map(async () => { while (queue.length) await capture(queue.shift()); }));
 await browser.close();
 writeFileSync(`${out}/report.json`, JSON.stringify(report, null, 2));
 const bad = report.filter((r) => r.overflow || r.errors.length);

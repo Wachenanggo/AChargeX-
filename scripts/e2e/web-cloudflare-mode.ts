@@ -12,6 +12,8 @@
  * is scripts/e2e/control-integration.sh.
  */
 import { chromium, type Page, type Route } from 'playwright';
+// @ts-expect-error plain script without types
+import { axeProblems } from '../axe.mjs';
 import { mkdirSync } from 'node:fs';
 
 const APP = process.env.APP_URL ?? 'http://localhost:4173';
@@ -32,6 +34,12 @@ const OWNER_JWT = `${b64url({ alg: 'HS256' })}.${b64url({ sub: OWNER, role: 'aut
 const results: string[] = [];
 const fail: string[] = [];
 const check = (ok: boolean, what: string) => (ok ? results : fail).push(what);
+/** Screenshot, and an accessibility scan of the same state. */
+const shot = async (page: Page, name: string, fullPage = false) => {
+  await page.screenshot({ path: `${OUT}/${name}.png`, fullPage });
+  const problems: string[] = await axeProblems(page);
+  check(problems.length === 0, `accessibility: ${name}${problems.map((x) => `\n      ${x}`).join('')}`);
+};
 
 const now = new Date().toISOString();
 const testStation = {
@@ -413,7 +421,7 @@ async function setup(page: Page, as: 'driver' | 'owner' | 'admin' = 'driver') {
   const reloadAt = sessionGets().find((c) => c.at >= pushedAt)?.at;
   check(!!reloadAt && reloadAt - pushedAt < 1000, `the session change reloaded the live page from the Worker within ${reloadAt ? reloadAt - pushedAt : '?'} ms (meter value shown: 2.50 kWh)`);
   Object.assign(session, { energyWh: 1500, powerW: 7000, costPhp: 30 });
-  await page.screenshot({ path: `${OUT}/live-390.png`, fullPage: true });
+  await shot(page, `live-390`, true);
 
   // stop
   await page.getByRole('button', { name: 'Stop charging' }).first().click();
@@ -426,7 +434,7 @@ async function setup(page: Page, as: 'driver' | 'owner' | 'admin' = 'driver') {
   const claim = page.getByRole('link', { name: 'Claim refund' });
   await claim.first().waitFor({ timeout: 5000 });
   check((await claim.count()) === 1 && (await claim.getAttribute('href')) === 'https://pay.test/claim/1' && /noopener/.test((await claim.getAttribute('rel')) ?? ''), 'the receipt offers only its own refund claim, opened safely');
-  await page.screenshot({ path: `${OUT}/receipt-390.png`, fullPage: true });
+  await shot(page, `receipt-390`, true);
   const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download' }).click()]);
   const dlText = await new Promise<string>((res, rej) => {
     dl.createReadStream().then((st) => {
@@ -448,7 +456,7 @@ async function setup(page: Page, as: 'driver' | 'owner' | 'admin' = 'driver') {
   await page.waitForTimeout(1500);
   await page.getByRole('link', { name: 'Claim refund' }).first().waitFor({ timeout: 5000 });
   check((await page.getByRole('link', { name: 'Claim refund' }).count()) === 2, 'the wallet lists every refund to claim');
-  await page.screenshot({ path: `${OUT}/wallet-390.png`, fullPage: true });
+  await shot(page, `wallet-390`, true);
   const wallet = (await page.textContent('main')) ?? '';
   check(/30\.00/.test(wallet) && !/Hold active/.test(wallet), 'wallet shows the captured ₱30.00, no active hold');
 
@@ -525,7 +533,7 @@ async function setup(page: Page, as: 'driver' | 'owner' | 'admin' = 'driver') {
       await page.waitForTimeout(800);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       check(overflow <= 1, `${name} @${w}px: no horizontal overflow (${overflow}px)`);
-      await page.screenshot({ path: `${OUT}/${name}-${w}.png`, fullPage: name === 'account' });
+      await shot(page, `${name}-${w}`, name === 'account');
     }
   }
 
@@ -551,7 +559,7 @@ async function setup(page: Page, as: 'driver' | 'owner' | 'admin' = 'driver') {
   check(!!create && /^ik_[0-9a-f]{24}$/.test(create.body.idempotencyKey), 'onboarding POST went to the Worker with an idempotency key');
   check(!!create && !/password|verifier|hash|owner_?id|listing_?status/i.test(JSON.stringify(create.body)), 'onboarding body carries no password, verifier, owner or listing state');
   check(((await op.textContent('main')) ?? '').includes('AX-E2E00001'), 'server-generated identity shown on the connection card');
-  await op.screenshot({ path: `${OUT}/owner-credentials-1440.png`, fullPage: true });
+  await shot(op, `owner-credentials-1440`, true);
   await op.getByRole('button', { name: 'Continue to station' }).click();
   await op.getByRole('button', { name: 'Submit for review' }).click();
   await op.getByText('Pending review').first().waitFor({ timeout: 10000 });
@@ -569,7 +577,7 @@ async function setup(page: Page, as: 'driver' | 'owner' | 'admin' = 'driver') {
   await op.getByText('the code is shown only once').waitFor({ timeout: 10000 });
   check(ownerCalls().some((c) => c.method === 'POST' && c.path === '/api/stations/stn-e2e-live/qr' && c.body.connectorId === 'con-e2e-live-1' && c.body.forceNew === false), 'QR create sent to the Worker for the connector');
   check(await op.getByRole('button', { name: 'PNG' }).isVisible(), 'new QR label downloadable right after creation');
-  await op.screenshot({ path: `${OUT}/owner-qr-new-1440.png`, fullPage: true });
+  await shot(op, `owner-qr-new-1440`, true);
   await op.reload();
   await op.getByText(/code QrTo/).waitFor({ timeout: 10000 });
   check(!((await op.textContent('main')) ?? '').includes(QR_TOKEN), 'after reload only the 4-character hint is shown, never the token');
@@ -592,7 +600,7 @@ async function setup(page: Page, as: 'driver' | 'owner' | 'admin' = 'driver') {
     await op.getByText('Owner live station').first().waitFor({ timeout: 10000 });
     const overflow = await op.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     check(overflow <= 1, `owner station @${w}px: no horizontal overflow (${overflow}px)`);
-    await op.screenshot({ path: `${OUT}/owner-station-${w}.png`, fullPage: true });
+    await shot(op, `owner-station-${w}`, true);
   }
   const ownerOnNode = nodeHits.filter((p) => /^\/api\/(stations|network|qr|owner)/.test(p));
   check(ownerOnNode.length === 0, `no owner call went to Node (node hits: ${[...new Set(nodeHits)].join(', ') || 'none'})`);
@@ -608,7 +616,7 @@ async function setup(page: Page, as: 'driver' | 'owner' | 'admin' = 'driver') {
     await op.getByText('Ready for payout').waitFor({ timeout: 10000 });
     const over = await op.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     check(over <= 1, `owner earnings @${w}px: no horizontal overflow (${over}px)`);
-    await op.screenshot({ path: `${OUT}/owner-earnings-${w}.png` });
+    await shot(op, `owner-earnings-${w}`);
   }
   check(await op.getByText('₱1,250.50').isVisible() && await op.getByText('−₱5.00').isVisible() && await op.getByText('No real money. Never paid out.').isVisible() && await op.getByText(/ref REF-0001/).isVisible(),
     'owner earnings: balance, commission, DEMO kept apart, payout reference');
@@ -632,10 +640,10 @@ async function setup(page: Page, as: 'driver' | 'owner' | 'admin' = 'driver') {
   await cp.getByText('awaiting charger CALLRESULT').waitFor({ timeout: 5000 });
   check(adminCalls().some((c) => c.method === 'POST' && c.path === `/api/control/chargers/${CTL_ID}/commands` && c.body.command === 'reset'), 'reset sent to the Worker');
   check(!(await cp.locator('li', { hasText: 'reset' }).getByText('Accepted').isVisible()), 'reset shown as pending, not Accepted, before the server has the charger answer');
-  await cp.screenshot({ path: `${OUT}/control-reset-pending-1440.png` });
+  await shot(cp, `control-reset-pending-1440`);
   await cp.locator('li', { hasText: 'reset' }).getByText('Accepted').waitFor({ timeout: 15000 });
   check(ctlPolls >= 3, `Accepted shown only after polling the command (${ctlPolls} polls)`);
-  await cp.screenshot({ path: `${OUT}/control-reset-accepted-1440.png` });
+  await shot(cp, `control-reset-accepted-1440`);
   check(realtime.get(cp)?.token === ADMIN_JWT, 'console Realtime channel joined with the admin token');
 
   // Payments & reconciliation (migration 0012): new kinds, refunds column, two-step admin refund.
@@ -658,7 +666,7 @@ async function setup(page: Page, as: 'driver' | 'owner' | 'admin' = 'driver') {
   await cp.getByRole('button', { name: 'Send again' }).click();
   await cp.getByLabel('Reason (shown in the audit log)').fill('Checked with provider');
   await cp.waitForTimeout(400); // dialog fade-in
-  await cp.screenshot({ path: `${OUT}/control-refund-retry-1440.png` });
+  await shot(cp, `control-refund-retry-1440`);
   await cp.getByRole('dialog').getByRole('button', { name: 'Send again' }).click();
   await cp.waitForTimeout(300);
   check(retryBodies.length === 0, 'a refund that may have been paid is not sent again without the check');
@@ -678,7 +686,7 @@ async function setup(page: Page, as: 'driver' | 'owner' | 'admin' = 'driver') {
   await cp.getByText('Refunds cannot be undone.').waitFor({ timeout: 5000 });
   check(ctlRefundBodies.length === 0, 'nothing is sent before the admin confirms');
   await cp.waitForTimeout(400); // dialog fade-in
-  await cp.screenshot({ path: `${OUT}/control-refund-confirm-1440.png` });
+  await shot(cp, `control-refund-confirm-1440`);
   await cp.getByRole('button', { name: 'Refund ₱5.00' }).click();
   await cp.getByText('Refund of ₱5.00 queued with the payment provider.').waitFor({ timeout: 5000 });
   const rb = ctlRefundBodies[0];
@@ -687,11 +695,11 @@ async function setup(page: Page, as: 'driver' | 'owner' | 'admin' = 'driver') {
   check(adminCalls().some((c) => c.method === 'POST' && c.path === `/api/control/payments/${ctlPayment.id}/refund`), 'refund sent to the Worker with the admin token');
   await cp.getByText('refund · requested').waitFor({ timeout: 5000 });
   check(true, 'the queued refund appears in the table after reload');
-  await cp.screenshot({ path: `${OUT}/control-payments-1440.png`, fullPage: true });
+  await shot(cp, `control-payments-1440`, true);
   await cp.goto(`${APP}/control/settlements`);
   await cp.getByText('no terms · 3 sales waiting').waitFor({ timeout: 10000 });
   check((await cp.getByRole('button', { name: 'Approve', exact: true }).count()) === 1 && await cp.getByText(/another administrator must approve/).isVisible(), 'an admin cannot approve their own payout draft');
-  await cp.screenshot({ path: `${OUT}/control-settlements-1440.png`, fullPage: true });
+  await shot(cp, `control-settlements-1440`, true);
   await cp.getByRole('button', { name: 'Terms for New Owner Co' }).click();
   check((await cp.getByLabel('Commission (%)').inputValue()) === '', 'no commission is suggested for a new owner');
   await cp.getByRole('button', { name: 'Save terms' }).click();
@@ -699,7 +707,7 @@ async function setup(page: Page, as: 'driver' | 'owner' | 'admin' = 'driver') {
   check(settlementCalls.length === 0, 'empty terms are not sent');
   await cp.getByLabel('Commission (%)').fill('12.5');
   await cp.waitForTimeout(400); // dialog fade-in
-  await cp.screenshot({ path: `${OUT}/control-terms-1440.png` });
+  await shot(cp, `control-terms-1440`);
   await cp.getByRole('button', { name: 'Save terms' }).click();
   await cp.getByText('Terms saved for New Owner Co. They apply to new sales only.').waitFor({ timeout: 5000 });
   check(settlementCalls[0]?.path === `/api/control/owners/${ADMIN}/terms` && settlementCalls[0].body.commissionPercent === 12.5 && settlementCalls[0].body.feeBearer === 'owner', 'terms are sent as numbers');
@@ -713,7 +721,7 @@ async function setup(page: Page, as: 'driver' | 'owner' | 'admin' = 'driver') {
   for (const width of [390, 768]) {
     await cp.setViewportSize({ width, height: 900 });
     check(await cp.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `no horizontal overflow on Settlements at ${width}`);
-    await cp.screenshot({ path: `${OUT}/control-settlements-${width}.png` });
+    await shot(cp, `control-settlements-${width}`);
   }
   const controlOnNode = nodeHits.filter((p) => /^\/api\/(control|stations)/.test(p));
   check(controlOnNode.length === 0, `no Control call went to Node (node hits: ${[...new Set(nodeHits)].join(', ') || 'none'})`);
