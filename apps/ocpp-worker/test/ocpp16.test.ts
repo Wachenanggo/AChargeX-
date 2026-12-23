@@ -2,6 +2,7 @@ import { SELF, env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import worker from '../src/index';
 import { CLOSE_REPLACED } from '../src/charger-do';
+import { FRAME_LOG_SIZE } from '../src/frame-log';
 import { checkConfig } from '../src/env';
 
 type Frame = unknown[];
@@ -228,5 +229,35 @@ describe('registry URL policy', () => {
     expect(ok({ ENVIRONMENT: 'preview', OCPP_DEV_MODE: 'true', SUPABASE_URL: 'http://127.0.0.1:54321' })).toBe(false);
     expect(ok({ ENVIRONMENT: 'development', OCPP_DEV_MODE: 'false', SUPABASE_URL: 'http://127.0.0.1:54321' })).toBe(false);
     expect(ok({ ENVIRONMENT: 'production', OCPP_DEV_MODE: 'false', SUPABASE_URL: 'http://127.0.0.1:54321' })).toBe(false);
+  });
+});
+
+describe('operator message log', () => {
+  const logOf = (identity: string) => env.CHARGER.get(env.CHARGER.idFromName(identity)).frameLog();
+
+  it('keeps both directions in order, without heartbeats', async () => {
+    const c = await connect('CP-LOG-1');
+    await c.call('b1', 'BootNotification', { chargePointVendor: 'V', chargePointModel: 'M' });
+    await c.call('h1', 'Heartbeat', {});
+    await c.call('s1', 'StatusNotification', { connectorId: 1, status: 'Available', errorCode: 'NoError' });
+    c.ws.send('{not json');
+    await c.next();
+    const log = await logOf('CP-LOG-1');
+    expect(log.map((l) => l.direction)).toEqual(['in', 'out', 'in', 'out', 'in', 'out']);
+    expect(log[0].frame).toContain('BootNotification');
+    expect(log[3].frame).toBe('[3,"s1",{}]');
+    expect(log[4].frame).toBe('(unreadable message, 9 characters)');
+    expect(log.some((l) => l.frame.includes('h1'))).toBe(false);
+    c.ws.close(1000);
+  });
+
+  it('keeps only the newest messages', async () => {
+    const c = await connect('CP-LOG-2');
+    for (let i = 0; i < FRAME_LOG_SIZE / 2 + 5; i++) await c.call(`s${i}`, 'StatusNotification', { connectorId: 1, status: 'Available', errorCode: 'NoError' });
+    const log = await logOf('CP-LOG-2');
+    expect(log).toHaveLength(FRAME_LOG_SIZE);
+    expect(log[0].frame).toContain('"s5"');
+    expect(log.at(-1)!.frame).toBe(`[3,"s${FRAME_LOG_SIZE / 2 + 4}",{}]`);
+    c.ws.close(1000);
   });
 });

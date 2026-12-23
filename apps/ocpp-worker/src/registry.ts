@@ -47,6 +47,11 @@ export function registryCommandResult(env: Env, commandId: string, status: strin
   return registryRpc(env, 'ocpp_worker_command_result', { p_command_id: commandId, p_status: status, p_detail: detail ?? null });
 }
 
+/** A connection attempt with an identity nobody registered (migration 0029), so that operators can spot a typo. */
+export function registryUnregistered(env: Env, identity: string): Promise<RegistryResult> {
+  return registryRpc(env, 'ocpp_worker_unregistered', { p_identity: identity }, 2000);
+}
+
 export type ReservationEventKind = 'accepted' | 'rejected' | 'cancelled' | 'cancel_failed' | 'expired';
 
 /** What the charger answered about a reservation (migration 0015). Only that charger may report. */

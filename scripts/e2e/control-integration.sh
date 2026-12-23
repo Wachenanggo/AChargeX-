@@ -114,7 +114,7 @@ cd "$ROOT"
 for i in $(seq 1 60); do curl -fs "http://127.0.0.1:$WPORT/health" >/dev/null && break; sleep 2; done
 
 status=0
-WORKER="http://127.0.0.1:$WPORT" JWT_SECRET="$JWT_SECRET" E2E_STATE="$S/state.json" node scripts/e2e/control-integration.mjs || status=$?
+REST="http://127.0.0.1:$RESTPORT" WORKER_TOKEN="$WORKER_TOKEN" WORKER="http://127.0.0.1:$WPORT" JWT_SECRET="$JWT_SECRET" E2E_STATE="$S/state.json" node scripts/e2e/control-integration.mjs || status=$?
 
 # Optional (WEB_E2E=1): the sandbox payment flow in Chromium against this same stack, with the
 # built web app on http://localhost:5173 (an allowed origin and return URL of the Worker).

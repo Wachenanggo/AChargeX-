@@ -22,6 +22,8 @@ select at, severity, message from public.alerts where charger_identity = 'CP-ID'
 - Worker logs show HTTP 401 for the identity: wrong password → rotate it in Network (one-time display)
   and enter it on the charger. Repeated failures are throttled in the charger DO.
 - 404 "unknown charger": the identity is not registered or has a typo (identities are case-sensitive).
+  Control → Overview → **Unregistered chargers** lists what was tried in the last 7 days. Anyone can put a name there, so treat it as a hint.
+- Connected but misbehaving: Control → the charger → **OCPP message log** shows its last 100 messages without heartbeats.
 - Subprotocol refused: the charger must offer `ocpp1.6` (OCPP 2.0.1 runs on the Node CSMS only).
 
 ## 2. Failed authorization

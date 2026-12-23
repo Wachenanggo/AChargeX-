@@ -21,7 +21,7 @@ The strategy is incremental: improve the existing app and prove each step with s
 | D. Physical pilot | One supervised OCPP 1.6J charger accepted | AX-OCPP-002, AX-QA-004 |
 | E. Operations ready | Production database, restore, monitoring, legal review | AX-DB-002, AX-OPS-004, AX-OPS-006, AX-SEC-001 |
 | F. Paid public launch | Real gateway and approved production release | AX-PAY-001, AX-OPS-005, AX-DEP-006 |
-| G. Expansion | OCPP 2.0.1 on the Worker, more operator tools, external stations | AX-OCPP-003, AX-OCPP-004, AX-CTL-001, AX-NET-001, AX-GO-003 |
+| G. Expansion | OCPP 2.0.1 on the Worker, more operator tools, external stations | AX-OCPP-003, AX-OCPP-004, AX-NET-001, AX-GO-003 |
 
 Real money and real chargers stay off until their own gates are approved, whatever the milestone.
 

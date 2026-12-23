@@ -17,7 +17,7 @@ interface Detail {
   station: { id: string; name: string; city: string; listingStatus: string };
   connectors: Connector[];
   sessions: ChargingSession[];
-  /** Absent on the Worker backend, which does not record OCPP frames. */
+  /** Absent when the charger's connection object could not be reached. On the Worker: the last messages, read with the page. */
   log?: OcppLogEntry[];
   commands: CommandResult[];
 }
@@ -268,10 +268,12 @@ export default function ChargerDetail() {
           </Panel>
         </div>
 
-        <Panel title={d.log ? 'OCPP message log · live' : 'OCPP message log'} pad={false} className="xl:sticky xl:top-6 xl:self-start">
+        <Panel title={d.log && !CONTROL_API_ON_WORKER ? 'OCPP message log · live' : 'OCPP message log'} pad={false} className="xl:sticky xl:top-6 xl:self-start">
           {!d.log ? (
-            <p className="p-3 text-[12px] text-ctl-sub">The OCPP frame log is not recorded on this backend.</p>
+            <p className="p-3 text-[12px] text-ctl-sub">The message log could not be read. Reload the page to try again.</p>
           ) : (
+            <>
+            {CONTROL_API_ON_WORKER && <p className="border-b border-ctl-line px-3 py-2 text-[12px] text-ctl-sub">The last 100 messages, newest first. Heartbeats are left out; card numbers and passwords are masked.</p>}
           <ol tabIndex={0} aria-label="OCPP messages" className="max-h-[70dvh] overflow-y-auto font-mono text-[11px] leading-relaxed" aria-live="off">
             {[...d.log].reverse().map((l) => (
               <li key={l.id} className="flex gap-2 border-b border-ctl-line/60 px-3 py-1.5">
@@ -280,8 +282,9 @@ export default function ChargerDetail() {
                 <span className="min-w-0 break-all text-ctl-text">{l.frame}</span>
               </li>
             ))}
-            {d.log.length === 0 && <li className="p-3 text-ctl-sub">No frames yet.</li>}
+            {d.log.length === 0 && <li className="p-3 text-ctl-sub">No messages yet.</li>}
           </ol>
+            </>
           )}
         </Panel>
       </div>

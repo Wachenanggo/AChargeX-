@@ -232,10 +232,14 @@ describe('registry via lookup token (no service-role key)', () => {
     expect(res.status).toBe(401);
   });
 
-  it('maps a null reply to 404 unknown charger', async () => {
+  it.each([200, 404])('maps a null reply to 404 unknown charger and reports it for operators (report answers %i)', async (reportStatus) => {
     rpc('CP-TOK-NONE', null);
+    let sent: unknown;
+    fetchMock.get(SUPABASE).intercept({ method: 'POST', path: '/rest/v1/rpc/ocpp_worker_unregistered', body: (b) => ((sent = JSON.parse(b)), true) })
+      .reply(reportStatus, '{"ok":true}', { headers: { 'content-type': 'application/json' } });
     const res = await worker.fetch(upgrade('CP-TOK-NONE', basic('CP-TOK-NONE', 'x')), tokenEnv);
     expect(res.status).toBe(404);
+    expect(sent).toEqual({ p_token: TOKEN, p_identity: 'CP-TOK-NONE' }); // the password is not passed on
   });
 
   it('fails closed with 503 when the database rejects the token', async () => {

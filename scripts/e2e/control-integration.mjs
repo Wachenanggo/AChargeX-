@@ -226,7 +226,14 @@ check(cmd?.status === 'Accepted' && JSON.stringify(cmd.detail).includes('Heartbe
 
 r = await call('admin', 'GET', `/api/control/chargers/${identity}`);
 check(r.status === 200 && r.data.live.connected === true && r.data.commands.some((c) => c.id === resetId && c.status === 'Accepted'), 'charger detail lists the confirmed reset');
-check(r.status === 200 && !('log' in r.data), 'charger detail claims no frame log on this backend');
+{
+  const text = JSON.stringify(r.data.log ?? []);
+  check(text.includes('BootNotification') && text.includes('GetConfiguration') && !text.includes('Heartbeat\\",{}'), 'charger detail shows the last messages, without heartbeats');
+}
+// This Worker runs in dev mode, which skips the registry lookup, so the report is sent directly (auth.test.ts covers the Worker's side).
+await fetch(`${process.env.REST}/rpc/ocpp_worker_unregistered`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ p_token: process.env.WORKER_TOKEN, p_identity: 'CP-NOT-REGISTERED' }) });
+r = await call('operator', 'GET', '/api/control/overview');
+check(r.data.unregistered?.some((u) => u.identity === 'CP-NOT-REGISTERED'), 'an unregistered charger is listed for operators');
 
 // 6. Offline: nothing is reported as delivered.
 cp.close();

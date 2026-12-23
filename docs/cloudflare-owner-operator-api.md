@@ -4,7 +4,7 @@
 
 Status (2026-12-18): slices A–D are implemented on `migration/cloudflare` behind flags (`OWNER_API`, `CONTROL_API` on the Worker; `VITE_OWNER_API_ON_WORKER`, `VITE_CONTROL_API_ON_WORKER` in the web app), all off by default. Migrations 0008 and 0009 are tested rolled back and end to end on local services (`scripts/e2e/control-integration.sh`), and are **not applied to the live project**.
 
-- Slice C: `supabase/migrations/0009_cf_control.sql` + `apps/ocpp-worker/src/operator-api.ts`. Commands are written before dispatch, answered only by the charger (the DO writes the result back), and reconciled on read. Not on this backend: the OCPP frame log and the unregistered-charger list; the Control UI says so.
+- Slice C: `supabase/migrations/0009_cf_control.sql` + `apps/ocpp-worker/src/operator-api.ts`. Commands are written before dispatch, answered only by the charger (the DO writes the result back), and reconciled on read. Migration 0029 adds the list of refused unregistered chargers; the message log (last 100, masked) is in the charger's Durable Object.
 
 - Slice A: `supabase/migrations/0008_cf_owner_network.sql`, tested on local Postgres 16 with every migration applied and the run rolled back (`supabase/tests/sql_check.sh`: 100 checks as anon, driver, owner A, owner B, admin, super_admin; also a CI job). **Not applied to the live Supabase project.**
 - Slice B: `apps/ocpp-worker/src/owner-api.ts`, behind `OWNER_API` (default `"false"` in `wrangler.jsonc` until 0008 is applied). Tests: `apps/ocpp-worker/test/registry/owner-api.test.ts` (mocked Supabase, real Durable Objects).

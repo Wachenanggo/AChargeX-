@@ -64,7 +64,6 @@ packages/shared: domain rules, OCPP-J framing, credentials, web ↔ Worker call 
 | Limit | Task |
 |---|---|
 | OCPP 2.0.1 is only on Node | AX-OCPP-003 |
-| No OCPP frame log or unregistered-charger list on the Worker | AX-CTL-001 |
 | Eviction and hibernation of Durable Objects not exercised by a real eviction | AX-OCPP-002 |
 | Realtime checks permissions per subscriber, so it suits a small pilot | AX-QA-004 |
 | Public map services | AX-GO-002 |

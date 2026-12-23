@@ -27,6 +27,9 @@ No version has been released or tagged. Everything below is on `migration/cloudf
 - Charger passwords use HMAC-SHA256 with a random salt; profile write permissions reduced.
 - `ws` and React Router updated; no known advisory remains in a runtime dependency (AX-SEC-004).
 
+### Added (AX-CTL-001)
+- Control on the Worker shows a charger's last 100 OCPP messages, with card numbers and passwords masked, and lists chargers refused because nobody registered them (migration 0029).
+
 ### Documentation
 - Encrypted backup and restore scripts, rehearsed in CI, with a runbook (AX-OPS-007).
 - One development process, task list and project status; replaced documents archived (AX-OPS-003).
