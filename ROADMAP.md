@@ -1,59 +1,44 @@
-# AChargeX Product and Engineering Roadmap
+# AChargeX Roadmap
 
-The roadmap follows the AChargeX Claude Code Master Plan's eight implementation milestones. It is deliberately incremental: improve the actual existing app, not a disconnected prototype.
+**Purpose:** product direction and milestones. Readiness is in [PROJECT_STATUS.md](PROJECT_STATUS.md), tasks are in
+[TASK.md](TASK.md), and release gates are in [docs/releases](docs/releases/README.md).
 
-## Product tracks
+## Products
 
-- **AChargeX Go:** driver discovery, QR, charging, garage, wallet and receipts.
-- **AChargeX Network:** owner/operator onboarding, station setup, tariffs, connectors, QR labels and records.
-- **AChargeX Control:** CSMS monitoring, OCPP, charger/session operations, administration and audit.
+- **Go:** drivers find a station, scan, charge, and get a receipt.
+- **Network:** owners onboard stations, set tariffs, print QR labels and see their records.
+- **Control:** operators approve, monitor, send commands and audit.
 
-## Milestones
+The strategy is incremental: improve the existing app and prove each step with simulators, then one supervised charger, then the public.
 
-| Milestone | Outcome | Status |
+## Milestones ahead
+
+| Milestone | Outcome | Tasks |
 |---|---|---|
-| 1. Repository inspection | Verified routes, rendered components, services, integrations, tests and baseline | Source route/integration audit documented; CI visual screenshot baseline added, awaiting first green run and manual visual review |
-| 2. Design system | Reusable tokens, typography, controls, dialogs, sheets and responsive rules | Source inventory documented; automated screenshot artifact added; accessibility, consistency and screenshot-led review still pending |
-| 3. Driver mobile UI | Structural mobile redesign of Go Home, Find, Station Details, Charging, Sessions, Garage, Wallet | Historical baseline: 112 screenshots, 0 horizontal overflow, 0 console errors (2026-11-30); refresh and visual comparison to references still pending |
-| 4. Tablet and desktop | Adaptive iPad portrait/landscape and desktop operations | Not verified |
-| 5. Map and discovery | Working map/fallback, search, filters, map/list, station preview, manual location | Leaflet + OpenStreetMap/Nominatim implementation verified; tile-load failure preserves list/search. Production tile/geocoding SLA and fresh-browser check remain open |
-| 6. Driver workflow | QR-to-receipt charging flow with bounded limits and authoritative state | E2E verified 2026-11-30: charge → live kWh from simulator → stop → receipt, guest gating, revoked/valid QR, Control reset. Failure paths tested 2026-12-06 (start rejected, start timeout, cancel, stop rejected + retry, idempotency, disconnect) |
-| 7. Network and Control | Owner onboarding, approvals, QR, OCPP, sessions, remote commands, admin | Core flows integration-tested on Node and Cloudflare Worker; owner/operator Worker flags remain off until live migrations and release approval; physical charger commissioning remains open |
-| 8. QA and release | Browser, responsive, authorization, build, deployment and rollback evidence | CI includes typecheck, unit/Worker tests, SQL/RLS tests, real-stack browser E2E, OCPP simulator lifecycle, Docker build and new 7-viewport screenshot audit; latest visual job and release review pending |
+| A. Clean base | Governed process, patched dependencies, one branch model | AX-OPS-003, AX-SEC-004, AX-SEC-005, AX-DEP-005 |
+| B. Live test system proven | Signed-in Go, Network and Control work on the live test backend | AX-DEP-004, AX-DB-001, AX-OPS-002, AX-QA-001, AX-SEC-002, AX-SEC-003 |
+| C. Usable by everyone | Accessibility and map provider settled | AX-QA-002, AX-GO-001, AX-GO-002 |
+| D. Physical pilot | One supervised OCPP 1.6J charger accepted | AX-OCPP-002, AX-QA-004 |
+| E. Operations ready | Production database, restore, monitoring, legal review | AX-DB-002, AX-OPS-004, AX-OPS-006, AX-SEC-001 |
+| F. Paid public launch | Real gateway and approved production release | AX-PAY-001, AX-OPS-005, AX-DEP-006 |
+| G. Expansion | OCPP 2.0.1 on the Worker, more operator tools, external stations | AX-OCPP-003, AX-OCPP-004, AX-CTL-001, AX-NET-001, AX-GO-003 |
 
-## Release tracks
+Real money and real chargers stay off until their own gates are approved, whatever the milestone.
 
-### Track A — Render demo
-- One all-in-one container serves Go, Network, Control, API and OCPP.
-- Demo mode and simulator explicitly enabled.
-- Use for preview, product walkthroughs and controlled integration testing.
-- Not for unattended public charging: free service sleep/restart and ephemeral local state are incompatible with an always-on production CSMS.
+## Master plan milestones (2026)
 
-### Track B — Vercel frontend + persistent backend
-- Vercel serves the static frontend from the monorepo root build.
-- A separately hosted persistent Node backend serves API and OCPP WebSockets.
-- Set `VITE_API_URL` to the backend origin and configure exact allowed CORS origins.
-- Do not move long-lived charger lifecycle assumptions into serverless functions without a separate load/reconnect/timeout proof.
+The eight original milestones, for tracing older records. Their evidence is in the [archive](docs/archive/README.md).
 
-### Production readiness gate
-- Persistent database and backups, production auth, least-privilege secrets, server-side role checks, monitoring/alerts, stable domain/TLS, charger reconnection handling, payment provider verification/reconciliation, incident and rollback procedures.
-- Real chargers and real money remain disabled until their specific security and operational gates are signed off.
-
-## Cloudflare track (branch `migration/cloudflare`)
-
-| Item | Status |
+| Milestone | Remaining work |
 |---|---|
-| OCPP 1.6J boot/heartbeat/status on Durable Objects | Live-tested (test endpoint) |
-| Authorize/Start/Meter/Stop, RemoteStart/Stop, offline stop queue | Integration-tested, deployed to test endpoint |
-| Customer API + web feature flag `VITE_CHARGING_API_URL` | Integration-tested, deployed to test endpoint; live browser check pending |
-| Owner (Network) and operator (Control) APIs, onboarding and charger commands on Cloudflare | Implemented and integration-tested behind `OWNER_API` / `CONTROL_API`; flags remain off until migrations 0008/0009 are applied to the target live Supabase project and explicitly enabled |
-| OCPP 2.0.1 on Cloudflare | Not started; Node CSMS remains the 2.0.1 path until the OCPP 1.6J physical pilot is accepted |
-| Physical charger | Blocked (no hardware) — `docs/deployment/PILOT_ACCEPTANCE.md` |
-| M8 RFID / card block / reservations / vouchers | Implemented and CI-tested on the Cloudflare migration branch; not applied to live Supabase |
-| M8 stored-value wallet | Not implemented; decision and safe ledger gate documented in `docs/payments/WALLET_SCOPE_AND_LEDGER_GATE.md` |
-| DOE external-station layer | Not implemented; blocked on owner-provided source file and written reuse permission |
-| Production (routes, DNS, real payments) | Not approved |
+| 1. Repository inspection | None |
+| 2. Design system | AX-QA-002 |
+| 3. Driver mobile UI | AX-GO-001 |
+| 4. Tablet and desktop | AX-QA-002 |
+| 5. Map and discovery | AX-GO-002 |
+| 6. Driver workflow | AX-OCPP-002 (hardware proof) |
+| 7. Network and Control | AX-QA-001 (live proof) |
+| 8. QA and release | AX-DEP-006 |
 
-## Progress updates
-
-Update the milestone table only when evidence exists. Link PRs, CI runs, screenshots, deployment smoke tests and ADRs in the relevant task.
+In older records, M0–M10 are the steps of the Cloudflare completion plan, not these eight milestones. M9 is
+AX-OCPP-003 and M10 is AX-DEP-006.

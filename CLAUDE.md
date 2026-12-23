@@ -8,86 +8,92 @@ AChargeX ("Find. Charge. Manage.") is a Philippine EV-charging platform with thr
 | **AChargeX Network** | `/network` | charger owners / station operators | same light theme, denser |
 | **AChargeX Control** | `/control` | CSMS operators & admins | dark navy + green, dense tables |
 
-## Project operating documents
+## Session start
 
-Read these before planning or implementing work:
-- `SDLC.md` — lifecycle, quality gates, risk gates and AI anti-slop rules.
-- `TASK.md` — active task, acceptance criteria, backlog and evidence status.
-- `ROADMAP.md` — eight milestones from the AChargeX master plan.
-- `ARCHITECTURE.md` — current system topology and known questions.
-- `DEPLOY.md` — Render and Vercel deployment paths.
-- `docs/decisions/` — material architecture decisions.
+1. Read this file, then `SDLC.md` (process and approval gates).
+2. Read `PROJECT_STATUS.md` (what is true now) and `SESSION_HANDOFF.md` (where work stopped).
+3. Read the task in `TASK.md`: the one the user names, else the one in progress, else the highest-priority `READY` one.
+4. Run `git status`, check the branch and latest commit, and fetch `migration/cloudflare`, the integration branch.
+5. Read the matching skill in `.claude/skills/` and the code involved. Then start.
 
-## Architecture
+Do not re-audit finished tasks, and do not ask for information these files already contain.
+If documents disagree with the code or a live system, trust what you can verify, then fix the document.
+
+## During work
+
+- One task at a time, on a task branch, following every SDLC phase. State what existing code you will reuse before editing.
+- Add regression tests. Run the checks for the task's risk class (`SDLC.md` section 6).
+- If blocked, record the exact blocker in `TASK.md` and continue with an independent `READY` task.
+- Merging, deploying, live migrations, live settings, real chargers and real money each need the maintainer's explicit approval (`SDLC.md` section 7).
+
+## Session end
+
+1. Finish the task or stop at a safe point; leave nothing half-applied.
+2. Run the relevant tests and `node scripts/check-docs.mjs`.
+3. Commit and push verified work to the task branch.
+4. Update the task's status and evidence in `TASK.md`, and `PROJECT_STATUS.md` if the state of the product changed.
+5. Rewrite `SESSION_HANDOFF.md` with the exact next action. Record what happened, not what was hoped.
+
+## Repository map
+
 ```
-packages/shared   domain types, status/tariff/role/payment/QR rules, demo network,
-                  runtime-agnostic OCPP-J RPC core (ocpp-rpc.ts) — used by both apps
-apps/ocpp         Node CSMS: WebSocket /ocpp/<identity> (OCPP 2.0.1 + 1.6J, negotiated),
-                  REST /api/*, SSE /api/events, isolated SIM-* simulator, Supabase mirror
-apps/web          Vite + React 18 + TS + Tailwind + react-router + react-leaflet (OSM) +
-                  Capacitor config + PWA. Talks ONLY to apps/ocpp's API (+ Supabase Auth)
-supabase/         migrations/0001_init.sql (schema + RLS), seed.sql (DEMO), tests/rls_check.sh
-design-references/achargex-go/  visual references + tokens
+packages/shared     domain types, status/tariff/role/payment/QR rules, demo network, OCPP-J RPC core (ocpp-rpc.ts),
+                    web-worker-calls.ts (list of the web app's Worker API calls)
+apps/web            Vite + React 18 + TS + Tailwind + react-router + react-leaflet (OSM) + Capacitor + PWA
+apps/ocpp-worker    target backend: Cloudflare Worker, one Durable Object per charger, OCPP 1.6J, REST /api/*
+apps/ocpp           Node CSMS: OCPP 1.6J + 2.0.1, REST, SSE, SIM-* simulator, Supabase mirror (demo, fallback, 2.0.1)
+supabase/           migrations 0001…, seed.sql (DEMO), tests/ (SQL suites, RLS, schema drift, pilot preflight)
+scripts/            screenshots, browser and real-stack E2E, simulators, check-docs.mjs
+docs/               requirements, design, decisions, testing, releases, incidents, security, deployment, archive
 ```
 
 Key files:
-- OCPP: `apps/ocpp/src/csms.ts` (sessions, commands, simulator isolation), `ocpp/v16.ts`, `ocpp/v201.ts` (version adapters → `domain.ts` contracts), `app.ts` (WS upgrade: subprotocol negotiation, Basic auth, SIM secret), `api.ts` (REST/SSE + permission checks), `auth.ts` (Supabase JWKS/HS256 + demo roles)
-- Web: `src/App.tsx` (routes), `src/ui/index.tsx` (design-system components), `src/go/GoLayout.tsx` (bottom nav + Scan FAB < 1024px, sidebar ≥ 1024px), `src/go/data.tsx` (stations + live SSE patches + offline preview), `src/go/pages/*`, `src/network/*`, `src/control/*`
+- Worker: `apps/ocpp-worker/src/index.ts` (routing, config guard), `charger-do.ts` (sockets, state, alarms), `transactions16.ts`, `commands16.ts`, `customer-api.ts`, `owner-api.ts`, `operator-api.ts`, `payments/`
+- Node: `apps/ocpp/src/csms.ts` (sessions, commands, simulator isolation), `ocpp/v16.ts`, `ocpp/v201.ts` (adapters → `domain.ts`), `app.ts` (WebSocket upgrade, Basic auth, SIM secret), `api.ts` (REST/SSE + permission checks), `auth.ts`
+- Web: `apps/web/src/App.tsx` (routes), `src/ui/index.tsx` (design system), `src/lib/api.ts` (Node or Worker per call), `src/lib/live.ts` (live updates), `src/go/`, `src/network/`, `src/control/`
 - Tokens: `apps/web/tailwind.config.js` (`ax-*` light, `ctl-*` dark)
 
 ## Commands
+
 ```bash
 npm ci --no-audit --no-fund
-npm run dev            # OCPP service :8080 (with simulator) + web :5173
-npm test               # shared rules + OCPP end-to-end over real sockets (1.6 & 2.0.1)
+npm run dev            # Node CSMS :8080 (with simulator) + web :5173
 npm run typecheck
-npm run build          # shared typecheck, OCPP bundle, web build (PWA)
+npm test               # shared rules, Node OCPP end-to-end (1.6 & 2.0.1), web units
+npm run test:worker    # Cloudflare Worker in local workerd
+npm run build
+sudo bash supabase/tests/sql_check.sh
+sudo bash supabase/tests/rls_check.sh
+node scripts/check-docs.mjs
 node scripts/screens.mjs http://localhost:4173 screenshots
 node scripts/e2e.mjs http://localhost:4173 screenshots/e2e
-sudo bash supabase/tests/rls_check.sh
 node scripts/make-icons.mjs
 npx tsx scripts/gen-seed.ts > supabase/seed.sql
 docker build -t achargex:local .
 ```
-For screenshots/E2E: build the web workspace, run Vite preview and keep the OCPP service running.
 
-## Deployment topology
-- **Render:** root Dockerfile + `render.yaml` run web, REST/SSE API and OCPP WebSocket on one origin. Current Blueprint is demo/simulator mode; free service sleep and ephemeral state make it preview-only.
-- **Vercel:** root project directory, static frontend output `apps/web/dist`; `VITE_API_URL` points to a separately hosted backend. Never treat Vercel static hosting as the CSMS.
-- **Always-on backend:** use a persistent Node host/VM for production charger connections. `deploy/oracle` is an existing Docker/Caddy option.
-- Details and release limitations: `DEPLOY.md`, `docs/decisions/ADR-001-dual-host-deployment.md`.
+For `screens.mjs` and `e2e.mjs`: build the web workspace, run Vite preview and keep the Node service running.
+Test strategy: `docs/testing/README.md`. Hosting: `DEPLOY.md`.
 
 ## Design principles
+
 - Mobile-first. Verify at 320, 360, 390, 430, 768, 1024, 1440. No horizontal overflow.
 - Phones: single column, compact bottom nav; Find uses map OR list + selected-station sheet. ≥768 adaptive split where useful. ≥1024 operational sidebar.
 - Primary action = navy pill; charging action = green pill with navy text. Prices/IDs/timers in JetBrains Mono (`.num`).
-- Lucide icons only, no emoji. Illustrations are original SVGs.
+- Lucide icons only, no emoji. Illustrations are original SVGs. No generic dashboard template that erases the visual identity.
 - Simulated data must be labelled **DEMO**.
 
 ## Safety invariants — do not break
-- Never fabricate live data. Simulated chargers use `SIM-`, `isSimulated` and simulator-secret checks; sessions never cross simulator/real boundaries.
+
+- Never fabricate live data. Simulated chargers use `SIM-`, `isSimulated` and simulator-secret checks; sessions never cross simulator/real boundaries. On the Worker, test chargers are `CF-TEST-*`.
 - A command is pending until charger CALLRESULT/CALLERROR or timeout/offline. A session is charging only after charger-reported start; totals come from meter readings.
-- Charging limit is bounded (₱1,500 cap for "Full"). Payment hold → capture (≤ hold) → optional refund; void on failure. Demo payments are refused on real chargers.
+- Charging limit is bounded (₱1–₱1,500). Payment hold → capture (≤ hold) → optional refund; void on failure. Demo payments are refused on real chargers. (Exception on the live test project only: `allow_demo_on_live`, see `PROJECT_STATUS.md`.)
 - QR tokens are opaque and resolved server-side. Scanning only navigates; it never starts/authorizes charging or changes payment state.
-- Permissions are enforced server-side (`api.ts` + RLS). Client guards are UX only. Roles come from `app_metadata.role`, never `user_metadata`.
+- Permissions are enforced server-side (Node: `api.ts` + RLS; Worker: SQL functions + RLS). Client guards are UX only. Roles come from `app_metadata.role`, never `user_metadata`.
 - Never put `SUPABASE_SERVICE_ROLE_KEY` or provider secrets in browser code or `VITE_*` variables.
 
-## Required workflow
-1. Read SDLC, task, roadmap, architecture and relevant skill(s).
-2. Inspect git status, branch, recent commits and actual rendered route/service before editing.
-3. State existing implementation to reuse, scope, risks and acceptance criteria.
-4. Work on a focused branch and keep changes reviewable.
-5. Implement only the active task; add regression tests and update docs.
-6. Run applicable quality gates. For UI, render and inspect screenshots at target viewports. For OCPP, test both versions where applicable. For deployment, build and smoke-test the image.
-7. Update TASK.md with evidence, not optimism. Open a PR; do not merge or deploy production without explicit maintainer approval.
-
-## Anti-slop rules
-- No disconnected prototype, replacement app, unused component, duplicate API/domain model or unnecessary dependency.
-- No generic dashboard template that erases the AChargeX visual identity.
-- No fake success, simulated data presented as live, or TODO presented as implemented.
-- Do not rewrite working infrastructure merely to match personal preference.
-- Never claim visual, security, hardware, payment or deployment verification unless actually performed.
-- When credentials, provider access or hardware are missing, record a blocker and stop at that boundary.
+The rules against fake success, duplicate implementations and unsupported claims are in `SDLC.md` section 10.
 
 ## Project skills
-Use the focused skills under `.claude/skills/`: `achargex-ui-ux`, `achargex-evse-ocpp`, `achargex-quality`, `achargex-architecture`, and `achargex-deployment`. Read relevant skills before touching their domain.
+
+Under `.claude/skills/`: `achargex-ui-ux`, `achargex-evse-ocpp`, `achargex-quality`, `achargex-architecture`, `achargex-deployment`. Read the relevant one before touching its domain.

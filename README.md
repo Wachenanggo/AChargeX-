@@ -7,7 +7,7 @@ AChargeX is an EV charging platform for the Philippines. It is one web codebase 
 | **AChargeX Go** | Driver app: station discovery, QR, charging, garage, wallet and receipts |
 | **AChargeX Network** | Owner/operator portal: station onboarding, connectors, tariffs and QR labels |
 | **AChargeX Control** | CSMS: charger fleet, OCPP, sessions, remote operations, approvals and audit |
-| **OCPP service** | OCPP 2.0.1 and 1.6J with isolated simulator |
+| **OCPP services** | Cloudflare Worker (1.6J, target) and Node server (1.6J and 2.0.1, with isolated simulator) |
 
 ## Live links
 
@@ -32,7 +32,9 @@ Open http://localhost:5173. Without provider credentials the app runs in clearly
 ```bash
 npm run typecheck
 npm test
+npm run test:worker
 npm run build
+node scripts/check-docs.mjs
 node scripts/screens.mjs http://localhost:4173 screenshots
 node scripts/e2e.mjs http://localhost:4173 screenshots/e2e
 sudo bash supabase/tests/rls_check.sh
@@ -45,19 +47,21 @@ The Cloudflare Pages project reserves `achargex.pages.dev`, but automatic produc
 
 ## Deployment
 
-- **GitHub Pages:** the website, auto-published on every push (preview mode, or connected to a backend via `VITE_API_URL`).
-- **GitHub Codespaces:** the whole app (website + API + OCPP + simulator) in one click from the repo page.
-- **Render:** simplest all-in-one demo/preview (web + API + OCPP) using root `Dockerfile` and `render.yaml`.
-- **Vercel / Netlify / Cloudflare Pages:** static frontend from repository root; API/OCPP remain on a separate persistent backend.
-- **VM:** existing `deploy/oracle` option for an always-on backend, subject to production hardening.
+The target is Cloudflare Pages, a Cloudflare Worker and Supabase. No production release exists. See [DEPLOY.md](DEPLOY.md) for every environment and option.
 
-See [DEPLOY.md](DEPLOY.md) for exact project settings, environment boundaries and release checks.
+## Project documents
 
-- **Free-first 1–10 charger pilot:** [deployment runbook](docs/deployment/FREE_FIRST_DEPLOYMENT.md), [security plan](docs/security/SECURITY_PLAN.md), and [hosting ADR](docs/decisions/ADR-002-free-first-pilot-hosting.md). These are plans, not claims of a completed deployment.
+| Question | Document |
+|---|---|
+| How ready is it? | [PROJECT_STATUS.md](PROJECT_STATUS.md) |
+| What is being worked on? | [TASK.md](TASK.md) |
+| Where is it going? | [ROADMAP.md](ROADMAP.md) |
+| How do we work? | [SDLC.md](SDLC.md) |
+| How is it built? | [ARCHITECTURE.md](ARCHITECTURE.md) |
+| What changed? | [CHANGELOG.md](CHANGELOG.md) |
+| Where did the last session stop? | [SESSION_HANDOFF.md](SESSION_HANDOFF.md) |
 
-## Engineering workflow
-
-Read [CLAUDE.md](CLAUDE.md), [SDLC.md](SDLC.md), [TASK.md](TASK.md), [ROADMAP.md](ROADMAP.md) and [ARCHITECTURE.md](ARCHITECTURE.md) before starting a milestone. Project-specific skills live under `.claude/skills/`.
+Claude Code starts from [CLAUDE.md](CLAUDE.md).
 
 ## Safety
 

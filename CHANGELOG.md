@@ -1,0 +1,31 @@
+# Changelog
+
+**Purpose:** what changed for users and operators, by release. Rules are in [docs/releases](docs/releases/README.md).
+
+No version has been released or tagged. Everything below is on `migration/cloudflare`.
+
+## Unreleased
+
+### Added
+- Cloudflare Worker backend: OCPP 1.6J, plus the driver, owner and operator APIs.
+- Go: garage, downloadable receipts, charging cards, reservations, vouchers, notification inbox, profile editing, account deletion requests, custom charging amount and battery budget estimate.
+- Network: owner application, station and charger onboarding, QR labels, CSV session report, taking a charger out of service.
+- Control: owner and station approval, remote commands with the charger's own answer, card blocking, refunds, reconciliation, meter alerts, notification health.
+- Payments: gateway-neutral checkout, signed webhooks, settlement and refunds, with a sandbox gateway only.
+- Draft privacy notice and terms (not in force).
+
+### Security
+- The server refuses unsafe production settings at start.
+- Charger passwords use HMAC-SHA256 with a random salt; profile write permissions reduced.
+
+### Documentation
+- One development process, task list and project status; replaced documents archived (AX-OPS-003).
+
+### Database
+- Migrations 0002–0025. The live test project had 0001–0024 on 2026-12-19; 0025 awaits approval (AX-DB-001).
+
+## Before the migration branch (to 2026-12-17)
+
+- Go, Network and Control web app, Node OCPP server (1.6J and 2.0.1), simulator and Supabase schema 0001.
+- Render, Vercel, Codespaces, GitHub Pages and Docker configurations.
+- PR #1 (2026-11-30): first engineering workflow and hosting configuration.
