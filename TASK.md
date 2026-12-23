@@ -152,7 +152,8 @@ These get the full template record when the blocker is removed.
   2. Make `main` the default branch. Then retire `claude/nice-meitner-26a3s1` and remove it from `pages.yml`. GitHub Pages will then publish from `main`.
   3. Keep `develop` as a staging lane (ADR-004), or delete it. It is the same commit as `main`.
   4. Close PR #2 and delete `chore/controlled-deployment-architecture`. Its documents are already in this repository; its scanning files belong to AX-SEC-005.
-  5. Protect `main` and the integration branch: PR required, all CI jobs required, conversations resolved, no force-push, no deletion. With one maintainer, required approvals must stay at 0, because GitHub does not let authors approve their own PRs.
+  5. Delete two unused branches on GitHub (the 2026-12-23 session was refused with HTTP 403): `chore/engineering-foundation-and-deployment` now, and `feat/cloudflare-ocpp-durable-objects` after PR #4 merges, because that PR carries its commit.
+  6. Protect `main` and the integration branch: PR required, all CI jobs required, conversations resolved, no force-push, no deletion. With one maintainer, required approvals must stay at 0, because GitHub does not let authors approve their own PRs.
 - **Acceptance criteria:** the branch table in SDLC.md matches GitHub; a direct push to `main` is refused; Pages still publishes.
 
 ### AX-OCPP-002 — Physical OCPP 1.6J charger pilot

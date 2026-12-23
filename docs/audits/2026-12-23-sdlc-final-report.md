@@ -43,6 +43,8 @@
 | `claude/nice-meitner-26a3s1` | Kept: default branch and GitHub Pages source |
 | `main`, `migration/cloudflare` | Kept |
 
+No branch was deleted: GitHub access in this session refused it (HTTP 403). The two safe deletions are listed in AX-DEP-005.
+
 ## Checks run
 
 | Check | Result |

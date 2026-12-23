@@ -7,7 +7,7 @@
 ## Last session
 
 - **Task:** AX-OPS-003, SDLC and governance cleanup. Documentation, plus one document check in CI. No application code changed.
-- **Branch:** `claude/friendly-cori-6z3h5d`, from `migration/cloudflare` at `44012e6`. Its PR targets `migration/cloudflare`.
+- **Branch:** `claude/friendly-cori-6z3h5d`, from `migration/cloudflare` at `44012e6`. PR #4 targets `migration/cloudflare`.
 - **State:** `IN_REVIEW`. What changed and what was tested: [final report](docs/audits/2026-12-23-sdlc-final-report.md).
 - **Live systems:** only read, nothing changed.
 
