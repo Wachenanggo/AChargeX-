@@ -181,8 +181,12 @@ These get the full template record when the blocker is removed.
 
 - **Status:** IN_REVIEW
 - **Module:** Worker payments, Go (Wallet, receipt), Control (payments)
-- **Priority:** P0 · **Risk:** PAYMENT, DATA, SECURITY
+- **Priority:** P0
+- **Risk:** PAYMENT, DATA, SECURITY
+- **Owner:** Claude Code
 - **Business requirement:** customers pay by QR Ph, GCash, Maya or card, and get unused money back.
+- **User story:** As a driver, I want to pay by QR Ph and get back what I did not use, so that I pay only for my charge.
+- **Dependencies:** none to merge; AX-PAY-001 to run it.
 - **Technical design:** one adapter behind the existing gateway interface, using hosted Checkout. The existing payment job and
   database functions are extended, not duplicated. See [PAYMONGO_ADAPTER.md](docs/payments/PAYMONGO_ADAPTER.md).
 - **Acceptance criteria:**
@@ -191,10 +195,15 @@ These get the full template record when the blocker is removed.
   - [x] An accepted refund is never sent twice; only the paying customer can see its claim link.
   - [x] An admin can send a failed refund again, safely.
   - [ ] A PayMongo test-mode run confirms the listed assumptions (needs an account: AX-PAY-001).
+- **Test cases:** `test/payments/paymongo.test.ts` (contract, signature, refunds, configuration), `test/registry/payments.test.ts`
+  (jobs through the Worker), `supabase/tests/gateway_async_test.sql` (states, gates, claim privacy).
+- **Security impact:** secrets are Worker-only; a live key is refused outside production; claim links are never logged, emailed or
+  shown to staff.
 - **Database migration impact:** 0026, additive; no gateway is enabled. Apply it before deploying this Worker.
 - **Deployment impact:** none until approved. Two new optional Worker secrets.
 - **Rollback:** disable the gateway; redeploy the previous Worker. Details are in the migration header.
-- **Evidence (local, 2026-12-23):** typecheck and build OK; `npm test` 96/96; Worker 91 + 126 + 10; SQL 607 checks, 0 failed.
+- **Evidence:** local, 2026-12-23: typecheck and build OK; `npm test` 96/96; Worker 91 + 126 + 10; SQL 607 checks, 0 failed;
+  RLS 13/13; real-stack E2E 122/122 (sandbox gateway).
   All PayMongo answers were mocked.
 
 ## Legacy IDs
