@@ -6,6 +6,9 @@ labels: enhancement
 assignees: ""
 ---
 
+<!-- TASK.md is the only backlog. An accepted issue gets a row and an AX- ID there; the full record follows
+docs/requirements/TASK_TEMPLATE.md. -->
+
 ## User / business outcome
 
 ## Product area
