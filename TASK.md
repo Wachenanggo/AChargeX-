@@ -31,7 +31,8 @@ Evidence before 2026-12-23 is in the [task history](docs/archive/TASK_HISTORY_20
 | AX-OPS-006 | Legal, tax and privacy review | P1 | DOCS | BLOCKED | Philippine lawyer and accountant |
 | AX-SEC-001 | Production configuration and origin review | P0 | SECURITY | BACKLOG | AX-DEP-004 |
 | AX-SEC-005 | Dependency and code scanning in CI | P1 | SECURITY | IN_REVIEW | Maintainer review of the PR |
-| AX-OPS-004 | Backup and restore, monitoring, on-call, rollback rehearsal | P0 | DEPLOY | BACKLOG | — |
+| AX-OPS-007 | Backup and restore tools, rehearsed locally | P0 | DEPLOY | IN_REVIEW | Maintainer review of the PR |
+| AX-OPS-004 | Live backup, monitoring, on-call, rollback rehearsal | P0 | DEPLOY | BLOCKED | AX-OPS-007; maintainer: person, storage place, approval |
 | AX-DB-002 | Separate production database, with hardened grants | P0 | DATA | BACKLOG | Maintainer: project and cost |
 | AX-DEP-006 | Production Worker and Pages release | P0 | DEPLOY | BACKLOG | AX-DB-002, AX-DEP-005, AX-SEC-001, AX-OPS-004 |
 | AX-GO-001 | Compare Go screens with the visual references | P2 | UI | BACKLOG | — |
@@ -130,6 +131,29 @@ Evidence before 2026-12-23 is in the [task history](docs/archive/TASK_HISTORY_20
 - **Rollback:** In the header of 0028
 - **Evidence:** 2026-12-23, local: SQL suites 673 checks, 0 failed; RLS 13/13; real-stack E2E 129/129, including a payment failed and then paid
 
+### AX-OPS-007 — Backup and restore tools, rehearsed locally
+
+- **Status:** IN_REVIEW
+- **Module:** Operations, database
+- **Priority:** P0
+- **Risk:** DEPLOY
+- **Owner:** Claude Code session
+- **Business requirement:** R-OPS-1
+- **User story:** As the maintainer, I want to know that a backup can be restored, so that a mistake or outage does not lose accounts and payment records.
+- **Dependencies:** None
+- **Technical design:** `scripts/ops/db-backup.sh` and `db-restore.sh` use `pg_dump`, `psql` and `gpg`. Tables come from the migrations, rows from the backup. The rehearsal calls the same scripts, so the runbook's commands are the tested ones.
+- **Acceptance criteria:**
+  - [x] After a restore, every row and the schema equal the source
+  - [x] The file is encrypted; a wrong passphrase restores nothing
+  - [x] A database with users or payments is refused
+  - [x] The rehearsal runs in CI; the runbook says what a backup does not cover
+- **Test cases:** `supabase/tests/restore_rehearsal.sh`
+- **Security impact:** Backups hold personal data: encrypted, readable only by their owner, never in Git
+- **Database migration impact:** None
+- **Deployment impact:** None
+- **Rollback:** Revert the PR
+- **Evidence:** 2026-12-23, local: 13 checks, 0 failed; 38 tables and 144 rows equal
+
 ### AX-SEC-005 — Dependency and code scanning in CI
 
 - **Status:** IN_REVIEW
@@ -189,6 +213,13 @@ These get the full template record when the blocker is removed.
 - **Needs:** a person with VoiceOver (iPhone or Mac), TalkBack (Android) or NVDA (Windows). Automated checks pass (AX-QA-002) but cannot judge what is announced.
 - **Acceptance criteria:** find a station, start, stop and read the receipt in Go; read a station in Network; send a command in Control. Device, reader and problems are recorded.
 - **Next action:** run `npm run dev`, or use an approved test website, and follow the list above.
+
+### AX-OPS-004 — Live backup, monitoring, on-call, rollback rehearsal
+
+- **Status:** BLOCKED
+- **Prepared:** tested backup and restore scripts, and a [runbook](docs/operations/BACKUP_AND_RESTORE.md) with the signals to watch (AX-OPS-007).
+- **Needs from the maintainer:** the person to call, a place outside Supabase to keep backups, approval to read live data for the first backup, and approval to deploy for the Worker rollback rehearsal.
+- **Acceptance criteria:** one live backup restored into a new project, with the time noted; `/health` watched by an uptime service that reaches that person; one Worker rollback done on the test Worker.
 
 ### AX-DEP-004 — Decide test Worker environment and redeploy
 

@@ -33,6 +33,7 @@
 | Browser E2E | `scripts/e2e/control-integration.sh` with `WEB_E2E=1` | control-integration | Chromium only |
 | Responsive UI | `scripts/visual-audit.sh`: 17 routes × 7 widths, overflow and console errors | visual-audit | Someone must still look at the screenshots |
 | Accessibility | `scripts/a11y.mjs`: axe-core on 28 pages × 3 widths, the live session and receipt, keyboard use, charging by keyboard, dialogs, failed requests; axe also runs in `web-cloudflare-mode.ts` | visual-audit, control-integration | No person has tried a screen reader (AX-QA-003) |
+| Backup and restore | `supabase/tests/restore_rehearsal.sh` | sql-migrations | Never run against Supabase (AX-OPS-004) |
 | Docker | Image build | deployment-build | Container health is checked by hand |
 | Deployment | `live-smoke.yml` (manual); `scripts/verify-worker-routes.mts`; `pilot_preflight.sql` | manual | Signed-in calls |
 | Security | Tests above and the [review](../security/CLOUDFLARE_SECURITY_REVIEW.md); `security.yml`: runtime advisories and CodeQL | dependency-audit, codeql | No independent test |

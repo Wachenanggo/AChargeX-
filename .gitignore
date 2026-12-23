@@ -16,3 +16,6 @@ apps/web/ios/
 .wrangler/
 e2e-shots/
 tools/
+
+# Database backups hold personal data
+*.tar.gpg

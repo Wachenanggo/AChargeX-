@@ -28,6 +28,7 @@ No version has been released or tagged. Everything below is on `migration/cloudf
 - `ws` and React Router updated; no known advisory remains in a runtime dependency (AX-SEC-004).
 
 ### Documentation
+- Encrypted backup and restore scripts, rehearsed in CI, with a runbook (AX-OPS-007).
 - One development process, task list and project status; replaced documents archived (AX-OPS-003).
 
 ### Database
