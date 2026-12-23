@@ -1,3 +1,5 @@
+> **ARCHIVED 2026-12-23. Historical evidence, not current status or instructions.** Milestone evidence M0–M10 up to 2026-12-19. Current readiness: [PROJECT_STATUS.md](../../PROJECT_STATUS.md).
+
 # AChargeX completion status
 
 One row per feature from the completion plan (M0–M10). Status words: **Implemented** (code exists), **Tested**

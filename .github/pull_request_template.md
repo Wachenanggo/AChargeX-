@@ -1,6 +1,9 @@
 ## Summary
 <!-- What changed and why? -->
 
+**Task:** AX-
+**Risk class:** <!-- UI, DATA, SECURITY, PAYMENT, OCPP, DEPLOY, DOCS (SDLC.md section 6) -->
+
 ## Scope
 - [ ] Go
 - [ ] Network
@@ -23,6 +26,8 @@
 |---|---|---|
 | Typecheck | Not run | |
 | Unit / integration tests | Not run | |
+| Worker tests | Not run | |
+| Documents (`node scripts/check-docs.mjs`) | Not run | |
 | Build | Not run | |
 | Browser E2E / screenshots | N/A | |
 | RLS / security checks | N/A | |
@@ -36,7 +41,11 @@
 - [ ] Demo/live boundaries preserved
 - [ ] No secrets or customer data added
 - [ ] Payment/OCPP safety invariants preserved
-- [ ] Migration, rollback and operational impact documented
+- [ ] Security review recorded for the subjects listed in SDLC.md section 6, or not applicable
+
+**Migration review:** <!-- files, order, compatibility; or None -->
+**Rollback plan:** <!-- exact steps -->
+**Release note:** <!-- line added to CHANGELOG.md; or None: reason -->
 
 ## Deployment
 - [ ] No deployment required

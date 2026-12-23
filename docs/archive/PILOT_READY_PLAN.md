@@ -1,3 +1,5 @@
+> **ARCHIVED 2026-12-23. Historical evidence, not current status or instructions.** Replaced by [PILOT_ACCEPTANCE.md](../deployment/PILOT_ACCEPTANCE.md).
+
 # AChargeX — historical supervised-pilot plan (superseded)
 
 > **Superseded on 2026-12-19.** This document records an earlier Oracle/Northflank + Node CSMS deployment proposal. The active direction is the free-first Cloudflare Pages + Workers/Durable Objects + Supabase migration on `migration/cloudflare`, with the Node CSMS retained as fallback. Do not follow the Oracle/Northflank steps below as the current deployment plan. Use `docs/deployment/CLOUDFLARE_WORKERS.md`, `docs/deployment/FREE_FIRST_DEPLOYMENT.md`, `docs/cloudflare-ocpp-migration.md` and `TASK.md` for current status. Production routing, live payment activation and DNS changes still require explicit approval.

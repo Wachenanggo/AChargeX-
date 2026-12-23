@@ -1,5 +1,7 @@
 # AChargeX route and integration audit
 
+> **Dated audit (2026-12-19).** Migrations 0008–0024 and the test Worker flags went live later that day. Open items are tracked in [TASK.md](../../TASK.md).
+
 **Audited:** 2026-12-19  
 **Branch:** `migration/cloudflare`  
 **Scope:** rendered route ownership, frontend-to-backend routing, live data, map/discovery behavior, and verified gaps. This is a source audit, not a claim that the public preview or production services were browser-tested in this session.

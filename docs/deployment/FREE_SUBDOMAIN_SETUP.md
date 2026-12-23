@@ -24,7 +24,7 @@ Keep Go, Network and Control as routes in the same frontend deployment. This avo
 ## Activation steps in Cloudflare dashboard
 
 1. Open Workers & Pages → Pages → `achargex` → Settings → Builds & deployments.
-2. Confirm the production branch is `migration/cloudflare` (the branch containing the current Cloudflare migration). Do not select `main` unless the code is merged there and that is the intended release branch.
+2. The production branch is `main` (checked 2026-12-23). `main` does not contain the Cloudflare work yet, so finish the branch migration (AX-DEP-005) before activation.
 3. Keep production deployments disabled until the release gates below pass and the maintainer explicitly approves activation.
 4. Set the production build command to `npm ci --no-audit --no-fund && npm run build -w @achargex/web`, root directory to repository root, output directory to `apps/web/dist`, and Node version to 22.
 5. Add only public frontend build variables when required: `VITE_API_URL`, `VITE_CHARGING_API_URL`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`. Never add service-role keys, payment secrets, webhook secrets, or charger credentials as `VITE_*` variables.
@@ -32,13 +32,15 @@ Keep Go, Network and Control as routes in the same frontend deployment. This avo
 
 ## API / OCPP boundary
 
-The Worker currently has `CUSTOMER_API=true`, while `OWNER_API=false` and `CONTROL_API=false`. Network and Control must continue using their configured backend until the required migrations have been approved/applied and their Worker flags are deliberately enabled. Do not point every frontend API at the Worker merely because the hostname exists.
+On the test Worker `CUSTOMER_API`, `OWNER_API` and `CONTROL_API` are all `true` (evidence: [live state](LIVE_STATE_VERIFICATION.md)). The production environment in `wrangler.jsonc` keeps `OWNER_API` and `CONTROL_API` `false` until its database is migrated and verified. The web app uses the Worker only when its `VITE_*` flags are set at build time.
 
 The Worker CORS allowlist in `apps/ocpp-worker/wrangler.jsonc` includes the current Pages preview and the intended `https://achargex.pages.dev` origin. This source change does not redeploy the Worker; the deployed allowlist changes only after a separately approved Worker deployment. Remove localhost and preview origins from the production allowlist before production use.
 
 Physical chargers should continue using the currently provisioned authenticated OCPP endpoint only in an explicitly approved pilot. Do not switch chargers to a new host or custom route as part of this documentation change.
 
 ## Release gates before public activation
+
+These are specific to the hostname. The governing gates are in [docs/releases](../releases/README.md).
 
 - [ ] Latest branch CI is green.
 - [ ] Pages production branch and build settings are verified.

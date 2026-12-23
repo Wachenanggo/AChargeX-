@@ -1,3 +1,5 @@
+> **ARCHIVED 2026-12-23. Historical evidence, not current status or instructions.** Replaced by [PROJECT_STATUS.md](../../PROJECT_STATUS.md).
+
 # AChargeX — Project Completion State
 
 > Persistent tracker. Detailed evidence per milestone lives in `TASK.md` (AX-CF-001) and

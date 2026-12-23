@@ -13,6 +13,8 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - name: Documents (links, required files, task IDs and statuses)
+        run: node scripts/check-docs.mjs
       - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
       - run: npm test

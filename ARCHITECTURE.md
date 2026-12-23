@@ -1,76 +1,73 @@
-# AChargeX Architecture Snapshot
+# AChargeX Architecture
 
-> Updated 2026-12-19 against `migration/cloudflare`. Detailed route and integration evidence: `docs/architecture/ROUTE_AND_INTEGRATION_AUDIT.md`; design token and primitive inventory: `docs/architecture/DESIGN_SYSTEM_AUDIT.md`.
+**Purpose:** how the system in this repository is built. Checked against source on 2026-12-23.
+Readiness and live state are in [PROJECT_STATUS.md](PROJECT_STATUS.md); decisions are in [docs/decisions](docs/decisions/README.md).
 
-## Product topology
+## Topology
 
 ```
-AChargeX Go ───────┐
-AChargeX Network ──┼── apps/web (React + Vite + Tailwind + PWA/Capacitor)
-AChargeX Control ──┘                │
-                                    │ REST + SSE
-                                    ▼
-                         apps/ocpp (Node CSMS)
-                          │           │
-                    WebSocket      Supabase mirror/auth
-                    /ocpp/:id          │
-                          │             ▼
-                    OCPP 1.6J / 2.0.1  Supabase schema + RLS
+Go · Network · Control ── apps/web (React, Vite, Tailwind, PWA/Capacitor)
+          │
+          │  apps/web/src/lib/api.ts picks the backend for each call
+          │
+   ┌──────┴───────────────────────────┐
+   ▼ target                           ▼ demo, fallback, OCPP 2.0.1
+apps/ocpp-worker                   apps/ocpp
+Cloudflare Worker                  Node CSMS + simulator
+REST /api/*                        REST /api/* + SSE
+one Durable Object per charger     in-memory state
+OCPP 1.6J                          OCPP 1.6J and 2.0.1
+   │                                  │
+   └──────────────┬───────────────────┘
+                  ▼
+       Supabase: Postgres + RLS + Auth
+       (Realtime: change signal to the browser)
 
-             packages/shared: domain rules + OCPP-J RPC contracts
+packages/shared: domain rules, OCPP-J framing, credentials, web ↔ Worker call list
 ```
 
 ## Workspace map
 
 | Path | Responsibility |
 |---|---|
-| `apps/web` | Go, Network and Control UI; Vite/React/Tailwind; PWA and Capacitor |
-| `apps/ocpp` | Node CSMS; OCPP WebSocket endpoint; REST/SSE API; simulator |
-| `packages/shared` | Shared domain/business rules and runtime-agnostic OCPP-J RPC core |
-| `supabase` | SQL migrations, seed and RLS checks |
-| `deploy/oracle` | VM/container deployment and Caddy |
-| `render.yaml`, root `Dockerfile` | All-in-one Render/portable container path |
-| `codemagic.yaml`, GitHub Actions | Mobile build automation |
-| `.claude/skills` | UI/UX, OCPP/EVSE and quality instructions |
+| `apps/web` | Go, Network and Control UI |
+| `apps/ocpp-worker` | Target backend: chargers, customer, owner and operator APIs, payment and notification jobs |
+| `apps/ocpp` | Node CSMS, REST/SSE API and simulator |
+| `packages/shared` | Shared rules and protocol core |
+| `supabase` | Migrations, seed, SQL and RLS tests |
+| `render.yaml`, `Dockerfile`, `deploy/oracle` | All-in-one Node container |
+| `vercel.json`, `netlify.toml` | Static frontend options |
+| `codemagic.yaml`, `.github/workflows` | Mobile builds, CI, GitHub Pages |
 
-## Runtime and trust boundaries
+## Trust boundaries
 
-- Browser UI is a client; it must not be the authority for roles, ownership, charger state, meter values, payment state or session totals.
-- OCPP server is the authority for charger-reported protocol state and session transitions.
-- A remote command is pending until the charger returns CALLRESULT/CALLERROR or the request times out/offlines.
-- A charging session is not active until the charger reports the start event/transaction.
-- Simulator identities use `SIM-` and must remain isolated from physical charger identities and sessions.
-- Supabase service-role credentials are server-only; never expose them through `VITE_*` or browser bundles.
-- QR resolution navigates to a station/connector; scanning alone must not authorize charging or mark payment successful.
-- Real payment confirmation must come from verified server-side provider events, not a browser redirect.
+- The browser is never the authority for roles, ownership, charger state, meter values, payment state or totals.
+- The charger is the authority for protocol state. A remote command is pending until it answers, times out or is offline; a session is active only after the charger reports the start.
+- On the Worker, state changes go through SQL functions that check both the user's token and the Worker token. The Worker does not use the Supabase service-role key.
+- The Node service uses the service-role key, on the server only.
+- Payment is confirmed only by a verified server-side provider event, not a browser redirect.
+- Test identities (`SIM-*` on Node, `CF-TEST-*` on the Worker) stay separate from physical chargers.
+- Scanning a QR code only navigates.
 
-## Deployment topology
+## Current behaviour
 
-### Render all-in-one
-Root Dockerfile builds web and OCPP server; OCPP process serves the built SPA and API from one origin. `render.yaml` currently configures demo/simulator mode. This is a demo/preview path, not an always-on production CSMS.
+- **Products:** separate route trees in `apps/web/src/App.tsx`. Network is limited to the owner's stations; Control is for staff. They share a backend, not permissions.
+- **Backend selection:** `VITE_CHARGING_API_URL` sends customer calls to the Worker; `VITE_OWNER_API_ON_WORKER` and `VITE_CONTROL_API_ON_WORKER` add the other two. The 60 calls are listed in `packages/shared/src/web-worker-calls.ts` and tested on both sides.
+- **Worker flags** (`apps/ocpp-worker/wrangler.jsonc`): the test environment has `CUSTOMER_API`, `OWNER_API` and `CONTROL_API` on. The production environment has only `CUSTOMER_API` on. Payment and notification jobs are off in both.
+- **Live updates:** Supabase Realtime signals a change and the page reloads through the API ([ADR-003](docs/decisions/ADR-003-live-updates-on-cloudflare.md)). Node uses SSE.
+- **Payments:** gateway-neutral checkout, signed webhooks, settlement, refunds and reconciliation. Only a sandbox gateway exists. There is no stored balance.
+- **Notifications:** queued in the database and sent by the Worker's scheduled job. The default provider only logs.
+- **Map:** Leaflet with OpenStreetMap tiles and Nominatim search, no API key. The list works if tiles fail. The public services give no uptime guarantee.
 
-### Vercel frontend + backend
-Vercel is configured as a static frontend host only. API and OCPP remain on a separately hosted long-running Node service. Frontend uses `VITE_API_URL`; backend CORS must allow the exact Vercel origin. Render or a VM can be that backend, depending on uptime requirements.
+## Known limits
 
-## Current Cloudflare implementation (verified in source and CI)
+| Limit | Task |
+|---|---|
+| OCPP 2.0.1 is only on Node | AX-OCPP-003 |
+| No OCPP frame log or unregistered-charger list on the Worker | AX-CTL-001 |
+| Eviction and hibernation of Durable Objects not exercised by a real eviction | AX-OCPP-002 |
+| Realtime checks permissions per subscriber, so it suits a small pilot | AX-QA-004 |
+| Public map services | AX-GO-002 |
+| Node keeps sessions in memory; a restart loses them | Fallback and demo use only |
 
-- `apps/ocpp-worker` is a separate Cloudflare Worker with one Durable Object per charger identity. The current Worker path supports OCPP 1.6J; the Node service remains the reference/fallback and supports 1.6J plus 2.0.1.
-- `apps/web/src/App.tsx` renders Go, Network and Control as distinct route trees. Network is owner-scoped; Control is the operator/administrator CSMS. They share the domain/backend, not a combined permission boundary.
-- `apps/web/src/lib/api.ts` selects Node vs Worker per path/method. Customer API, Network API and Control API are separate opt-in flags. In `apps/ocpp-worker/wrangler.jsonc`, `CUSTOMER_API=true`, while `OWNER_API=false` and `CONTROL_API=false` pending live database migration and release approval.
-- Worker migrations 0008–0016 add owner, Control, Realtime, vehicle, payments, ID-tag, reservation and voucher functionality. These migrations are tested in local Postgres CI; this does not mean all have been applied to the live Supabase project.
-- Network and Control Worker implementations exist and have local real-stack integration coverage. Production routing is not enabled. Control on the Worker does not currently provide an OCPP frame log or an unregistered-charger list.
-- The Go Find map uses Leaflet + OpenStreetMap tiles and Nominatim place search; it does not require a Google Maps API key. Tile failure shows a warning while list/search remains available. Public OSM services are not a production SLA.
-- Cloudflare live updates use Supabase Realtime as a change signal and reload authorized rows through the API. The Node backend uses SSE.
-- Payments are gateway-neutral and include webhook verification contracts, settlement/refund/reconciliation paths and DEMO support. No real gateway is enabled. Stored-value wallet/top-up capability is not implemented and is intentionally gated on legal/product approval.
-
-## Remaining architecture questions and release gates
-
-1. Capture fresh browser screenshots and inspect Go, Network and Control at mobile, tablet and desktop sizes; source audit is not visual sign-off.
-2. Apply and verify the remaining required Supabase migrations on the target live project before enabling Worker Network/Control/payment flags.
-3. Verify Cloudflare Realtime against the real Supabase service after migration 0010 is live.
-4. Choose and configure a real payment provider only after webhook, settlement, refund, reconciliation and operational approvals; keep real-money paths disabled until then.
-5. Test with a physical OCPP charger. OCPP 2.0.1 remains on the Node service until the 1.6 physical pilot is accepted.
-6. Complete backup/restore, monitoring, usage/load limits, incident response and rollback evidence before production routing.
-7. Obtain an authorized DOE station dataset and explicit reuse terms before importing external station data.
-
-Do not mark these as solved without code/test/provider evidence.
+More detail: [design index](docs/design/README.md).

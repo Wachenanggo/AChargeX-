@@ -1,5 +1,7 @@
 # AChargeX design-system audit
 
+> Remaining work from this audit is AX-QA-002 (formerly AX-UI-002) in [TASK.md](../../TASK.md).
+
 **Audited:** 2026-12-19  
 **Branch:** `migration/cloudflare`  
 **Status:** Initial source audit complete; overlay focus behavior improved; broader form, table and page-level accessibility verification remains open.
