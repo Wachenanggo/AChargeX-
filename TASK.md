@@ -119,7 +119,7 @@ Evidence before 2026-12-23 is in the [task history](docs/archive/TASK_HISTORY_20
 - **Technical design:** `.github/workflows/security.yml` and `.github/dependabot.yml`, adapted from PR #2. Runtime advisories block; development-tool advisories are listed only, because the 17 known ones cannot be fixed yet (AX-SEC-004). `CODEOWNERS` from PR #2 is left out: it has no effect before branch protection (AX-DEP-005).
 - **Acceptance criteria:**
   - [x] A high or critical runtime advisory fails the check
-  - [ ] CodeQL runs on the pull request, and its findings are fixed or explained here
+  - [x] CodeQL runs on the pull request, and its findings are fixed or explained here
   - [x] Secret scanning state is recorded
 - **Test cases:** the two jobs on the pull request
 - **Security impact:** Positive
@@ -127,6 +127,7 @@ Evidence before 2026-12-23 is in the [task history](docs/archive/TASK_HISTORY_20
 - **Deployment impact:** None. The weekly run and Dependabot start only when these files are on the default branch
 - **Rollback:** Delete the two files
 - **Evidence:** 2026-12-23: `npm audit --omit=dev --audit-level=high` finds 0. GitHub secret scanning and push protection are on; Dependabot security updates are off (maintainer setting).
+  The first CodeQL run had 8 findings, all fixed: 7 workflow jobs without a permission limit (now `contents: read`), and a map-tile host check in the service worker that matched by ending (now exact).
 
 ### AX-QA-002 — Accessibility and tablet interaction check
 
