@@ -6,20 +6,16 @@
 
 ## Last session
 
-- PRs #4 to #16 were merged into `migration/cloudflare` (`1818283`) with the maintainer's approval.
-- Reading the merged payment code again found four gaps, fixed in PR #15 (AX-PAY-007, migration 0030).
-- PR #16 reconciled the documents with GitHub (AX-OPS-008). The branch inventory is in the [task history](archive/TASK_HISTORY_2026-12-23.md).
-- The maintainer reported that the site does not work. Cause: no public address is connected to a backend (AX-DEP-007).
-- Nothing was deployed and no live system was changed.
+- PRs #4 to #17 were merged into `migration/cloudflare` (`ac468a0`) with the maintainer's approval.
+- The maintainer reported that the site does not work, and approved the three steps that fix it. All three are done on the **test** systems:
+  migrations 0025–0030, the Worker in `test` mode, and the website preview connected to it.
+- Working address: `https://migration-cloudflare.achargex.pages.dev`. Checked as a guest only. It shows no stations, because none is approved.
+- Exact versions, checks and rollbacks: [live state](deployment/LIVE_STATE_VERIFICATION.md) section 6.
 
 ## Next action
 
-To get a working site, ask for the maintainer's approval for each step, in this order:
-
-1. AX-DB-001: check that the database answers, take a backup, apply 0025–0030.
-2. AX-DEP-004: choose the test Worker's mode and deploy it.
-3. AX-DEP-007: set the preview variables on Cloudflare Pages and rebuild.
-4. AX-OPS-002: staff sign-up and promotion. Then AX-QA-001, the signed-in live run.
+1. AX-OPS-002: the maintainer signs up on the test site, says which account becomes admin and approves the promotion.
+2. AX-QA-001: the signed-in live run with that admin, an owner and a driver. It also closes AX-DEP-007.
 
 There is no `READY` task. Do not start new features to fill the gap.
 
@@ -36,8 +32,8 @@ Exact decisions are in the blocked records of [TASK.md](../TASK.md). Besides the
 ## Good to know
 
 - PayMongo has never been called. Its answers in the tests are written from its documentation.
-- Database requests to Supabase from hosted sessions timed out three times on 2026-12-23, although the project reports itself healthy.
-- Hosted sessions cannot delete branches (HTTP 403) or open `*.pages.dev`.
+- The first database requests to Supabase can time out. On 2026-12-23 they worked after a few calls to its public REST address.
+- Hosted sessions cannot delete branches (HTTP 403). They can open the test site and Worker since 2026-12-23. For Node scripts set `NODE_USE_ENV_PROXY=1`.
 - Setup: `npm ci --no-audit --no-fund`, then the commands in [CLAUDE.md](../CLAUDE.md). A preview server left running on port 4173 makes browser tests check an old build.
 
 **Uncommitted work:** none.

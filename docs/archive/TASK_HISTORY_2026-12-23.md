@@ -358,3 +358,19 @@ The work was done by Claude sessions. The maintainer approved the merges; no ind
 | `fix/payment-recovery` | PR #15 | Review |
 
 **Issue #3** (owner and operator API on Cloudflare): built and tested, merged. Its live and physical checks are AX-QA-001, AX-SEC-002 and AX-OCPP-002. The maintainer can close it or keep it open until those pass.
+
+### AX-DB-001 — Apply migrations 0025–0030 to the live test project
+
+- **Status:** DONE, 2026-12-23, approved by the maintainer
+- **Before:** the live schema equalled repository migrations 0001–0024 on all nine kinds. There were no sessions or payments.
+- **Backup:** partial. The station, charger, connector, profile and settings rows were copied outside the repository; the login account and
+  secret hashes were only checksummed. The full tool (AX-OPS-007) needs the database password, which the session did not have.
+- **Evidence:** six migrations applied in order without an error. The schema equals the repository on all ten kinds. Checksums of the login,
+  profile, station, charger, connector and credential rows are unchanged. No gateway is enabled; `payouts_enabled` is false.
+
+### AX-DEP-004 — Decide test Worker environment and redeploy
+
+- **Status:** DONE, 2026-12-23. The maintainer chose `test` mode and approved the deploy
+- **Evidence:** version `f1791cdc-3125-4035-bc45-e25b1e4f3a5d` from `ac468a0`; `verify-worker-routes.mts` 71 passed, 0 failed.
+- **Rollback:** version `cb512eec-0141-4dee-b693-c55297e7e0c5` (12). Version 12 was not tested with migrations 0025–0030.
+- **Differs from `wrangler deploy`:** the five-minute schedule is not set, because both jobs are off.

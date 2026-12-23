@@ -12,40 +12,40 @@ A task without a named owner belongs to the next session, or to the maintainer w
 | ID | Title | Priority | Risk | Status | Depends on, or blocked by |
 |---|---|---|---|---|---|
 | AX-OPS-003 | SDLC and governance cleanup | P1 | DOCS | DONE | Merged in PR #4, `4609ea0` |
-| AX-SEC-004 | Fix high and critical dependency advisories | P0 | SECURITY | DONE | Merged in PR #5, `096d845`; not deployed |
-| AX-PAY-004 | PayMongo adapter, delayed refunds and missed-webhook recovery | P0 | PAYMENT | DONE | Merged in PR #6, `c0ae68d`; not deployed |
-| AX-PAY-005 | Commission, owner ledger and manual payouts | P1 | PAYMENT | DONE | Merged in PR #7, `434a310`; not deployed |
-| AX-PAY-006 | Return payments that arrive after a failure | P0 | PAYMENT | DONE | Merged in PR #11, `3a4d7bb`; not deployed |
+| AX-SEC-004 | Fix high and critical dependency advisories | P0 | SECURITY | DONE | Merged in PR #5, `096d845`; on the test systems since 2026-12-23 |
+| AX-PAY-004 | PayMongo adapter, delayed refunds and missed-webhook recovery | P0 | PAYMENT | DONE | Merged in PR #6, `c0ae68d`; on the test systems since 2026-12-23 |
+| AX-PAY-005 | Commission, owner ledger and manual payouts | P1 | PAYMENT | DONE | Merged in PR #7, `434a310`; on the test systems since 2026-12-23 |
+| AX-PAY-006 | Return payments that arrive after a failure | P0 | PAYMENT | DONE | Merged in PR #11, `3a4d7bb`; on the test systems since 2026-12-23 |
 | AX-OPS-008 | Repository and SDLC reconciliation | P1 | DOCS | DONE | Merged in PR #16, `1818283` |
-| AX-PAY-007 | Recover payments, refunds and starts that get stuck | P0 | PAYMENT | DONE | Merged in PR #15, `6870b88`; not deployed |
-| AX-QA-002 | Accessibility and tablet interaction check | P1 | UI | DONE | Merged in PR #9, `0b411b0`; not deployed |
+| AX-PAY-007 | Recover payments, refunds and starts that get stuck | P0 | PAYMENT | DONE | Merged in PR #15, `6870b88`; on the test systems since 2026-12-23 |
+| AX-QA-002 | Accessibility and tablet interaction check | P1 | UI | DONE | Merged in PR #9, `0b411b0`; on the test systems since 2026-12-23 |
 | AX-QA-003 | Screen-reader check by a person | P1 | UI | BLOCKED | A person with a phone or computer that has a screen reader |
-| AX-DEP-004 | Decide test Worker environment and redeploy | P0 | DEPLOY | BLOCKED | Maintainer: choose `test` or `production` mode, approve deploy |
-| AX-DB-001 | Apply migrations 0025–0030 to the live test project | P0 | DATA | BLOCKED | Maintainer approval |
-| AX-DEP-007 | Connect the website to the backend | P0 | DEPLOY | BLOCKED | AX-DB-001, AX-DEP-004; maintainer approval |
+| AX-DEP-004 | Decide test Worker environment and redeploy | P0 | DEPLOY | DONE | Deployed 2026-12-23 in `test` mode, 71/71 routes |
+| AX-DB-001 | Apply migrations 0025–0030 to the live test project | P0 | DATA | DONE | Applied 2026-12-23, schema equals the repository |
+| AX-DEP-007 | Connect the website to the backend | P0 | DEPLOY | BLOCKED | Connected 2026-12-23. Sign-in with a real account waits for AX-OPS-002 |
 | AX-OPS-002 | Create first live admin and approved owner | P0 | SECURITY | BLOCKED | Maintainer: sign up, approve role promotion |
 | AX-SEC-003 | Turn on leaked-password protection | P1 | SECURITY | BLOCKED | Maintainer: Supabase Auth setting |
 | AX-DEP-005 | Branch migration and protection | P1 | DEPLOY | BLOCKED | Maintainer decisions listed in the record |
-| AX-QA-001 | Signed-in live run and real Realtime check | P0 | SECURITY | BLOCKED | AX-OPS-002, AX-DEP-004 |
+| AX-QA-001 | Signed-in live run and real Realtime check | P0 | SECURITY | BLOCKED | AX-OPS-002 |
 | AX-SEC-002 | Role and RLS negative tests on the live project | P0 | SECURITY | BLOCKED | AX-OPS-002 |
 | AX-OCPP-002 | Physical OCPP 1.6J charger pilot | P0 | OCPP | BLOCKED | Hardware, AX-OPS-002, AX-QA-001 |
 | AX-PAY-001 | Real payment gateway | P0 | PAYMENT | BLOCKED | Maintainer: choose provider, merchant account, credentials |
 | AX-GO-003 | DOE external station layer | P2 | DATA | BLOCKED | DOE data file and written reuse permission |
 | AX-OPS-005 | Turn on email notifications | P2 | DEPLOY | BLOCKED | Sender domain, provider key, approval |
 | AX-OPS-006 | Legal, tax and privacy review | P1 | DOCS | BLOCKED | Philippine lawyer and accountant |
-| AX-SEC-001 | Production configuration and origin review | P0 | SECURITY | BACKLOG | AX-DEP-004 |
+| AX-SEC-001 | Production configuration and origin review | P0 | SECURITY | BACKLOG | — |
 | AX-SEC-005 | Dependency and code scanning in CI | P1 | SECURITY | DONE | Merged in PR #10, `71db052` |
 | AX-OPS-007 | Backup and restore tools, rehearsed locally | P0 | DEPLOY | DONE | Merged in PR #12, `813dd8f` |
 | AX-OPS-004 | Live backup, monitoring, on-call, rollback rehearsal | P0 | DEPLOY | BLOCKED | Maintainer: person, storage place, approval |
 | AX-DB-002 | Separate production database, with hardened grants | P0 | DATA | BACKLOG | Maintainer: project and cost |
 | AX-DEP-006 | Production Worker and Pages release | P0 | DEPLOY | BACKLOG | AX-DB-002, AX-DEP-005, AX-SEC-001, AX-OPS-004 |
-| AX-GO-001 | Compare Go screens with the visual references | P2 | UI | DONE | Merged in PR #14, `1a6c3df`; not deployed |
+| AX-GO-001 | Compare Go screens with the visual references | P2 | UI | DONE | Merged in PR #14, `1a6c3df`; on the test systems since 2026-12-23 |
 | AX-GO-002 | Choose production map tile and place-search provider | P1 | UI | BACKLOG | Maintainer: provider and cost |
-| AX-NET-001 | Structured opening-hours editor | P3 | UI | DONE | Merged in PR #14, `1a6c3df`; not deployed |
-| AX-CTL-001 | OCPP message log and unregistered chargers on the Worker | P2 | OCPP | DONE | Merged in PR #13, `4d1f4b7`; not deployed |
+| AX-NET-001 | Structured opening-hours editor | P3 | UI | DONE | Merged in PR #14, `1a6c3df`; on the test systems since 2026-12-23 |
+| AX-CTL-001 | OCPP message log and unregistered chargers on the Worker | P2 | OCPP | DONE | Merged in PR #13, `4d1f4b7`; on the test systems since 2026-12-23 |
 | AX-OCPP-003 | OCPP 2.0.1 on the Worker | P2 | OCPP | BACKLOG | AX-OCPP-002 |
 | AX-OCPP-004 | External test-suite run for OCPP 2.0.1 on Node | P2 | OCPP | BACKLOG | AX-OCPP-003: test the 2.0.1 code that will be released. Also needs 2.0.1 test triggers, which do not exist |
-| AX-QA-004 | Load and Cloudflare quota measurement | P1 | OCPP | BACKLOG | AX-DEP-004 |
+| AX-QA-004 | Load and Cloudflare quota measurement | P1 | OCPP | BACKLOG | — |
 | AX-PAY-002 | Stored-value wallet | P3 | PAYMENT | DEFERRED | Legal decision: [wallet scope](docs/payments/WALLET_SCOPE_AND_LEDGER_GATE.md) |
 | AX-PAY-003 | Loyalty points | P3 | PAYMENT | DEFERRED | Would add a second discount path beside vouchers |
 | AX-DEP-001 | Render demo service and live smoke test | P3 | DEPLOY | DEFERRED | Cloudflare is the target (ADR-005) |
@@ -74,30 +74,17 @@ These get the full template record when the blocker is removed.
 - **Needs from the maintainer:** the person to call, a place outside Supabase to keep backups, approval to read live data for the first backup, and approval to deploy for the Worker rollback rehearsal.
 - **Acceptance criteria:** one live backup restored into a new project, with the time noted; `/health` watched by an uptime service that reaches that person; one Worker rollback done on the test Worker.
 
-### AX-DEP-004 — Decide test Worker environment and redeploy
-
-- **Status:** BLOCKED
-- **Decision needed:** the repository sets `ENVIRONMENT=test`, which turns the `/test` and `/sim` consoles on for `CF-TEST-*` chargers. The live v12 runs as `production`, console off. Say which one is wanted, then approve the deploy.
-- **Acceptance criteria:** live variables equal the repository; `scripts/verify-worker-routes.mts` all PASS; rollback version noted.
-- **Details:** [live state](docs/deployment/LIVE_STATE_VERIFICATION.md) sections 2 and 3.
-
-### AX-DB-001 — Apply migrations 0025–0030 to the live test project
-
-- **Status:** BLOCKED
-- **Decision needed:** approval. All are merged. In order, and before the new Worker is deployed:
-  0025 reporting function; 0026 delayed refunds; 0027 commission, ledger, payouts; 0028 late payments; 0029 unregistered chargers; 0030 payment recovery. Each header has its rollback. Take a backup first (AX-OPS-007).
-- **Acceptance criteria:** applied; schema fingerprint equals the repository on all kinds; the project answers (on 2026-12-23 Supabase reported it healthy and Auth answered, but all three database requests from this session timed out; check in the Supabase dashboard first).
-
 ### AX-DEP-007 — Connect the website to the backend
 
 - **Status:** BLOCKED
 - **Why:** reported by the maintainer on 2026-12-23 as "the site is not working". Checked the same day: the GitHub Pages site loads, but it is a
   browse-only build of 2026-12-17 without a backend address, so it says "Service: unreachable (preview mode)" and cannot charge.
   `achargex.pages.dev` has never had a production deployment. The current code is only on the Cloudflare branch preview, also without a backend address.
-- **Needs from the maintainer:** AX-DB-001 and AX-DEP-004 first, because the new Worker needs the migrations. Then approval to set these *preview*
-  variables on the Cloudflare Pages project and rebuild: `VITE_CHARGING_API_URL` (test Worker), `VITE_OWNER_API_ON_WORKER`,
-  `VITE_CONTROL_API_ON_WORKER`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`. All are public values.
-- **Acceptance criteria:** the integration-branch preview shows live stations and lets a test account sign in; its address is in the Worker's allowed origins; DEMO labels stay.
+- **Done 2026-12-23:** preview variables set and `ac468a0` rebuilt. `https://migration-cloudflare.achargex.pages.dev` loads, a guest gets
+  stations and settings from the Worker (both 200), and a wrong password is refused by Supabase. Production variables unchanged.
+- **Needs from the maintainer:** a real sign-in (AX-OPS-002). In Supabase, Authentication, URL Configuration, allow
+  `https://migration-cloudflare.achargex.pages.dev/**`; otherwise links in sign-up and password emails may open another address.
+- **Acceptance criteria:** the preview shows an approved live station (none exists yet) and lets a test account sign in; DEMO labels stay.
 - **Later:** the public address is a separate decision: GitHub Pages from `main` (AX-DEP-005) or Cloudflare production (AX-DEP-006).
 
 ### AX-OPS-002 — Create first live admin and approved owner
@@ -142,7 +129,7 @@ These IDs are closed and must not be reused. "Done" means the criteria were met 
 
 | ID | Was | Outcome |
 |---|---|---|
-| AX-CF-001 | Cloudflare migration | Built. Open parts: AX-DEP-004, AX-DB-001, AX-OPS-002, AX-QA-001, AX-OCPP-002, AX-OCPP-003 |
+| AX-CF-001 | Cloudflare migration | Built. Open parts: AX-OPS-002, AX-QA-001, AX-OCPP-002, AX-OCPP-003 |
 | AX-ENG-001 | Engineering controls, dual hosting | Done, merged in PR #1. The Vercel check moved to AX-DEP-002 |
 | AX-DEMO-001 | Safe public demo | Done locally. The live check moved to AX-DEP-001 |
 | AX-HOST-001 | Testing from GitHub | Done; GitHub Pages is live |

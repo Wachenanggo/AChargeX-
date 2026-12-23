@@ -37,8 +37,8 @@ No version has been released or tagged. Everything below is on `migration/cloudf
 - One development process, task list and project status; replaced documents archived (AX-OPS-003).
 
 ### Database
-- Migrations 0002–0025. The live test project had 0001–0024 on 2026-12-19; 0025 awaits approval (AX-DB-001).
-- Migrations 0026 (AX-PAY-004), 0027 (AX-PAY-005), 0028 (AX-PAY-006), 0029 (AX-CTL-001) and 0030 (AX-PAY-007), not live.
+- Migrations 0002–0030. All are on the live test project since 2026-12-23 (AX-DB-001).
+- Newest: 0026 (AX-PAY-004), 0027 (AX-PAY-005), 0028 (AX-PAY-006), 0029 (AX-CTL-001) and 0030 (AX-PAY-007).
 
 ## Before the migration branch (to 2026-12-17)
 
