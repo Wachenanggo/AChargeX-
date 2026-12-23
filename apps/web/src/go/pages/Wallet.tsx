@@ -8,6 +8,7 @@ import { useLive, useRefreshOn } from '../../lib/live';
 import { useAuth } from '../../auth/AuthProvider';
 import { useGo } from '../data';
 import { Page } from '../GoLayout';
+import { RefundClaims } from '../RefundClaims';
 import { dateTime, formatPhp } from '../../lib/format';
 
 const STATE: Record<PaymentState, { label: string; tone: 'available' | 'busy' | 'offline' | 'reserved' | 'fault' }> = {
@@ -45,6 +46,7 @@ export default function Wallet() {
     <Page wide>
       <h1 className="pt-6 text-[26px] font-extrabold tracking-[-0.6px] lg:pt-8">Wallet</h1>
       <p className="mt-1 text-[14px] text-ax-muted">Payment methods, holds and receipts.</p>
+      <RefundClaims />
 
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] lg:gap-8">
         <section className="mt-5">

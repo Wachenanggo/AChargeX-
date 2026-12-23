@@ -10,6 +10,7 @@
  *   POST /api/sessions               { connectorId, limitPhp, provider, idempotencyKey }
  *   POST /api/sessions/:id/stop
  *   GET  /api/payments               the signed-in customer's payments
+ *   GET  /api/refund-claims          refunds waiting for this customer to say where the money goes (0026)
  *   GET/POST /api/reservations, POST /api/reservations/:id/cancel   (reservations.ts, 0015)
  *
  * Payments (migration 0012): 'demo' starts at once. Gateway methods (gcash, maya, card, qrph)
@@ -421,6 +422,10 @@ async function route(request: Request, env: Env, path: string): Promise<unknown>
     const c = requireCaller(request);
     const rows = (await rest(env, `payment_transactions?user_id=eq.${c.userId}&order=created_at.desc&limit=100`, { jwt: c.jwt })) as Json[];
     return rows.map(mapPayment);
+  }
+  if (path === '/api/refund-claims' && m === 'GET') {
+    const c = requireCaller(request);
+    return rest(env, 'rpc/cf_refund_claims', { jwt: c.jwt, method: 'POST', body: { p_token: env.OCPP_LOOKUP_TOKEN } });
   }
   throw new ApiError(404, 'Not found.', 'not_found');
 }

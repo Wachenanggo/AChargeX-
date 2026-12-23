@@ -211,6 +211,8 @@ describe('sandbox checkout page', () => {
 
 describe('payment jobs', () => {
   it('sweep, settle through the adapter, report a missing adapter as a failure, run refunds', async () => {
+    sb('POST', '/rest/v1/rpc/ocpp_worker_gateway_checks', []);
+    sb('POST', '/rest/v1/rpc/ocpp_worker_refunds_pending', []);
     sb('POST', '/rest/v1/rpc/ocpp_worker_payment_sweep', { cancelled: 1, failed: 0 }, { body: withToken });
     sb('POST', '/rest/v1/rpc/ocpp_worker_card_sweep', { expired: 0 }, { body: withToken });
     sb('POST', '/rest/v1/rpc/ocpp_worker_reservation_sweep', { expired: 0, cancelled: 0 }, { body: withToken });
@@ -227,6 +229,8 @@ describe('payment jobs', () => {
   });
 
   it('the scheduled() handler runs the jobs; with PAYMENT_JOBS off it does nothing', async () => {
+    sb('POST', '/rest/v1/rpc/ocpp_worker_gateway_checks', []);
+    sb('POST', '/rest/v1/rpc/ocpp_worker_refunds_pending', []);
     sb('POST', '/rest/v1/rpc/ocpp_worker_payment_sweep', { cancelled: 0, failed: 0 });
     sb('POST', '/rest/v1/rpc/ocpp_worker_settlements_due', []);
     sb('POST', '/rest/v1/rpc/ocpp_worker_refunds_due', []);
@@ -237,7 +241,81 @@ describe('payment jobs', () => {
   });
 });
 
+/** Only the lists named in `due` hold rows; every other job list is empty. */
+function jobQueues(due: Record<string, unknown[]>) {
+  for (const fn of ['payment_sweep', 'card_sweep', 'reservation_sweep']) sb('POST', `/rest/v1/rpc/ocpp_worker_${fn}`, {});
+  for (const fn of ['gateway_checks', 'settlements_due', 'refunds_due', 'refunds_pending']) sb('POST', `/rest/v1/rpc/ocpp_worker_${fn}`, due[fn] ?? [], { body: withToken });
+}
+const pmEnv = { ...env, PAYMONGO_SECRET_KEY: 'sk_test_unit_only', PAYMONGO_WEBHOOK_SECRET: 'whsk_unit_only' };
+const pm = (method: string, path: string, status: number, reply: unknown) =>
+  fetchMock.get('https://api.paymongo.com').intercept({ method, path: `/v1${path}` }).reply(status, JSON.stringify(reply), { headers: { 'content-type': 'application/json' } });
+const pmSession = (id: string, amount?: number) => ({ data: { id, attributes: { status: 'active', payments: amount ? [{ id: 'pay_job1', attributes: { amount, currency: 'PHP', status: 'paid', fee: 134 } }] : [] } } });
+
+describe('payment jobs with a gateway that answers later (PayMongo, mocked)', () => {
+  it('a paid checkout whose webhook was lost starts the charger', async () => {
+    const id = 'CP-PAY-LOOKUP';
+    mirrorOk(id);
+    const c = await connect(id);
+    jobQueues({ gateway_checks: [{ paymentId: PAYMENT, gateway: 'paymongo_test', providerRef: 'cs_job1', open: true, overdue: false }] });
+    pm('GET', '/checkout_sessions/cs_job1', 200, pmSession('cs_job1', 10_000));
+    sb('POST', '/rest/v1/rpc/ocpp_worker_payment_event', { result: 'start', action: 'start', identity: id, ocppConnectorId: 1, idTag: 'AXLOOKUP01', sessionId: SESSION }, {
+      body: (b) => b.p_gateway === 'paymongo_test' && b.p_event_id === 'lookup:pay_job1' && b.p_type === 'paid' && b.p_amount === '100.00' && b.p_currency === 'PHP',
+    });
+    expect(await runPaymentJobs(pmEnv)).toMatchObject({ recovered: 1, closed: 0, errors: [] });
+    const f = await c.next();
+    expect([f[2], f[3]]).toEqual(['RemoteStartTransaction', { connectorId: 1, idTag: 'AXLOOKUP01' }]);
+    c.ws.send(JSON.stringify([3, f[1], { status: 'Accepted' }]));
+    c.ws.close(1000);
+    await settle();
+  });
+
+  it('an overdue unpaid checkout is closed at the gateway first; if it cannot be closed, nothing is recorded', async () => {
+    const overdue = (ref: string) => ({ gateway_checks: [{ paymentId: PAYMENT, gateway: 'paymongo_test', providerRef: ref, open: true, overdue: true }] });
+    jobQueues(overdue('cs_job2'));
+    pm('GET', '/checkout_sessions/cs_job2', 200, pmSession('cs_job2'));
+    pm('POST', '/checkout_sessions/cs_job2/expire', 200, pmSession('cs_job2'));
+    sb('POST', '/rest/v1/rpc/ocpp_worker_payment_event', { result: 'failed' }, { body: (b) => b.p_type === 'expired' && b.p_event_id === 'expired:cs_job2' });
+    expect(await runPaymentJobs(pmEnv)).toMatchObject({ closed: 1, errors: [] });
+    jobQueues(overdue('cs_job3'));
+    pm('GET', '/checkout_sessions/cs_job3', 200, pmSession('cs_job3'));
+    pm('POST', '/checkout_sessions/cs_job3/expire', 400, { errors: [{ code: 'ongoing_payment' }] });
+    expect(await runPaymentJobs(pmEnv)).toMatchObject({ closed: 0, recovered: 0, errors: [] });
+  });
+
+  it('a finished payment gets its fee; a gateway outage is reported, not guessed', async () => {
+    jobQueues({ gateway_checks: [{ paymentId: PAYMENT, gateway: 'paymongo_test', providerRef: 'cs_job4', open: false, overdue: false }, { paymentId: PAYMENT, gateway: 'paymongo_test', providerRef: 'cs_job5', open: true, overdue: true }] });
+    pm('GET', '/checkout_sessions/cs_job4', 200, pmSession('cs_job4', 10_000));
+    pm('GET', '/checkout_sessions/cs_job5', 500, {});
+    sb('POST', '/rest/v1/rpc/ocpp_worker_gateway_report', { ok: true }, { body: (b) => b.p_payment_id === PAYMENT && b.p_paid === '100.00' && b.p_fee === '1.34' });
+    expect(await runPaymentJobs(pmEnv)).toMatchObject({ recovered: 0, closed: 0, errors: ['lookup paymongo_test: PayMongoError'] });
+  });
+
+  it('a refund accepted now is finished later; a refusal is final', async () => {
+    const due = (refundId: string, ref: string) => ({ refundId, gateway: 'paymongo_test', providerRef: ref, amount: '60.00', kind: 'unused_prepayment', idempotencyKey: `k-${refundId}` });
+    jobQueues({ refunds_due: [due('r-a', 'cs_job6'), due('r-b', 'cs_job7')], refunds_pending: [{ refundId: 'r-c', gateway: 'paymongo_test', refundRef: 'ref_c' }, { refundId: 'r-d', gateway: 'paymongo_test', refundRef: 'ref_d' }] });
+    pm('GET', '/checkout_sessions/cs_job6', 200, pmSession('cs_job6', 10_000));
+    pm('POST', '/refunds', 200, { data: { id: 'ref_a', attributes: { status: 'processing', transfer_link: 'https://pay.test/claim/a' } } });
+    sb('POST', '/rest/v1/rpc/ocpp_worker_refund_accepted', { ok: true }, { body: (b) => b.p_refund_id === 'r-a' && b.p_provider_ref === 'ref_a' && b.p_claim_url === 'https://pay.test/claim/a' && Date.parse(String(b.p_claim_expires_at)) > Date.now() });
+    pm('GET', '/checkout_sessions/cs_job7', 200, pmSession('cs_job7', 10_000));
+    pm('POST', '/refunds', 400, { errors: [{ code: 'payment_not_refundable' }] });
+    sb('POST', '/rest/v1/rpc/ocpp_worker_refund_final', { ok: true }, { body: (b) => b.p_refund_id === 'r-b' && b.p_ok === false && b.p_error === 'PayMongo HTTP 400 payment_not_refundable' });
+    pm('GET', '/refunds/ref_c', 200, { data: { id: 'ref_c', attributes: { status: 'succeeded' } } });
+    sb('POST', '/rest/v1/rpc/ocpp_worker_refund_final', { ok: true }, { body: (b) => b.p_refund_id === 'r-c' && b.p_ok === true });
+    pm('GET', '/refunds/ref_d', 200, { data: { id: 'ref_d', attributes: { status: 'failed' } } });
+    sb('POST', '/rest/v1/rpc/ocpp_worker_refund_final', { ok: true }, { body: (b) => b.p_refund_id === 'r-d' && b.p_ok === false });
+    expect(await runPaymentJobs(pmEnv)).toMatchObject({ refundPending: 1, refunded: 1, refundFailed: 2, errors: [] });
+  });
+});
+
 describe('admin refund route', () => {
+  it('re-issue needs a reason and passes the confirmation through', async () => {
+    const path = `/api/control/refunds/${PAYMENT}/retry`;
+    expect((await api(path, { method: 'POST', body: { reason: '' } })).status).toBe(400);
+    sb('POST', '/rest/v1/rpc/cf_admin_refund_retry', { state: 'requested' }, { headers: asUser, body: (b) => withToken(b) && b.p_refund_id === PAYMENT && b.p_reason === 'Not claimed' && b.p_checked === false });
+    expect((await api(path, { method: 'POST', body: { reason: ' Not claimed ', checked: 'yes' } })).status).toBe(200);
+  });
+
+
   it('validates before the database and passes the admin token and key through', async () => {
     const path = `/api/control/payments/${PAYMENT}/refund`;
     for (const body of [{ amount: 0, reason: 'x', idempotencyKey: 'rk_000001' }, { amount: 5, reason: '', idempotencyKey: 'rk_000001' }, { amount: 5, reason: 'Duplicate charge', idempotencyKey: 'x' }]) {

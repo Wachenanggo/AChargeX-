@@ -261,6 +261,20 @@ export interface PaymentRefund {
   reason?: string;
   error?: string;
   createdAt: string;
+  /** Admin view: the customer must claim it by then (the link itself is only ever sent to the customer). */
+  claimExpiresAt?: string;
+  /** Admin view: the gateway itself refused it, so it is safe to send again. */
+  gatewayFailed?: boolean;
+}
+
+/** A refund the signed-in customer must claim at the gateway (Cloudflare backend, migration 0026). */
+export interface RefundClaim {
+  refundId: string;
+  sessionId?: string | null;
+  amount: number;
+  url: string;
+  expiresAt: string;
+  isDemo: boolean;
 }
 
 export interface PaymentMethod {

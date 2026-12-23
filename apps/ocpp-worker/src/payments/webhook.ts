@@ -13,7 +13,7 @@
  */
 import type { Env } from '../env';
 import { registryRpc, registryStartFailed } from '../registry';
-import { fromCentavos } from './gateway';
+import { type GatewayEvent, fromCentavos } from './gateway';
 import { gatewayAdapter } from './index';
 import { sendReserveNow } from '../reservations';
 
@@ -40,6 +40,20 @@ export async function paymentWebhook(request: Request, env: Env, gateway: string
   const event = await adapter.verifyWebhook(raw, request.headers);
   if (!event) return reply(401, { error: 'Invalid signature.' });
 
+  // Verified, but nothing we act on: accept it, or the gateway keeps retrying and may switch the endpoint off.
+  if (event.type === 'other') return reply(200, { received: true, result: 'ignored' });
+
+  const r = await applyPaymentEvent(env, gateway, event);
+  if (r === 'not_recorded') return reply(503, { error: 'Not recorded; retry.' });
+  if (r === 'unknown_payment') return reply(409, { error: 'Unknown payment reference; retry later.' });
+  return reply(200, { received: true, result: r });
+}
+
+/**
+ * Records a trusted gateway event (verified webhook, or the gateway's own answer to a lookup) and does what the
+ * database asks: start the charger or send the reservation. Returns the result, or 'not_recorded'.
+ */
+export async function applyPaymentEvent(env: Env, gateway: string, event: GatewayEvent): Promise<string> {
   const r = await registryRpc(env, 'ocpp_worker_payment_event', {
     p_gateway: gateway,
     p_event_id: event.eventId,
@@ -49,12 +63,10 @@ export async function paymentWebhook(request: Request, env: Env, gateway: string
     p_currency: event.currency,
   });
   if (!r.ok) {
-    console.error(`[payments] webhook for ${gateway} not recorded: ${r.detail}`);
-    return reply(503, { error: 'Not recorded; retry.' });
+    console.error(`[payments] event for ${gateway} not recorded: ${r.detail}`);
+    return 'not_recorded';
   }
   const result = String(r.result.result ?? '');
-  if (result === 'unknown_payment') return reply(409, { error: 'Unknown payment reference; retry later.' });
-
   if (r.result.action === 'start') {
     const identity = String(r.result.identity);
     const sessionId = String(r.result.sessionId);
@@ -67,13 +79,13 @@ export async function paymentWebhook(request: Request, env: Env, gateway: string
     if (!sent.ok) {
       const f = await registryStartFailed(env, identity, sessionId, sent.detail ?? 'Start not sent');
       if (!f.ok) console.error(`[payments] start_failed for ${identity} failed: ${f.detail}`);
-      return reply(200, { received: true, result: 'start_failed' });
+      return 'start_failed';
     }
   }
   if (r.result.action === 'reserve') {
     // Reservation fee paid (0015): the charger's DO sends ReserveNow; if it cannot, the reservation fails and the fee is released.
     const sent = await sendReserveNow(env, r.result);
-    if (!sent) return reply(200, { received: true, result: 'reserve_failed' });
+    if (!sent) return 'reserve_failed';
   }
-  return reply(200, { received: true, result });
+  return result;
 }

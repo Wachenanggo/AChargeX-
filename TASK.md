@@ -12,6 +12,7 @@ Evidence before 2026-12-23 is in the [task history](docs/archive/TASK_HISTORY_20
 |---|---|---|---|---|---|
 | AX-OPS-003 | SDLC and governance cleanup | P1 | DOCS | IN_REVIEW | Maintainer review of the PR |
 | AX-SEC-004 | Fix high and critical dependency advisories | P0 | SECURITY | IN_REVIEW | Maintainer review of the PR |
+| AX-PAY-004 | PayMongo adapter, delayed refunds and missed-webhook recovery | P0 | PAYMENT | IN_REVIEW | Maintainer review of the PR |
 | AX-QA-002 | Accessibility and tablet interaction check | P1 | UI | READY | — |
 | AX-DEP-004 | Decide test Worker environment and redeploy | P0 | DEPLOY | BLOCKED | Maintainer: choose `test` or `production` mode, approve deploy |
 | AX-DB-001 | Apply migration 0025 to the live test project | P0 | DATA | BLOCKED | Maintainer approval |
@@ -21,7 +22,7 @@ Evidence before 2026-12-23 is in the [task history](docs/archive/TASK_HISTORY_20
 | AX-QA-001 | Signed-in live run and real Realtime check | P0 | SECURITY | BLOCKED | AX-OPS-002, AX-DEP-004 |
 | AX-SEC-002 | Role and RLS negative tests on the live project | P0 | SECURITY | BLOCKED | AX-OPS-002 |
 | AX-OCPP-002 | Physical OCPP 1.6J charger pilot | P0 | OCPP | BLOCKED | Hardware, AX-OPS-002, AX-QA-001 |
-| AX-PAY-001 | Real payment gateway | P0 | PAYMENT | BLOCKED | Maintainer: choose provider, merchant account, credentials |
+| AX-PAY-001 | Real payment gateway | P0 | PAYMENT | BLOCKED | AX-PAY-004; maintainer: choose provider, merchant account, credentials |
 | AX-GO-003 | DOE external station layer | P2 | DATA | BLOCKED | DOE data file and written reuse permission |
 | AX-OPS-005 | Turn on email notifications | P2 | DEPLOY | BLOCKED | Sender domain, provider key, approval |
 | AX-OPS-006 | Legal, tax and privacy review | P1 | DOCS | BLOCKED | Philippine lawyer and accountant |
@@ -175,6 +176,26 @@ These get the full template record when the blocker is removed.
 - **Status:** BLOCKED
 - **Needs:** provider choice, merchant approval, credentials, and the legal answers in AX-OPS-006.
 - **Acceptance criteria:** adapter passes the [gateway contract](docs/payments/GATEWAY_ADAPTERS.md); provider sandbox run passes; **`allow_demo_on_live` is set back to `false`** before any real money; security gate S4 met.
+
+### AX-PAY-004 — PayMongo adapter, delayed refunds and missed-webhook recovery
+
+- **Status:** IN_REVIEW
+- **Module:** Worker payments, Go (Wallet, receipt), Control (payments)
+- **Priority:** P0 · **Risk:** PAYMENT, DATA, SECURITY
+- **Business requirement:** customers pay by QR Ph, GCash, Maya or card, and get unused money back.
+- **Technical design:** one adapter behind the existing gateway interface, using hosted Checkout. The existing payment job and
+  database functions are extended, not duplicated. See [PAYMONGO_ADAPTER.md](docs/payments/PAYMONGO_ADAPTER.md).
+- **Acceptance criteria:**
+  - [x] The adapter passes the gateway contract, with test and live keys kept apart.
+  - [x] A paid checkout whose webhook was lost still starts charging.
+  - [x] An accepted refund is never sent twice; only the paying customer can see its claim link.
+  - [x] An admin can send a failed refund again, safely.
+  - [ ] A PayMongo test-mode run confirms the listed assumptions (needs an account: AX-PAY-001).
+- **Database migration impact:** 0026, additive; no gateway is enabled. Apply it before deploying this Worker.
+- **Deployment impact:** none until approved. Two new optional Worker secrets.
+- **Rollback:** disable the gateway; redeploy the previous Worker. Details are in the migration header.
+- **Evidence (local, 2026-12-23):** typecheck and build OK; `npm test` 96/96; Worker 91 + 126 + 10; SQL 607 checks, 0 failed.
+  All PayMongo answers were mocked.
 
 ## Legacy IDs
 

@@ -11,6 +11,7 @@
  *   GET  /api/control/sessions
  *   GET  /api/control/payments                      (admin) with refunds and the refundable amount
  *   POST /api/control/payments/:id/refund           (admin) { amount, reason, idempotencyKey } (0012)
+ *   POST /api/control/refunds/:id/retry             (admin) { reason, checked } re-issue a failed refund (0026)
  *   POST /api/control/id-tags/block                 (admin) { tag, blocked, reason } (0014)
  *   GET  /api/control/account-deletions             (admin) open deletion requests (0018)
  *   POST /api/control/account-deletions/:id/complete (admin) remove personal data, keep financial records
@@ -220,6 +221,13 @@ export async function operatorRoute(request: Request, env: Env, path: string): P
     if (reason.length < 3) throw new ApiError(400, 'A reason is required.', 'invalid');
     if (!/^[A-Za-z0-9_-]{8,64}$/.test(key)) throw new ApiError(400, 'idempotencyKey is required.', 'invalid');
     return rpc(env, 'cf_admin_refund', caller, { p_payment_id: p[1], p_amount: amount, p_reason: reason, p_idempotency_key: key });
+  }
+  if ((p = path.match(/^\/api\/control\/refunds\/([^/]+)\/retry$/)) && m === 'POST') {
+    if (!UUID.test(p[1])) throw new ApiError(404, 'Refund not found.', 'not_found');
+    const b = await readBody(request);
+    const reason = typeof b.reason === 'string' ? b.reason.trim().slice(0, 200) : '';
+    if (reason.length < 3) throw new ApiError(400, 'A reason is required.', 'invalid');
+    return rpc(env, 'cf_admin_refund_retry', caller, { p_refund_id: p[1], p_reason: reason, p_checked: b.checked === true });
   }
   if (path === '/api/control/id-tags/block' && m === 'POST') {
     const b = await readBody(request);

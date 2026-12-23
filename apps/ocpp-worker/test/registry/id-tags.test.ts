@@ -117,6 +117,8 @@ describe('charger side', () => {
     sb('POST', '/rest/v1/rpc/ocpp_worker_reservation_sweep', { expired: 0, cancelled: 0 }, { body: withToken });
     sb('POST', '/rest/v1/rpc/ocpp_worker_settlements_due', []);
     sb('POST', '/rest/v1/rpc/ocpp_worker_refunds_due', []);
+    sb('POST', '/rest/v1/rpc/ocpp_worker_gateway_checks', []);
+    sb('POST', '/rest/v1/rpc/ocpp_worker_refunds_pending', []);
     const report = await runPaymentJobs(env);
     expect(report.cardSweep).toEqual({ expired: 2 });
     expect(report.errors).toEqual([]);
