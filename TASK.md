@@ -11,7 +11,7 @@ Evidence before 2026-12-23 is in the [task history](docs/archive/TASK_HISTORY_20
 | ID | Title | Priority | Risk | Status | Depends on, or blocked by |
 |---|---|---|---|---|---|
 | AX-OPS-003 | SDLC and governance cleanup | P1 | DOCS | IN_REVIEW | Maintainer review of the PR |
-| AX-SEC-004 | Fix high and critical dependency advisories | P0 | SECURITY | READY | — |
+| AX-SEC-004 | Fix high and critical dependency advisories | P0 | SECURITY | IN_REVIEW | Maintainer review of the PR |
 | AX-QA-002 | Accessibility and tablet interaction check | P1 | UI | READY | — |
 | AX-DEP-004 | Decide test Worker environment and redeploy | P0 | DEPLOY | BLOCKED | Maintainer: choose `test` or `production` mode, approve deploy |
 | AX-DB-001 | Apply migration 0025 to the live test project | P0 | DATA | BLOCKED | Maintainer approval |
@@ -73,7 +73,7 @@ Evidence before 2026-12-23 is in the [task history](docs/archive/TASK_HISTORY_20
 
 ### AX-SEC-004 — Fix high and critical dependency advisories
 
-- **Status:** READY
+- **Status:** IN_REVIEW
 - **Module:** Go, Network, Control, OCPP servers, tooling
 - **Priority:** P0
 - **Risk:** SECURITY
@@ -85,15 +85,23 @@ Evidence before 2026-12-23 is in the [task history](docs/archive/TASK_HISTORY_20
   including high ones in `ws` (`apps/ocpp`) and `react-router` (`apps/web`). Update those first, within the major version if a fix exists.
   Then update the test tools (`vitest`, `@cloudflare/vitest-pool-workers`), which may need breaking upgrades. Do not use `--force` blindly.
 - **Acceptance criteria:**
-  - [ ] `npm audit --omit=dev --audit-level=high` reports none
-  - [ ] Remaining high or critical development advisories are fixed, or listed here with the reason they are not reachable
-  - [ ] All existing tests pass unchanged in meaning
+  - [x] `npm audit --omit=dev --audit-level=high` reports none
+  - [x] Remaining high or critical development advisories are fixed, or listed here with the reason they are not reachable
+  - [x] All existing tests pass unchanged in meaning
 - **Test cases:** typecheck; `npm test`; `npm run test:worker`; build; full CI, including routing in the browser E2E
 - **Security impact:** Positive; note in the PR which advisories applied to AChargeX
 - **Database migration impact:** None
 - **Deployment impact:** Takes effect at the next approved deployment
 - **Rollback:** Revert the lockfile change
-- **Evidence:** None yet
+- **Evidence:** 2026-12-23, local: `npm audit --omit=dev` finds 0. `ws` 8.23.4, `react-router-dom` 7.18.8, `vite` 6.4.6,
+  `vitest` 3.2.7, `esbuild` 0.28. Typecheck and build pass; 96 app tests and 71 + 121 + 10 Worker tests pass with no test edited.
+- **Remaining (17, development only):** none is in the web bundle, the Worker or the Node server.
+  - `tar`, `plist`, `native-run`, `rimraf`, `glob`, `minimatch` come with `@capacitor/cli` 6 and run only when a developer builds the
+    phone apps from this repository's own templates. The fix is Capacitor 9, a phone-app upgrade that needs a device build.
+  - `miniflare`, `wrangler`, `sharp`, `zod`, `ws` 8.18, `vitest`, `tinypool`, `@vitest/mocker` come with the Worker test runner.
+    They only see this repository's own tests on localhost. The fix (`@cloudflare/vitest-pool-workers` 0.23) needs vitest 4 and
+    a rewrite of the Worker test mocks. The `wrangler pages deploy` advisory needs an attacker-chosen argument; Pages builds from Git here.
+  - `workbox-build` runs at build time on this repository's own files.
 
 ### AX-QA-002 — Accessibility and tablet interaction check
 
