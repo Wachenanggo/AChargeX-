@@ -21,7 +21,7 @@ Order for an approved deployment ([ADR-005](docs/decisions/ADR-005-cloudflare-ta
 1. Complete the [release record](docs/releases/README.md) for the exact commit.
 2. **Database:** apply migrations in order, using the checklist in [live state](docs/deployment/LIVE_STATE_VERIFICATION.md) section 4. The schema fingerprint must match.
 3. **Worker:** compare live variables with `apps/ocpp-worker/wrangler.jsonc`, note the current version for rollback, then deploy.
-4. **Web:** set the public build variables in Pages and rebuild.
+4. **Web:** set the public build variables in Pages and rebuild. Without them the site is browse only (AX-DEP-007).
 5. **Verify:** `/health`, `npx tsx scripts/verify-worker-routes.mts <worker-url>`, a signed-in run, and Worker logs.
 6. **Roll back** if a check fails: earlier Worker version or feature flag off; earlier Pages deployment. Migrations are not rolled back automatically; turn flags off and apply a reviewed fix.
 

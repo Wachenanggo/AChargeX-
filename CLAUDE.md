@@ -11,7 +11,7 @@ AChargeX ("Find. Charge. Manage.") is a Philippine EV-charging platform with thr
 ## Session start
 
 1. Read this file, then `SDLC.md` (process and approval gates).
-2. Read `PROJECT_STATUS.md` (what is true now) and `SESSION_HANDOFF.md` (where work stopped).
+2. Read `PROJECT_STATUS.md` (what is true now) and `docs/SESSION_HANDOFF.md` (where work stopped).
 3. Read the task in `TASK.md`: the one the user names, else the one in progress, else the highest-priority `READY` one.
 4. Run `git status`, check the branch and latest commit, and fetch `migration/cloudflare`, the integration branch.
 5. Read the matching skill in `.claude/skills/` and the code involved. Then start.
@@ -32,7 +32,7 @@ If documents disagree with the code or a live system, trust what you can verify,
 2. Run the relevant tests and `node scripts/check-docs.mjs`.
 3. Commit and push verified work to the task branch.
 4. Update the task's status and evidence in `TASK.md`, and `PROJECT_STATUS.md` if the state of the product changed.
-5. Rewrite `SESSION_HANDOFF.md` with the exact next action. Record what happened, not what was hoped.
+5. Rewrite `docs/SESSION_HANDOFF.md` with the exact next action. Record what happened, not what was hoped.
 
 ## Repository map
 

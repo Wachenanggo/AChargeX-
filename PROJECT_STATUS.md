@@ -10,17 +10,20 @@ Evidence levels (IMPLEMENTED, TESTED, VERIFIED, ACCEPTED) are defined in [SDLC.m
 | | |
 |---|---|
 | **Release level** | 2, Preview ([levels](docs/releases/README.md)). **Not** ready for private beta, a charger pilot or production |
-| **Integration branch** | `migration/cloudflare` |
+| **Integration branch** | `migration/cloudflare` at `1a6c3df`; PRs #4 to #14 merged 2026-12-23 |
+| **Deployed** | Nothing from those PRs. Live systems still run code from 2026-12-19 or earlier |
+| **Website for users** | Browse only. No public address is connected to a backend (AX-DEP-007) |
 | **Released versions** | None |
 | **Real payments** | Off; no gateway chosen |
 | **Physical chargers** | None has ever connected |
 
 **What stops the next level (staging, then private beta):** no admin or owner account exists on the live test project
 (AX-OPS-002), the test Worker's settings differ from the repository (AX-DEP-004), nothing has been tested live while
-signed in (AX-QA-001), and there is no separate staging database. Work since 2026-12-19 is in unmerged pull requests
-(#4 to #14), so this file describes the last branch of that stack.
+signed in (AX-QA-001), and there is no separate staging database.
 
 ## Capabilities
+
+Everything below is merged. **None of it is deployed in its current form**; the live state is under Environments. Nothing is ACCEPTED.
 
 | Capability | Evidence level | Limits |
 |---|---|---|
@@ -31,7 +34,7 @@ signed in (AX-QA-001), and there is no separate staging database. Work since 202
 | OCPP 1.6J on the Worker | TESTED; boot, heartbeat and status VERIFIED | Verified with the browser test console, not a real charger. Pre-check 62/76, not a certification |
 | OCPP 2.0.1 | TESTED on Node only | Not on the Worker (AX-OCPP-003) |
 | Live updates | TESTED | Real Realtime service not exercised (AX-QA-001) |
-| Payments, refunds, reconciliation | TESTED with a sandbox gateway; PayMongo adapter TESTED against a fake | No real gateway has been called (AX-PAY-001) |
+| Payments, refunds, reconciliation | TESTED with a sandbox gateway; PayMongo adapter TESTED against a fake | No real gateway has been called (AX-PAY-001). Recovery fixes wait in PR #15 (AX-PAY-007). No independent review |
 | Commission, owner ledger, payouts | TESTED | Payouts are off; no owner has terms; needs legal review (AX-OPS-006) |
 | Stored-value wallet | Not built | Deferred (AX-PAY-002) |
 | Notifications | TESTED | Delivery is off; no email has been sent (AX-OPS-005) |
@@ -45,12 +48,12 @@ signed in (AX-QA-001), and there is no separate staging database. Work since 202
 
 | Environment | State | Checked |
 |---|---|---|
-| GitHub Pages | Online, browse only. Published from `claude/nice-meitner-26a3s1` at `a085685`, so it does **not** show the Cloudflare work | 2026-12-23 |
+| GitHub Pages | Online, browse only, no backend address. Published from `claude/nice-meitner-26a3s1` at `a085685`, so it does **not** show the Cloudflare work | 2026-12-23 |
 | Cloudflare Pages previews | On for every branch; no backend variables set | 2026-12-23 |
-| Cloudflare Pages production | Off | 2026-12-23 |
+| Cloudflare Pages production, `achargex.pages.dev` | Off; never deployed, so the address shows no site | 2026-12-23 |
 | Test Worker `achargex-ocpp` | v12, unchanged since 2026-12-19; variables differ from the repository | 2026-12-23 |
 | Production Worker | Configured in the repository, not deployed | 2026-12-23 |
-| Supabase test project | Schema equalled repository migrations 0001–0024 on 2026-12-19; 0025–0030 not applied. **Could not be reached on 2026-12-23** (two timeouts, cause unknown) | 2026-12-19 |
+| Supabase test project | Schema equalled repository migrations 0001–0024 on 2026-12-19; 0025–0030 not applied. On 2026-12-23 it reported healthy and Auth answered, but **database requests timed out three times**, cause unknown | 2026-12-23 |
 | Render | No AChargeX service | 2026-12-23 |
 
 Details: [live state verification](docs/deployment/LIVE_STATE_VERIFICATION.md).
@@ -60,7 +63,8 @@ Details: [live state verification](docs/deployment/LIVE_STATE_VERIFICATION.md).
 | Risk | Task |
 |---|---|
 | Live test project accepts DEMO (free) payments on real chargers: `allow_demo_on_live = true`. Must be reverted before real money | AX-PAY-001 |
-| Dependency advisories in development tools only (runtime ones fixed, in review) | AX-SEC-004 |
+| Dependency advisories in development tools only (runtime ones fixed) | AX-SEC-004 |
+| No independent review of payment, ledger and security code; it was written and tested by Claude sessions | AX-PAY-001 |
 | No branch protection; the default branch is 130+ commits behind | AX-DEP-005 |
 | Leaked-password protection is off | AX-SEC-003 |
 | No live backup, monitoring or on-call person | AX-OPS-004 |
@@ -68,11 +72,15 @@ Details: [live state verification](docs/deployment/LIVE_STATE_VERIFICATION.md).
 
 ## Latest test results
 
-| Check | Result | Commit and date |
+All on 2026-12-23. "Merged" is `1a6c3df`; the fix branch is `fix/payment-recovery` (PR #15).
+
+| Check | Merged | Fix branch |
 |---|---|---|
-| Full CI on the pull requests | Green on #4 to #12; see GitHub for #13 and #14 | 2026-12-23 |
-| Typecheck; `npm test`; Worker tests | OK; 101/101; 97 + 127 + 10 | `feat/opening-hours`; Worker on `feat/worker-frame-log`; 2026-12-23 |
-| SQL suites; RLS checks; backup rehearsal | 0 failed; 13/13; 13/13 | `feat/worker-frame-log`, 2026-12-23 |
-| Browser E2E: Worker mode; demo; real stack | 212/212; 12/12; 130/130 | `feat/opening-hours`; real stack on `feat/worker-frame-log`; 2026-12-23 |
-| Screens; accessibility | 119 without overflow or errors; 174 checks, 0 problems | `feat/opening-hours`, 2026-12-23 |
-| Live Worker route probe, not signed in | 64/64 | v12, 2026-12-19 |
+| CI and security checks on GitHub | All green | All green |
+| Typecheck; build | OK | Passed in CI |
+| `npm test`; Worker tests | 101/101; 97 + 127 + 10 | Passed in CI; 97 + 127 + 10 |
+| SQL suites; RLS checks; backup rehearsal | 678 passed (4 more checks tested nothing, AX-PAY-007); 13/13; 13/13 | 699/699; 13/13; 13/13 |
+| Browser E2E in Worker mode; real stack | 212/212; 130/130 | Passed in CI; 130/130 |
+| Screens; accessibility | 119 without overflow or errors; 174 checks, 0 problems | Passed in CI |
+| Runtime dependency advisories | 0 high or critical | Passed in CI |
+| Live Worker route probe, not signed in | 64/64 on v12, 2026-12-19 | Not deployed |

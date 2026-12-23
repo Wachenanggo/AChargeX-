@@ -59,7 +59,7 @@ The target is Cloudflare Pages, a Cloudflare Worker and Supabase. No production 
 | How do we work? | [SDLC.md](SDLC.md) |
 | How is it built? | [ARCHITECTURE.md](ARCHITECTURE.md) |
 | What changed? | [CHANGELOG.md](CHANGELOG.md) |
-| Where did the last session stop? | [SESSION_HANDOFF.md](SESSION_HANDOFF.md) |
+| Where did the last session stop? | [docs/SESSION_HANDOFF.md](docs/SESSION_HANDOFF.md) |
 
 Claude Code starts from [CLAUDE.md](CLAUDE.md).
 

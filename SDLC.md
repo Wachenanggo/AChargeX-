@@ -24,7 +24,7 @@ Each fact has one home. Other documents link to it and do not repeat it.
 | Process, gates, Git rules | this file |
 | Technical architecture | [ARCHITECTURE.md](ARCHITECTURE.md); decisions in [docs/decisions](docs/decisions/README.md) |
 | Environments and deployment steps | [DEPLOY.md](DEPLOY.md) |
-| Where the last session stopped | [SESSION_HANDOFF.md](SESSION_HANDOFF.md) |
+| Where the last session stopped | [docs/SESSION_HANDOFF.md](docs/SESSION_HANDOFF.md) |
 | Release history | [CHANGELOG.md](CHANGELOG.md) |
 | AI instructions and repository map | [CLAUDE.md](CLAUDE.md) |
 | Requirements and the task template | [docs/requirements](docs/requirements/README.md) |
@@ -100,6 +100,18 @@ Status says where a task is in the process. Evidence says what has been proven. 
 | VERIFIED | Checked on the real service or hardware, with date | accepted for operation |
 | ACCEPTED | Maintainer accepted it in operation | — |
 
+### Merged and deployed
+
+These are facts about a commit, not levels of proof. Record them separately, and never infer one from another.
+
+| Fact | Recorded as | Where |
+|---|---|---|
+| Merged | PR number and merge commit on the integration branch | The task's evidence |
+| Migration applied | Migration number, project and date | Environments table in [PROJECT_STATUS.md](PROJECT_STATUS.md) |
+| Deployed | Version ID, environment, commit and date | The same table, and the release record |
+
+A task can be `DONE` and merged while nothing is deployed. Its capability then stays TESTED: VERIFIED needs the deployed system.
+
 CI passing does not mean production ready. Deployed does not mean operationally accepted.
 A result from an older commit does not prove the current one.
 
@@ -153,7 +165,7 @@ The live Supabase test project and the test Worker count as live systems: changi
 | `develop` | Reserved by ADR-004 as a staging lane. Not in use |
 | `claude/nice-meitner-26a3s1` | Current default branch and GitHub Pages source. Retire under AX-DEP-005 |
 
-- Task branches: `feat/`, `fix/`, `security/`, `docs/`, `refactor/`, `test/`, `release/` + short name.
+- Task branches: `feat/`, `fix/`, `security/`, `docs/`, `refactor/`, `test/`, `qa/`, `ops/`, `release/` + short name.
   Hosted Claude sessions may be required to use a `claude/…` branch; the same rules apply to it.
 - Delete a task branch after its PR merges. Before deleting any other branch, check for unique commits, open PRs,
   workflows and hosting services that use it.
@@ -168,10 +180,27 @@ Small and focused, written as `type(scope): summary`. Never commit secrets, `.en
 Every change reaches the integration branch through a PR using the [template](.github/pull_request_template.md). It needs:
 
 - a linked task ID and its acceptance criteria;
-- all CI jobs green on the final commit; never merge with a failed check;
+- all required checks below green on the final commit; never merge with a failed check;
 - review evidence, plus migration review and rollback plan when the database or a deployment is affected;
 - a line under *Unreleased* in `CHANGELOG.md` when users or operators would notice the change;
 - explicit maintainer approval to merge.
+
+**Required checks** (names as GitHub shows them):
+
+| Workflow | Check |
+|---|---|
+| CI | Typecheck, test and build |
+| CI | Responsive UI screenshots (demo, 7 viewports) |
+| CI | SQL migrations, owner and control APIs (local Postgres 16, rolled back) |
+| CI | End to end on real services (Postgres 16 + PostgREST + Worker + scripted OCPP 1.6J charger) |
+| CI | Docker image and Vercel frontend config |
+| CI | SAP simulator → Worker (wrangler dev, 1 station, OCPP 1.6J) |
+| Security checks | Dependency advisories |
+| Security checks | Code scanning (CodeQL) |
+| Cloudflare | Cloudflare Pages (branch preview build) |
+
+**Stacked PRs:** when a PR needs another one that is not merged, base it on that branch and say so in its description. Merge from
+the bottom with merge commits, not squash; after each merge, set the next PR's base to the integration branch.
 
 **Current gap:** on 2026-12-23 no branch had protection or rulesets, so GitHub does not enforce these rules yet.
 The proposed settings are in AX-DEP-005 and need the maintainer's approval.
