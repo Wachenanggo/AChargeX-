@@ -15,7 +15,7 @@ The strategy is incremental: improve the existing app and prove each step with s
 
 | Milestone | Outcome | Tasks |
 |---|---|---|
-| A. Clean base | Governed process, patched dependencies, one branch model | Done: AX-OPS-003, AX-SEC-004, AX-SEC-005. Open: AX-OPS-008, AX-DEP-005 |
+| A. Clean base | Governed process, patched dependencies, one branch model | Done: AX-OPS-003, AX-SEC-004, AX-SEC-005, AX-OPS-008. Open: AX-DEP-005 |
 | B. Live test system proven | Signed-in Go, Network and Control work on the live test backend | AX-DB-001, AX-DEP-004, AX-DEP-007, AX-OPS-002, AX-QA-001, AX-SEC-002, AX-SEC-003 |
 | C. Usable by everyone | Accessibility and map provider settled | Done: AX-QA-002, AX-GO-001. Open: AX-QA-003, AX-GO-002 |
 | D. Physical pilot | One supervised OCPP 1.6J charger accepted | AX-OCPP-002, AX-QA-004 |

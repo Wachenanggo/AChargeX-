@@ -10,7 +10,7 @@ Evidence levels (IMPLEMENTED, TESTED, VERIFIED, ACCEPTED) are defined in [SDLC.m
 | | |
 |---|---|
 | **Release level** | 2, Preview ([levels](docs/releases/README.md)). **Not** ready for private beta, a charger pilot or production |
-| **Integration branch** | `migration/cloudflare` at `1a6c3df`; PRs #4 to #14 merged 2026-12-23 |
+| **Integration branch** | `migration/cloudflare` at `1818283`; PRs #4 to #16 merged 2026-12-23 |
 | **Deployed** | Nothing from those PRs. Live systems still run code from 2026-12-19 or earlier |
 | **Website for users** | Browse only. No public address is connected to a backend (AX-DEP-007) |
 | **Released versions** | None |
@@ -34,7 +34,7 @@ Everything below is merged. **None of it is deployed in its current form**; the 
 | OCPP 1.6J on the Worker | TESTED; boot, heartbeat and status VERIFIED | Verified with the browser test console, not a real charger. Pre-check 62/76, not a certification |
 | OCPP 2.0.1 | TESTED on Node only | Not on the Worker (AX-OCPP-003) |
 | Live updates | TESTED | Real Realtime service not exercised (AX-QA-001) |
-| Payments, refunds, reconciliation | TESTED with a sandbox gateway; PayMongo adapter TESTED against a fake | No real gateway has been called (AX-PAY-001). Recovery fixes wait in PR #15 (AX-PAY-007). No independent review |
+| Payments, refunds, reconciliation | TESTED with a sandbox gateway; PayMongo adapter TESTED against a fake | No real gateway has been called (AX-PAY-001). No independent review |
 | Commission, owner ledger, payouts | TESTED | Payouts are off; no owner has terms; needs legal review (AX-OPS-006) |
 | Stored-value wallet | Not built | Deferred (AX-PAY-002) |
 | Notifications | TESTED | Delivery is off; no email has been sent (AX-OPS-005) |
@@ -72,9 +72,9 @@ Details: [live state verification](docs/deployment/LIVE_STATE_VERIFICATION.md).
 
 ## Latest test results
 
-All on 2026-12-23. "Merged" is `1a6c3df`; the fix branch is `fix/payment-recovery` (PR #15).
+All on 2026-12-23. The first column is `1a6c3df` (PRs #4 to #14). The second is PR #15, now merged; PR #16 changed documents only.
 
-| Check | Merged | Fix branch |
+| Check | `1a6c3df` | PR #15 |
 |---|---|---|
 | CI and security checks on GitHub | All green | All green |
 | Typecheck; build | OK | Passed in CI |
