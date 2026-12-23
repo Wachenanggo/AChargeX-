@@ -42,14 +42,17 @@ export function useApi<T>(path: string | null, deps: unknown[] = []): Query<T> {
         if ((e as Error).name === 'AbortError' || !mounted.current) return;
         setError(e as Error);
       })
-      .finally(() => mounted.current && setLoading(false));
+      // An aborted request says nothing about the one that replaced it.
+      .finally(() => mounted.current && !ctl.signal.aborted && setLoading(false));
     return () => ctl.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [path, tick, ...deps]);
 
   const reload = useCallback(() => setTick((t) => t + 1), []);
   const setData = useCallback((fn: (d: T | undefined) => T | undefined) => setDataState((d) => fn(d)), []);
-  return { data, error, loading, offline: error instanceof OfflineError, reload, setData };
+  // Before the first answer the content is unknown, not empty.
+  const waiting = !!path && data === undefined && error === undefined;
+  return { data, error, loading: loading || waiting, offline: error instanceof OfflineError, reload, setData };
 }
 
 export function useMediaQuery(q: string): boolean {

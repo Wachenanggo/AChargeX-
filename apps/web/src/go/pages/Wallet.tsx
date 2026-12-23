@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { ShieldCheck, Receipt, ChevronRight } from 'lucide-react';
 import { can, type PaymentTransaction, type PaymentState } from '@achargex/shared';
-import { Card, DemoBadge, EmptyState, ButtonLink, Notice, SectionTitle, StatusBadge, Skeleton } from '../../ui';
+import { Card, DemoBadge, EmptyState, ButtonLink, Notice, SectionTitle, StatusBadge, Skeleton, LoadError } from '../../ui';
 import { EmptyArt } from '../../assets/illustrations';
 import { useApi } from '../../lib/hooks';
 import { useLive, useRefreshOn } from '../../lib/live';
@@ -75,9 +75,10 @@ export default function Wallet() {
 
         <section className="mt-7 lg:mt-5">
           <SectionTitle>Transactions</SectionTitle>
+          <LoadError what="your transactions" of={[q]} className="mt-3" />
           {q.loading ? (
             <Skeleton className="mt-3 h-40" />
-          ) : !q.data?.length ? (
+          ) : !q.data?.length ? !q.error && (
             <EmptyState art={<EmptyArt kind="payments" />} title="No transactions yet">
               Holds and payments from your sessions will show here.
             </EmptyState>
@@ -105,7 +106,7 @@ export default function Wallet() {
                 );
                 const className = "flex items-center gap-3 p-4 hover:bg-ax-bg";
                 return p.sessionId ? (
-                  <Link key={p.id} to={`/session/${p.sessionId}`} className={className} aria-label={`View transaction for ${dateTime(p.createdAt)}`}>
+                  <Link key={p.id} to={`/session/${p.sessionId}`} className={className}>
                     {content}
                   </Link>
                 ) : (

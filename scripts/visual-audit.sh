@@ -11,14 +11,20 @@ PID=""
 
 cleanup() {
   if [ -n "$PID" ]; then
-    kill "$PID" 2>/dev/null || true
+    kill -- "-$PID" 2>/dev/null || true # the whole group: npm does not pass the signal on to the server
     wait "$PID" 2>/dev/null || true
   fi
 }
 trap cleanup EXIT INT TERM
 
+if curl -fsS "http://127.0.0.1:$PORT/api/config" >/dev/null 2>&1; then
+  echo "Port $PORT is already in use. Stop that server first: it may serve an older build."
+  exit 1
+fi
+
 # Demo mode uses the repository's seeded in-memory station network. No Supabase,
 # provider secrets, external API or real charger is used by this visual audit.
+set -m # the server gets its own process group
 (
   cd "$ROOT"
   DEMO_MODE=true SIMULATOR=true PORT="$PORT" \
@@ -27,6 +33,7 @@ trap cleanup EXIT INT TERM
     npm run dev -w @achargex/ocpp
 ) >"$SERVER_LOG" 2>&1 &
 PID=$!
+set +m
 
 ready=false
 for _ in $(seq 1 60); do
@@ -48,3 +55,4 @@ if [ "$ready" != true ]; then
 fi
 
 node "$ROOT/scripts/screens.mjs" "http://127.0.0.1:$PORT" "$OUT/screens"
+node "$ROOT/scripts/a11y.mjs" "http://127.0.0.1:$PORT"

@@ -4,7 +4,7 @@ import type { Alert, ChargingSession } from '@achargex/shared';
 import { useApi } from '../../lib/hooks';
 import { useLive, useRefreshOn } from '../../lib/live';
 import { Panel, Kpi, PageHead, CtlBadge, th, td } from '../ui';
-import { Notice } from '../../ui';
+import { TableScroll, LoadError } from '../../ui';
 import { formatPhp, kwh, kw, timeAgo, cx } from '../../lib/format';
 
 interface OverviewData {
@@ -41,7 +41,7 @@ export default function Overview() {
   return (
     <div className="flex flex-col gap-5">
       <PageHead title="Network overview" sub={<span className="inline-flex items-center gap-1.5"><Radio className="h-3.5 w-3.5 text-ax-green" /> Live via OCPP · updates in real time</span>} />
-      {o.offline && <Notice dark tone="warn">OCPP service unreachable.</Notice>}
+      <LoadError dark what="the whole overview" of={[o, alerts, sessions]} />
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         <Kpi label="Chargers online" value={d ? `${d.chargers.online}/${d.chargers.total}` : '—'} sub={d ? `${d.chargers.simulated} simulated` : undefined} tone="green" />
@@ -76,11 +76,11 @@ export default function Overview() {
       )}
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <Panel title={`Active sessions · ${active.length}`} pad={false} action={<Link to="/control/sessions" className="text-[12px] font-semibold text-ax-green">All</Link>}>
+        <Panel title={sessions.data ? `Active sessions · ${active.length}` : 'Active sessions'} pad={false} action={<Link to="/control/sessions" className="text-[12px] font-semibold text-ax-green">All</Link>}>
           {active.length === 0 ? (
-            <p className="p-4 text-[13px] text-ctl-sub">No sessions in progress.</p>
+            <p className="p-4 text-[13px] text-ctl-sub">{sessions.data ? 'No sessions in progress.' : sessions.error ? 'Not loaded.' : 'Loading…'}</p>
           ) : (
-            <div className="overflow-x-auto">
+            <TableScroll label="Active sessions">
               <table className="w-full min-w-[560px] text-[13px]">
                 <thead>
                   <tr className="border-b border-ctl-line">
@@ -111,11 +111,11 @@ export default function Overview() {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </TableScroll>
           )}
         </Panel>
 
-        <Panel title={`Alerts · ${open.length} open`} pad={false} action={<Link to="/control/alerts" className="text-[12px] font-semibold text-ax-green">All</Link>}>
+        <Panel title={alerts.data ? `Alerts · ${open.length} open` : 'Alerts'} pad={false} action={<Link to="/control/alerts" className="text-[12px] font-semibold text-ax-green">All</Link>}>
           <ul className="divide-y divide-ctl-line">
             {open.slice(0, 6).map((a) => (
               <li key={a.id} className="flex items-start gap-3 px-4 py-3">
@@ -129,7 +129,7 @@ export default function Overview() {
                 </div>
               </li>
             ))}
-            {open.length === 0 && <li className="p-4 text-[13px] text-ctl-sub">No open alerts.</li>}
+            {open.length === 0 && <li className="p-4 text-[13px] text-ctl-sub">{alerts.data ? 'No open alerts.' : alerts.error ? 'Not loaded.' : 'Loading…'}</li>}
           </ul>
         </Panel>
       </div>

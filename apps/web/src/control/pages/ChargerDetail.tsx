@@ -7,7 +7,7 @@ import { useLive, useRefreshOn } from '../../lib/live';
 import { api } from '../../lib/api';
 import { CONTROL_API_ON_WORKER } from '../../lib/config';
 import { useAuth } from '../../auth/AuthProvider';
-import { ConfirmDialog, Notice, Sheet, Input } from '../../ui';
+import { ConfirmDialog, Notice, Sheet, Input, TableScroll } from '../../ui';
 import { Panel, PageHead, CtlBadge, CtlButton, Dot, th, td } from '../ui';
 import { formatPhp, kwh, kw, timeAgo, dateTime, cx } from '../../lib/format';
 
@@ -224,7 +224,7 @@ export default function ChargerDetail() {
           )}
 
           <Panel title={`Sessions · ${active.length} active`} pad={false}>
-            <div className="overflow-x-auto">
+            <TableScroll label="Sessions">
               <table className="w-full min-w-[520px] text-[12px]">
                 <thead>
                   <tr className="border-b border-ctl-line">
@@ -264,7 +264,7 @@ export default function ChargerDetail() {
                   )}
                 </tbody>
               </table>
-            </div>
+            </TableScroll>
           </Panel>
         </div>
 
@@ -272,7 +272,7 @@ export default function ChargerDetail() {
           {!d.log ? (
             <p className="p-3 text-[12px] text-ctl-sub">The OCPP frame log is not recorded on this backend.</p>
           ) : (
-          <ol className="max-h-[70dvh] overflow-y-auto font-mono text-[11px] leading-relaxed" aria-live="off">
+          <ol tabIndex={0} aria-label="OCPP messages" className="max-h-[70dvh] overflow-y-auto font-mono text-[11px] leading-relaxed" aria-live="off">
             {[...d.log].reverse().map((l) => (
               <li key={l.id} className="flex gap-2 border-b border-ctl-line/60 px-3 py-1.5">
                 {l.direction === 'in' ? <ArrowDownLeft className="mt-0.5 h-3 w-3 shrink-0 text-ax-green" aria-label="from charger" /> : <ArrowUpRight className="mt-0.5 h-3 w-3 shrink-0 text-[#8FB3FF]" aria-label="to charger" />}

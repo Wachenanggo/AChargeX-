@@ -30,7 +30,7 @@ jobs:
     concurrency:
       group: visual-audit-${{ github.ref }}
       cancel-in-progress: true
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -46,7 +46,7 @@ jobs:
           npm install --no-audit --no-fund playwright@1.49.1
           npx playwright install --with-deps chromium
           echo "NODE_PATH=$RUNNER_TEMP/pw/node_modules" >> "$GITHUB_ENV"
-      - name: Capture Go, Network and Control at all target viewports
+      - name: Screenshots at all target viewports, then accessibility checks
         run: bash scripts/visual-audit.sh "$PWD/visual-audit"
       - name: Upload screenshot baseline and report
         if: always()

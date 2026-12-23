@@ -43,7 +43,8 @@ export function ConnectorCard({
       type="button"
       onClick={onSelect}
       disabled={!selectable}
-      aria-pressed={selected}
+      role="radio"
+      aria-checked={selected}
       className={cx(
         'flex w-full items-center gap-3 rounded-[18px] border bg-white p-3.5 text-left transition-all',
         selected ? 'border-ax-green ring-2 ring-ax-green/30' : 'border-ax-border',

@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Plus, ChevronRight, Wifi, WifiOff, Zap } from 'lucide-react';
 import type { StationWithDetail, ChargingSession } from '@achargex/shared';
-import { ButtonLink, Card, EmptyState, Notice, Skeleton, SectionTitle, DemoBadge } from '../../ui';
+import { ButtonLink, Card, EmptyState, Notice, Skeleton, SectionTitle, DemoBadge, LoadError } from '../../ui';
 import { StationArt } from '../../assets/illustrations';
 import { useApi } from '../../lib/hooks';
 import { useLive, useRefreshOn } from '../../lib/live';
@@ -40,19 +40,19 @@ export default function NetworkDashboard() {
           Register a station
         </ButtonLink>
       </div>
-      {stations.offline && <Notice tone="warn" className="mt-4">The AChargeX service is unreachable.</Notice>}
+      <LoadError what="all of your network data" of={[stations, sessions]} className="mt-4" />
 
       <div className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-4">
         {[
           { label: 'Stations', value: list.length, sub: `${list.filter((s) => s.listingStatus === 'approved').length} approved` },
           { label: 'Chargers online', value: `${online}/${chargers.length}`, sub: 'verified by OCPP' },
           { label: 'Connectors free', value: connectors.filter((c) => c.status === 'Available').length, sub: `of ${connectors.length}` },
-          { label: 'Energy delivered', value: `${kwh(energy, 1)} kWh`, sub: `${done.length} completed sessions` },
+          { label: 'Energy delivered', value: `${kwh(energy, 1)} kWh`, sub: sessions.data ? `${done.length} completed sessions` : 'not loaded', known: !!sessions.data },
         ].map((k) => (
           <Card key={k.label} className="p-4">
             <p className="eyebrow">{k.label}</p>
-            <p className="num mt-1 text-[22px] font-bold">{stations.loading ? '—' : k.value}</p>
-            <p className="text-[12px] text-ax-muted">{k.sub}</p>
+            <p className="num mt-1 text-[22px] font-bold">{(k.known ?? !!stations.data) ? k.value : '—'}</p>
+            <p className="text-[12px] text-ax-muted">{(k.known ?? !!stations.data) ? k.sub : 'not loaded'}</p>
           </Card>
         ))}
       </div>
@@ -61,7 +61,7 @@ export default function NetworkDashboard() {
       <SectionTitle className="mt-8">Stations</SectionTitle>
       {stations.loading ? (
         <Skeleton className="mt-3 h-32" />
-      ) : list.length === 0 ? (
+      ) : list.length === 0 ? !stations.error && (
         <Card className="mt-3">
           <EmptyState art={<StationArt width={150} />} title="Register your first station" action={<ButtonLink to="/network/stations/new" variant="charge">Get started</ButtonLink>}>
             List your chargers, connect them over OCPP and let drivers find and pay at your station.

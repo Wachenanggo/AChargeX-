@@ -5,7 +5,7 @@ import { CONNECTOR_LABEL, type Charger, type Connector } from '@achargex/shared'
 import { useApi } from '../../lib/hooks';
 import { useLive, useRefreshOn } from '../../lib/live';
 import { Panel, PageHead, CtlBadge, Dot, th, td } from '../ui';
-import { Segmented } from '../../ui';
+import { Segmented, TableScroll, LoadError } from '../../ui';
 import { timeAgo, cx } from '../../lib/format';
 
 export interface ChargerRow extends Charger {
@@ -36,9 +36,10 @@ export default function Chargers() {
 
   return (
     <div className="flex flex-col gap-5">
-      <PageHead title="Chargers" sub={`${q.data?.length ?? 0} registered · ${(q.data ?? []).filter((c) => c.connected).length} connected`} />
+      <PageHead title="Chargers" sub={q.data ? `${q.data.length} registered · ${q.data.filter((c) => c.connected).length} connected` : undefined} />
+      <LoadError dark what="chargers" of={[q]} />
       <div className="flex flex-wrap items-center gap-3">
-        <label className="flex h-10 min-w-0 basis-full items-center gap-2 rounded-[10px] border border-ctl-line bg-ctl-panel px-3 sm:basis-auto sm:flex-1 sm:max-w-xs">
+        <label className="flex h-10 min-w-0 basis-full items-center gap-2 field-focus rounded-[10px] border border-ctl-line bg-ctl-panel px-3 sm:basis-auto sm:flex-1 sm:max-w-xs">
           <Search className="h-4 w-4 text-ctl-sub" />
           <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Identity, station, model" aria-label="Search chargers" className="h-full min-w-0 flex-1 bg-transparent text-[13px] text-white outline-none placeholder:text-ctl-sub" />
         </label>
@@ -47,7 +48,7 @@ export default function Chargers() {
 
       <Panel pad={false}>
         {/* table ≥ md */}
-        <div className="hidden overflow-x-auto md:block">
+        <TableScroll label="Chargers" className="hidden md:block">
           <table className="w-full min-w-[820px] text-[13px]">
             <thead>
               <tr className="border-b border-ctl-line">
@@ -96,7 +97,7 @@ export default function Chargers() {
               ))}
             </tbody>
           </table>
-        </div>
+        </TableScroll>
         {/* cards < md */}
         <ul className="divide-y divide-ctl-line md:hidden">
           {rows.map((c) => (
@@ -120,7 +121,7 @@ export default function Chargers() {
             </li>
           ))}
         </ul>
-        {rows.length === 0 && <p className="p-4 text-[13px] text-ctl-sub">{q.loading ? 'Loading…' : 'No chargers match.'}</p>}
+        {rows.length === 0 && <p className="p-4 text-[13px] text-ctl-sub">{q.data ? 'No chargers match.' : q.error ? 'Not loaded.' : 'Loading…'}</p>}
       </Panel>
     </div>
   );

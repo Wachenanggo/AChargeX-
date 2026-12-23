@@ -67,12 +67,13 @@ sudo bash supabase/tests/rls_check.sh
 node scripts/check-docs.mjs
 node scripts/screens.mjs http://localhost:4173 screenshots
 node scripts/e2e.mjs http://localhost:4173 screenshots/e2e
+node scripts/a11y.mjs http://localhost:4173   # accessibility: axe-core and keyboard
 node scripts/make-icons.mjs
 npx tsx scripts/gen-seed.ts > supabase/seed.sql
 docker build -t achargex:local .
 ```
 
-For `screens.mjs` and `e2e.mjs`: build the web workspace, run Vite preview and keep the Node service running.
+For `screens.mjs`, `e2e.mjs` and `a11y.mjs`: build the web workspace, run Vite preview and keep the Node service running.
 Test strategy: `docs/testing/README.md`. Hosting: `DEPLOY.md`.
 
 ## Design principles

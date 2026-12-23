@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { Plus } from 'lucide-react';
-import { ButtonLink, Card, EmptyState, Skeleton, StatusBadge } from '../../ui';
+import { ButtonLink, Card, EmptyState, Skeleton, StatusBadge, LoadError } from '../../ui';
 import { StationArt } from '../../assets/illustrations';
 import { ListingBadge } from '../shared';
 import { useMyStations } from './Dashboard';
@@ -15,9 +15,10 @@ export default function StationsList() {
           Add
         </ButtonLink>
       </div>
+      <LoadError what="your stations" of={[q]} className="mt-4" />
       {q.loading ? (
         <Skeleton className="mt-4 h-40" />
-      ) : !q.data?.length ? (
+      ) : !q.data?.length ? !q.error && (
         <EmptyState art={<StationArt width={140} />} title="No stations yet" action={<ButtonLink to="/network/stations/new">Register a station</ButtonLink>} />
       ) : (
         <Card className="mt-4 overflow-hidden">

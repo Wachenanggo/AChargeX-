@@ -2,7 +2,7 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Search, ScanLine, ChevronRight, Zap, Headset, UserRound, History, MapPin, ArrowUpRight } from 'lucide-react';
 import { can, CONNECTOR_LABEL, type ChargingSession } from '@achargex/shared';
-import { Logo, IconButton, SectionTitle, Card, Notice, ButtonLink, DemoBadge, Skeleton, EmptyState } from '../../ui';
+import { Logo, IconButton, SectionTitle, Card, Notice, ButtonLink, DemoBadge, Skeleton, EmptyState, LoadError } from '../../ui';
 import { VehicleArt, EmptyArt } from '../../assets/illustrations';
 import { useAuth } from '../../auth/AuthProvider';
 import { useGo } from '../data';
@@ -76,7 +76,7 @@ export default function Home() {
       </header>
 
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-8 lg:pt-7">
-        <main className="min-w-0">
+        <div className="min-w-0">
           <section className="pt-1 lg:pt-0">
             <p className="text-[13px] font-semibold text-ax-green-text">{greeting()}</p>
             <div className="mt-1 flex items-end justify-between gap-3">
@@ -104,7 +104,7 @@ export default function Home() {
 
           <section className="mt-5 rounded-[22px] border border-ax-border bg-white p-3.5 shadow-card sm:p-4">
             <form onSubmit={submit} className="flex gap-2" role="search">
-              <label className="flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-[14px] border border-ax-border bg-ax-bg px-3.5 transition-colors focus-within:border-ax-green">
+              <label className="flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-[14px] border border-ax-border bg-ax-bg px-3.5 field-focus">
                 <Search className="h-[18px] w-[18px] shrink-0 text-ax-muted" aria-hidden />
                 <input
                   value={q}
@@ -149,7 +149,7 @@ export default function Home() {
               <StationCard key={s.id} station={s} sum={sum} offline={offline} to={`/station/${s.id}`} />
             ))}
           </div>
-        </main>
+        </div>
 
         <aside className="min-w-0">
           <SectionTitle className="mt-7 lg:mt-0" action={<Link to="/garage" className="text-[13px] font-semibold text-ax-green-text">Garage</Link>}>
@@ -185,7 +185,8 @@ export default function Home() {
           </SectionTitle>
           <Card className="mt-3 divide-y divide-ax-border">
             {!canSessions && <p className="p-4 text-[13px] text-ax-muted">{offline ? 'Unavailable in preview mode.' : 'Sign in to see your charging history.'}</p>}
-            {canSessions && recent.length === 0 && !sessions.loading && (
+            <LoadError what="your sessions" of={[sessions]} className="m-3" />
+            {canSessions && recent.length === 0 && !sessions.loading && !sessions.error && (
               <div className="flex items-center gap-3 p-4 text-[13px] text-ax-muted">
                 <History className="h-5 w-5" aria-hidden /> No completed sessions yet.
               </div>

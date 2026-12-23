@@ -1,4 +1,5 @@
-import { forwardRef, useEffect, useId, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
+import { forwardRef, useEffect, useId, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type KeyboardEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, type LinkProps } from 'react-router-dom';
 import { X, Loader2, AlertTriangle, CheckCircle2, Info } from 'lucide-react';
 import { connectorTone, TONE_LABEL, type ConnectorStatus, type StatusTone } from '@achargex/shared';
@@ -140,7 +141,7 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
             {label}
           </label>
         )}
-        <div className={cx('flex h-12 items-center gap-2 rounded-[14px] border bg-white px-3.5 focus-within:border-ax-green', error ? 'border-ax-busy' : 'border-ax-border')}>
+        <div className={cx('flex h-12 items-center gap-2 rounded-[14px] border bg-white px-3.5 field-focus', error ? 'border-ax-busy' : 'border-ax-border')}>
           {leading}
           <input
             ref={ref}
@@ -175,7 +176,7 @@ export function Select({ label, hint, error, children, className, id, ...rest }:
         id={selectId}
         aria-invalid={!!error}
         aria-describedby={error || hint ? `${selectId}-d` : undefined}
-        className={cx('h-12 rounded-[14px] border bg-white px-3 text-[15px] outline-none focus:border-ax-green', error ? 'border-ax-busy' : 'border-ax-border')}
+        className={cx('h-12 rounded-[14px] border bg-white px-3 text-[15px] field-focus', error ? 'border-ax-busy' : 'border-ax-border')}
         {...rest}
       >
         {children}
@@ -237,6 +238,18 @@ export function Pill({ children, className }: { children: ReactNode; className?:
 }
 
 // ---------------------------------------------------------------- Feedback
+/** Says that something could not be loaded, so that a failed request never looks like an empty list. Renders nothing otherwise. */
+export function LoadError({ what, of, dark, className }: { what: string; of: { error?: Error; reload: () => void }[]; dark?: boolean; className?: string }) {
+  const failed = of.filter((q) => q.error);
+  if (!failed.length) return null;
+  return (
+    <Notice tone="error" dark={dark} className={className} title={`Could not load ${what}`}>
+      {failed[0].error?.message}{' '}
+      <button type="button" className="font-semibold underline" onClick={() => failed.forEach((q) => q.reload())}>Try again</button>
+    </Notice>
+  );
+}
+
 export function Notice({ tone = 'info', title, children, className, dark }: { tone?: 'info' | 'warn' | 'error' | 'success'; title?: string; children?: ReactNode; className?: string; dark?: boolean }) {
   const Icon = tone === 'error' || tone === 'warn' ? AlertTriangle : tone === 'success' ? CheckCircle2 : Info;
   const style = dark
@@ -289,33 +302,37 @@ function useLockBody(open: boolean) {
   }, [open]);
 }
 
-function useEscape(open: boolean, onClose: () => void) {
-  useEffect(() => {
-    if (!open) return;
-    const h = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', h);
-    return () => window.removeEventListener('keydown', h);
-  }, [open, onClose]);
+/** Open dialogs, oldest first. Only the last one takes keys; everything behind it is inert. */
+const openSheets: HTMLElement[] = [];
+function syncInert() {
+  const top = openSheets.length - 1;
+  document.getElementById('root')?.toggleAttribute('inert', top >= 0);
+  openSheets.forEach((el, i) => el.toggleAttribute('inert', i !== top));
 }
 
 /** Bottom sheet on phones, centered dialog from md up. */
 export function Sheet({ open, onClose, title, children, footer, dark }: { open: boolean; onClose: () => void; title: string; children: ReactNode; footer?: ReactNode; dark?: boolean }) {
   useLockBody(open);
-  useEscape(open, onClose);
+  const close = useRef(onClose);
+  close.current = onClose;
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
   useEffect(() => {
     if (!open) return;
     const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const dialog = ref.current;
-    const focusable = () => dialog?.querySelectorAll<HTMLElement>(
+    if (!dialog) return;
+    openSheets.push(dialog);
+    syncInert();
+    const focusable = () => dialog.querySelectorAll<HTMLElement>(
       'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
     );
-    const first = focusable()?.[0];
-    (first ?? dialog)?.focus();
-    const trap = (event: KeyboardEvent) => {
-      if (event.key !== 'Tab' || !dialog) return;
-      const items = Array.from(focusable() ?? []).filter((el) => el.getAttribute('aria-hidden') !== 'true' && el.offsetParent !== null);
+    (focusable()[0] ?? dialog).focus();
+    const trap = (event: globalThis.KeyboardEvent) => {
+      if (openSheets[openSheets.length - 1] !== dialog) return;
+      if (event.key === 'Escape') close.current();
+      if (event.key !== 'Tab') return;
+      const items = Array.from(focusable()).filter((el) => el.getAttribute('aria-hidden') !== 'true' && el.offsetParent !== null);
       if (!items.length) {
         event.preventDefault();
         dialog.focus();
@@ -334,11 +351,14 @@ export function Sheet({ open, onClose, title, children, footer, dark }: { open: 
     document.addEventListener('keydown', trap);
     return () => {
       document.removeEventListener('keydown', trap);
+      openSheets.splice(openSheets.indexOf(dialog), 1);
+      syncInert(); // before focusing: an inert element cannot take focus
       previouslyFocused?.focus();
     };
   }, [open]);
   if (!open) return null;
-  return (
+  // Outside #root, so that the page behind it can be made inert.
+  return createPortal(
     <div className="fixed inset-0 z-[1000] flex items-end justify-center md:items-center md:p-6" role="presentation">
       <div className="absolute inset-0 bg-ax-navy/40" onClick={onClose} aria-hidden />
       <div
@@ -351,7 +371,7 @@ export function Sheet({ open, onClose, title, children, footer, dark }: { open: 
           'animate-sheet relative flex max-h-[88dvh] w-full flex-col rounded-t-[24px] shadow-sheet outline-none md:max-w-lg md:rounded-[24px]',
           dark ? 'bg-ctl-panel text-ctl-text' : 'bg-white',
         )}
-        style={{ paddingBottom: 'var(--safe-bottom)' }}
+        style={{ paddingBottom: 'var(--safe-bottom)', colorScheme: dark ? 'dark' : undefined }}
       >
         <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-ax-border md:hidden" aria-hidden />
         <div className="flex items-center justify-between gap-3 px-5 pb-2 pt-3">
@@ -363,7 +383,8 @@ export function Sheet({ open, onClose, title, children, footer, dark }: { open: 
         <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4">{children}</div>
         {footer && <div className={cx('border-t px-5 py-3', dark ? 'border-ctl-line' : 'border-ax-border')}>{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -412,9 +433,28 @@ export function ConfirmDialog({
 }
 
 // ---------------------------------------------------------------- misc
+/** Holds role="radio" buttons. Arrow keys, Home and End move to an option and choose it, as in a native radio group. */
+export function RadioGroup({ label, className, children }: { label: string; className?: string; children: ReactNode }) {
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1, Home: 0, End: 0 }[event.key];
+    const radios = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]:not([disabled])'));
+    const current = radios.indexOf(event.target as HTMLButtonElement);
+    if (step === undefined || current < 0) return;
+    event.preventDefault();
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? radios.length - 1 : (current + step + radios.length) % radios.length;
+    radios[next].focus();
+    radios[next].click();
+  };
+  return (
+    <div role="radiogroup" aria-label={label} className={className} onKeyDown={onKeyDown}>
+      {children}
+    </div>
+  );
+}
+
 export function Segmented<T extends string>({ value, options, onChange, label, dark }: { value: T; options: { value: T; label: ReactNode; icon?: ReactNode }[]; onChange: (v: T) => void; label: string; dark?: boolean }) {
   return (
-    <div role="radiogroup" aria-label={label} className={cx('inline-flex rounded-[14px] p-1', dark ? 'bg-ctl-raised' : 'border border-ax-border bg-white')}>
+    <RadioGroup label={label} className={cx('inline-flex rounded-[14px] p-1', dark ? 'bg-ctl-raised' : 'border border-ax-border bg-white')}>
       {options.map((o) => (
         <button
           key={o.value}
@@ -423,19 +463,6 @@ export function Segmented<T extends string>({ value, options, onChange, label, d
           aria-checked={value === o.value}
           tabIndex={value === o.value ? 0 : -1}
           onClick={() => onChange(o.value)}
-          onKeyDown={(event) => {
-            const keys = ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp', 'Home', 'End'];
-            if (!keys.includes(event.key)) return;
-            event.preventDefault();
-            const buttons = Array.from(event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="radio"]') ?? []);
-            const current = buttons.indexOf(event.currentTarget);
-            const next = event.key === 'Home' ? 0
-              : event.key === 'End' ? buttons.length - 1
-              : (current + (event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length;
-            buttons[next]?.focus();
-            const option = options[next];
-            if (option) onChange(option.value);
-          }}
           className={cx(
             'inline-flex h-9 items-center gap-1.5 rounded-[10px] px-3 text-[13px] font-semibold transition-colors',
             value === o.value ? (dark ? 'bg-ax-green text-ax-navy' : 'bg-ax-navy text-white') : dark ? 'text-ctl-sub hover:text-white' : 'text-ax-muted hover:text-ax-navy',
@@ -445,6 +472,15 @@ export function Segmented<T extends string>({ value, options, onChange, label, d
           {o.label}
         </button>
       ))}
+    </RadioGroup>
+  );
+}
+
+/** A wide table that scrolls sideways. It can be reached by keyboard and has a name. */
+export function TableScroll({ label, className, children }: { label: string; className?: string; children: ReactNode }) {
+  return (
+    <div className={cx('relative overflow-x-auto', className)} role="region" aria-label={label} tabIndex={0}>
+      {children}
     </div>
   );
 }

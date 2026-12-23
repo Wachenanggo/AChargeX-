@@ -250,7 +250,7 @@ export function OnboardingScene({ step }: { step: number }) {
 // ------------------------------------------------------------ Empty states
 export function EmptyArt({ kind }: { kind: 'stations' | 'vehicles' | 'sessions' | 'payments' | 'offline' | 'search' }) {
   return (
-    <svg width="120" height="96" viewBox="0 0 120 96" role="img" aria-label="">
+    <svg width="120" height="96" viewBox="0 0 120 96" aria-hidden>
       <ellipse cx="60" cy="86" rx="44" ry="6" fill="#192338" opacity=".06" />
       <circle cx="60" cy="44" r="36" fill="#E3F8EF" />
       {kind === 'stations' && (
