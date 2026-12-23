@@ -17,7 +17,8 @@ Evidence levels (IMPLEMENTED, TESTED, VERIFIED, ACCEPTED) are defined in [SDLC.m
 
 **What stops the next level (staging, then private beta):** no admin or owner account exists on the live test project
 (AX-OPS-002), the test Worker's settings differ from the repository (AX-DEP-004), nothing has been tested live while
-signed in (AX-QA-001), there is no separate staging database, and known dependency flaws are open (AX-SEC-004).
+signed in (AX-QA-001), and there is no separate staging database. Work since 2026-12-19 is in unmerged pull requests
+(#4 to #14), so this file describes the last branch of that stack.
 
 ## Capabilities
 
@@ -69,8 +70,9 @@ Details: [live state verification](docs/deployment/LIVE_STATE_VERIFICATION.md).
 
 | Check | Result | Commit and date |
 |---|---|---|
-| Full CI, 6 jobs | Green | `44012e6`, 2026-12-19 |
-| Typecheck; `npm test`; Worker tests | OK; 96/96; 71 + 121 + 10 | `44012e6`, run locally 2026-12-23 |
-| SQL suites; RLS checks | 569 checks, 0 failed; 13/13 | `ac7bc9b`, 2026-12-19 |
-| Browser E2E: mock; real stack | 126/126; 122/122 | `ac7bc9b`, 2026-12-19 |
+| Full CI on the pull requests | Green on #4 to #12; see GitHub for #13 and #14 | 2026-12-23 |
+| Typecheck; `npm test`; Worker tests | OK; 101/101; 97 + 127 + 10 | `feat/opening-hours`; Worker on `feat/worker-frame-log`; 2026-12-23 |
+| SQL suites; RLS checks; backup rehearsal | 0 failed; 13/13; 13/13 | `feat/worker-frame-log`, 2026-12-23 |
+| Browser E2E: Worker mode; demo; real stack | 212/212; 12/12; 130/130 | `feat/opening-hours`; real stack on `feat/worker-frame-log`; 2026-12-23 |
+| Screens; accessibility | 119 without overflow or errors; 174 checks, 0 problems | `feat/opening-hours`, 2026-12-23 |
 | Live Worker route probe, not signed in | 64/64 | v12, 2026-12-19 |

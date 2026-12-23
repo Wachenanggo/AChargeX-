@@ -46,9 +46,11 @@ export function StationCard({
               </span>
             )}
           </span>
-          <span className="truncate text-[13px] text-ax-muted">
-            {station.address}, {station.city}
-            {sum.distance !== undefined && ` · ${fmtKm(sum.distance)}`}
+          <span className="flex min-w-0 text-[13px] text-ax-muted">
+            <span className="truncate">
+              {station.address}, {station.city}
+            </span>
+            {sum.distance !== undefined && <span className="shrink-0 whitespace-pre"> · {fmtKm(sum.distance)}</span>}
           </span>
         </span>
         {to && <ChevronRight className="mt-3 h-5 w-5 shrink-0 text-ax-muted" aria-hidden />}

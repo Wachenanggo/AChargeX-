@@ -8,6 +8,7 @@ import { api } from '../../lib/api';
 import { useApi, useNow } from '../../lib/hooks';
 import { useLive, useRefreshOn } from '../../lib/live';
 import { useAuth } from '../../auth/AuthProvider';
+import { HoursEditor, hoursValid, type Hours } from '../HoursEditor';
 import { CopyField, ListingBadge, type ConnectionCard } from '../shared';
 import { cx, timeAgo, formatPhp } from '../../lib/format';
 import { OWNER_API_ON_WORKER } from '../../lib/config';
@@ -30,6 +31,8 @@ export default function StationManage() {
   const [busy, setBusy] = useState(false);
   const [revoke, setRevoke] = useState<QrWithUrl | null>(null);
   const [cred, setCred] = useState<ConnectionCard | null>(null);
+  const [hours, setHours] = useState<Hours | null>(null);
+  const [hoursErr, setHoursErr] = useState<string>();
   const [prices, setPrices] = useState<Record<string, string>>({});
   /** Labels created in this visit, by connector: the only time a hashed (Worker) token can be shown. */
   const [fresh, setFresh] = useState<Record<string, string>>({});
@@ -88,6 +91,21 @@ export default function StationManage() {
     }
   };
 
+  const saveHours = async () => {
+    if (!hours) return;
+    setHoursErr(undefined);
+    setBusy(true);
+    try {
+      const r = await api<StationWithDetail>(`/api/stations/${id}`, { method: 'PATCH', body: { is24h: hours.is24h, ...(hours.is24h ? {} : { openingHours: hours.openingHours }) } });
+      st.setData(() => r);
+      setHours(null);
+    } catch (e) {
+      setHoursErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const anyConnected = s.chargers.some((c) => c.connected);
   const allCommissioned = s.chargers.every((c) => c.commissioned);
   const checklist = [
@@ -109,6 +127,9 @@ export default function StationManage() {
           <p className="text-[14px] text-ax-muted">
             {s.address}, {s.city} · {s.openingHours}
           </p>
+          <button type="button" className="mt-1 inline-flex min-h-[32px] items-center text-[13px] font-semibold text-ax-green-text underline-offset-2 hover:underline" onClick={() => { setHoursErr(undefined); setHours({ is24h: s.is24h, openingHours: s.openingHours }); }}>
+            Change hours
+          </button>
           <div className="mt-2 flex items-center gap-2">
             <ListingBadge status={s.listingStatus} />
             {s.isDemo && <DemoBadge />}
@@ -133,6 +154,15 @@ export default function StationManage() {
         </div>
       </div>
       {err && <Notice tone="error" className="mt-4">{err}</Notice>}
+      <Sheet open={!!hours} onClose={() => setHours(null)} title="Opening hours">
+        {hours && (
+          <div className="flex flex-col gap-4">
+            <HoursEditor value={hours} onChange={setHours} />
+            {hoursErr && <Notice tone="error">{hoursErr}</Notice>}
+            <Button loading={busy} disabled={!hoursValid(hours)} onClick={saveHours}>Save hours</Button>
+          </div>
+        )}
+      </Sheet>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-6">

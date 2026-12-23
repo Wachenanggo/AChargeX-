@@ -8,6 +8,7 @@ import { Button, Card, Input, Select, Notice, Chip } from '../../ui';
 import { api, idempotencyKey } from '../../lib/api';
 import { useAuth } from '../../auth/AuthProvider';
 import { cx } from '../../lib/format';
+import { HoursEditor } from '../HoursEditor';
 import { CopyField, type ConnectionCard } from '../shared';
 
 interface ConnIn {
@@ -140,15 +141,7 @@ export default function StationForm() {
             </Select>
             <Input label="Street address" required value={d.address} onChange={(e) => setD({ ...d, address: e.target.value })} className="md:col-span-2" />
             <Input label="City / municipality" required value={d.city} onChange={(e) => setD({ ...d, city: e.target.value })} />
-            <div className="flex flex-col gap-1.5">
-              <span className="text-[13px] font-semibold">Operating hours</span>
-              <div className="flex gap-2">
-                <Chip active={d.is24h} onClick={() => setD({ ...d, is24h: !d.is24h })}>
-                  24 hours
-                </Chip>
-                {!d.is24h && <input aria-label="Hours" className="h-9 min-w-0 flex-1 rounded-[12px] border border-ax-border px-3 text-[14px]" value={d.openingHours} onChange={(e) => setD({ ...d, openingHours: e.target.value })} />}
-              </div>
-            </div>
+            <HoursEditor value={d} onChange={(h) => setD({ ...d, ...h })} />
             <div className="md:col-span-2">
               <span className="text-[13px] font-semibold">Amenities</span>
               <div className="mt-2 flex flex-wrap gap-2">

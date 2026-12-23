@@ -18,7 +18,7 @@ Evidence before 2026-12-23 is in the [task history](docs/archive/TASK_HISTORY_20
 | AX-QA-002 | Accessibility and tablet interaction check | P1 | UI | IN_REVIEW | Maintainer review of the PR |
 | AX-QA-003 | Screen-reader check by a person | P1 | UI | BLOCKED | A person with a phone or computer that has a screen reader |
 | AX-DEP-004 | Decide test Worker environment and redeploy | P0 | DEPLOY | BLOCKED | Maintainer: choose `test` or `production` mode, approve deploy |
-| AX-DB-001 | Apply migration 0025 to the live test project | P0 | DATA | BLOCKED | Maintainer approval |
+| AX-DB-001 | Apply migrations 0025–0029 to the live test project | P0 | DATA | BLOCKED | Maintainer approval |
 | AX-OPS-002 | Create first live admin and approved owner | P0 | SECURITY | BLOCKED | Maintainer: sign up, approve role promotion |
 | AX-SEC-003 | Turn on leaked-password protection | P1 | SECURITY | BLOCKED | Maintainer: Supabase Auth setting |
 | AX-DEP-005 | Branch migration and protection | P1 | DEPLOY | BLOCKED | Maintainer decisions listed in the record |
@@ -35,12 +35,12 @@ Evidence before 2026-12-23 is in the [task history](docs/archive/TASK_HISTORY_20
 | AX-OPS-004 | Live backup, monitoring, on-call, rollback rehearsal | P0 | DEPLOY | BLOCKED | AX-OPS-007; maintainer: person, storage place, approval |
 | AX-DB-002 | Separate production database, with hardened grants | P0 | DATA | BACKLOG | Maintainer: project and cost |
 | AX-DEP-006 | Production Worker and Pages release | P0 | DEPLOY | BACKLOG | AX-DB-002, AX-DEP-005, AX-SEC-001, AX-OPS-004 |
-| AX-GO-001 | Compare Go screens with the visual references | P2 | UI | BACKLOG | — |
+| AX-GO-001 | Compare Go screens with the visual references | P2 | UI | IN_REVIEW | Maintainer review of the PR |
 | AX-GO-002 | Choose production map tile and place-search provider | P1 | UI | BACKLOG | Maintainer: provider and cost |
-| AX-NET-001 | Structured opening-hours editor | P3 | UI | BACKLOG | — |
+| AX-NET-001 | Structured opening-hours editor | P3 | UI | IN_REVIEW | Maintainer review of the PR |
 | AX-CTL-001 | OCPP message log and unregistered chargers on the Worker | P2 | OCPP | IN_REVIEW | Maintainer review of the PR |
 | AX-OCPP-003 | OCPP 2.0.1 on the Worker | P2 | OCPP | BACKLOG | AX-OCPP-002 |
-| AX-OCPP-004 | External test-suite run for OCPP 2.0.1 on Node | P2 | OCPP | BACKLOG | — |
+| AX-OCPP-004 | External test-suite run for OCPP 2.0.1 on Node | P2 | OCPP | BACKLOG | AX-OCPP-003: test the 2.0.1 code that will be released. Also needs 2.0.1 test triggers, which do not exist |
 | AX-QA-004 | Load and Cloudflare quota measurement | P1 | OCPP | BACKLOG | AX-DEP-004 |
 | AX-PAY-002 | Stored-value wallet | P3 | PAYMENT | DEFERRED | Legal decision: [wallet scope](docs/payments/WALLET_SCOPE_AND_LEDGER_GATE.md) |
 | AX-PAY-003 | Loyalty points | P3 | PAYMENT | DEFERRED | Would add a second discount path beside vouchers |
@@ -130,6 +130,49 @@ Evidence before 2026-12-23 is in the [task history](docs/archive/TASK_HISTORY_20
 - **Deployment impact:** Apply 0028 after 0027. The Worker needs no deploy for it
 - **Rollback:** In the header of 0028
 - **Evidence:** 2026-12-23, local: SQL suites 673 checks, 0 failed; RLS 13/13; real-stack E2E 129/129, including a payment failed and then paid
+
+### AX-NET-001 — Structured opening-hours editor
+
+- **Status:** IN_REVIEW
+- **Module:** Network, Go, shared
+- **Priority:** P3
+- **Risk:** UI
+- **Owner:** Claude Code session
+- **Business requirement:** R-NET-1
+- **User story:** As an owner, I want to choose opening hours and change them later, so that drivers know when they can charge.
+- **Dependencies:** None
+- **Technical design:** Hours stay short text on both backends, now in one standard form (`packages/shared/src/opening-hours.ts`). One editor serves the new-station form and the station page. Go shows "Open now" or "Closed now" when the text can be read.
+- **Acceptance criteria:**
+  - [x] 24 hours, daily, or weekdays and weekends apart, with closed days
+  - [x] An owner can change hours after creation (not possible before)
+  - [x] Open or closed is worked out in Philippine time, past midnight too; unknown text gives no claim
+- **Test cases:** `opening-hours.test.ts`, `web-cloudflare-mode.ts`
+- **Security impact:** None; the existing station-update permission applies
+- **Database migration impact:** None
+- **Deployment impact:** Web build only
+- **Rollback:** Revert the PR
+- **Evidence:** 2026-12-23, local; numbers in the PR. Holidays are not covered
+
+### AX-GO-001 — Compare Go screens with the visual references
+
+- **Status:** IN_REVIEW
+- **Module:** Go
+- **Priority:** P2
+- **Risk:** UI
+- **Owner:** Claude Code session
+- **Business requirement:** R-GO-1
+- **User story:** As the maintainer, I want the app to match the agreed look, so that its identity is kept.
+- **Dependencies:** None
+- **Technical design:** The seven references and the app, side by side at 390 px.
+- **Acceptance criteria:**
+  - [x] All seven screens compared; layout, colours, type and navigation match
+  - [x] Differences fixed or explained here
+- **Test cases:** `visual-audit.sh`
+- **Security impact:** None
+- **Database migration impact:** None
+- **Deployment impact:** Web build only
+- **Rollback:** Revert the PR
+- **Evidence:** 2026-12-23. Fixed: the distance was cut off in the station list. Kept on purpose: no GCash, Maya or card choices until a gateway exists; a fourth, custom limit; DEMO labels; compatibility shown as a result, not as buttons. Not built: saving a favourite station (bookmark in reference 04)
 
 ### AX-CTL-001 — OCPP message log and unregistered chargers on the Worker
 
@@ -252,10 +295,11 @@ These get the full template record when the blocker is removed.
 - **Acceptance criteria:** live variables equal the repository; `scripts/verify-worker-routes.mts` all PASS; rollback version noted.
 - **Details:** [live state](docs/deployment/LIVE_STATE_VERIFICATION.md) sections 2 and 3.
 
-### AX-DB-001 — Apply migration 0025 to the live test project
+### AX-DB-001 — Apply migrations 0025–0029 to the live test project
 
 - **Status:** BLOCKED
-- **Decision needed:** approval. It replaces one read-only reporting function and changes no data; rollback is the definition in 0016.
+- **Decision needed:** approval, after the PRs that contain them are merged. In order, and before the new Worker is deployed:
+  0025 reporting function; 0026 delayed refunds; 0027 commission, ledger, payouts; 0028 late payments; 0029 unregistered chargers. Each header has its rollback. Take a backup first (AX-OPS-007).
 - **Acceptance criteria:** applied; schema fingerprint equals the repository on all kinds; the project answers (two connection timeouts on 2026-12-23 need checking first).
 
 ### AX-OPS-002 — Create first live admin and approved owner

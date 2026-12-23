@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams, Link } from 'react-router-dom';
 import { ArrowLeft, Navigation, Clock, MapPin, Tag, Zap, Share2 } from 'lucide-react';
-import { can, canStartCharging, type StationWithDetail } from '@achargex/shared';
+import { can, canStartCharging, isOpenAt, type StationWithDetail } from '@achargex/shared';
 import { Button, Card, DemoBadge, Notice, Skeleton, Stat, EmptyState, IconButton, RadioGroup } from '../../ui';
 import { EmptyArt, StationArt } from '../../assets/illustrations';
 import { useGo } from '../data';
@@ -30,6 +30,7 @@ export default function StationDetails() {
   const station = fromCtx ?? fetched ?? undefined;
 
   const [selected, setSelected] = useState<string | undefined>(params.get('connector') ?? undefined);
+  const openNow = station && isOpenAt(station, new Date(now));
   const sum = useMemo(() => (station ? summarize(station, location) : undefined), [station, location]);
   const resv = useMyReservations();
 
@@ -116,10 +117,13 @@ export default function StationDetails() {
                   <MapPin className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
                   {station.address}, {station.city}
                 </p>
-                <p className="mt-1 flex items-center gap-1.5 text-[14px] text-ax-muted">
-                  <Clock className="h-4 w-4 shrink-0" aria-hidden />
+                <p className="mt-1 flex items-start gap-1.5 text-[14px] text-ax-muted">
+                  <Clock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+                  <span>
                   {sum?.distance !== undefined && `${fmtKm(sum.distance)} · `}
+                  {openNow !== undefined && !station.is24h && <span className={cx('font-semibold', openNow ? 'text-ax-green-text' : 'text-ax-busy')}>{openNow ? 'Open now' : 'Closed now'} · </span>}
                   {station.openingHours}
+                  </span>
                 </p>
               </div>
               {station.isDemo && <DemoBadge />}
