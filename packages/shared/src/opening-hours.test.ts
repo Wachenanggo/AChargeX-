@@ -23,7 +23,7 @@ describe('opening hours', () => {
   });
 
   it('concludes nothing from other text', () => {
-    for (const t of ['By appointment', '8-9', '13:00 AM – 9:00 PM', '8:00 AM – 8:00 AM', 'closed', '']) expect(open(t, '2026-12-21T12:00')).toBeUndefined();
+    for (const t of ['By appointment', '8-9', '13:00 AM – 9:00 PM', '8:00 AM – 8:00 AM', 'closed', '', 'Mon–Fri closed; Sat–Sun closed; Sat–Sun closed']) expect(open(t, '2026-12-21T12:00')).toBeUndefined();
   });
 
   it('uses Philippine time, whatever the device is set to', () => {

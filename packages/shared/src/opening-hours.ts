@@ -40,7 +40,7 @@ function parseRange(text: string): TimeRange | null | undefined {
 }
 
 export function parseOpeningHours(text: string): OpeningHours | undefined {
-  const split = /^Mon–Fri (.+); Sat–Sun (.+)$/.exec(text);
+  const split = /^Mon–Fri ([^;]+); Sat–Sun ([^;]+)$/.exec(text);
   if (split) {
     const weekdays = parseRange(split[1]);
     const weekend = parseRange(split[2]);
