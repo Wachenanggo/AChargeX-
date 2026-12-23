@@ -75,6 +75,7 @@ async function readBody(req: IncomingMessage): Promise<Record<string, unknown>> 
   }
 }
 
+const BODY_TYPES: Vehicle['bodyType'][] = ['sedan', 'suv', 'hatch', 'trike', 'van'];
 const CONNECTOR_TYPES: ConnectorType[] = ['CCS2', 'Type2', 'CHAdeMO', 'GBT', 'CCS1', 'Type1'];
 
 function str(v: unknown, field: string, max = 200): string {
@@ -257,7 +258,7 @@ export function createApi(store: Store, csms: Csms, cfg: ApiConfig) {
         nickname: body.nickname ? String(body.nickname).slice(0, 40) : undefined,
         batteryKwh: body.batteryKwh ? numIn(body.batteryKwh, 'batteryKwh', 1, 250) : undefined,
         connectors,
-        bodyType: (['sedan', 'suv', 'hatch', 'trike', 'van'] as const).includes(body.bodyType as Vehicle['bodyType']) ? (body.bodyType as Vehicle['bodyType']) : 'sedan',
+        bodyType: BODY_TYPES.includes(body.bodyType as Vehicle['bodyType']) ? (body.bodyType as Vehicle['bodyType']) : 'sedan',
         plate: body.plate ? String(body.plate).slice(0, 12) : undefined,
         isSelected: list.length === 0,
       };
@@ -270,10 +271,14 @@ export function createApi(store: Store, csms: Csms, cfg: ApiConfig) {
       const list = store.vehiclesFor(p.userId);
       const v = list.find((x) => x.id === params.id);
       if (!v) throw new HttpError(404, 'Vehicle not found');
+      const make = body.make === undefined ? v.make : str(body.make, 'make', 40);
+      const model = body.model === undefined ? v.model : str(body.model, 'model', 60);
+      const battery = body.batteryKwh === undefined ? v.batteryKwh : body.batteryKwh === null ? undefined : numIn(body.batteryKwh, 'batteryKwh', 1, 250);
+      Object.assign(v, { make, model, batteryKwh: battery });
+      if (BODY_TYPES.includes(body.bodyType as Vehicle['bodyType'])) v.bodyType = body.bodyType as Vehicle['bodyType'];
       if (body.isSelected === true) for (const x of list) x.isSelected = x.id === v.id;
       if (typeof body.nickname === 'string') v.nickname = body.nickname.slice(0, 40);
       if (typeof body.plate === 'string') v.plate = body.plate.slice(0, 12);
-      if (body.batteryKwh !== undefined) v.batteryKwh = numIn(body.batteryKwh, 'batteryKwh', 1, 250);
       if (Array.isArray(body.connectors)) {
         const c = body.connectors.filter((x): x is ConnectorType => CONNECTOR_TYPES.includes(x as ConnectorType));
         if (c.length) v.connectors = c;

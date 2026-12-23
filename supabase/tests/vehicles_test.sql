@@ -38,6 +38,16 @@ select pg_temp.chk('exactly one selected vehicle after the switch', (select stri
 select pg_temp.chk('update keeps connectors when the new list has no valid type', pg_temp.try_as('authenticated', pg_temp.c('A'), format($q$select public.cf_vehicle_update(%L, '{"connectors":["Bogus"]}') ->> 'connectors'$q$, pg_temp.c('V2'))), '["CCS2"]');
 select pg_temp.chk('update refuses a battery outside 1-250', pg_temp.try_as('authenticated', pg_temp.c('A'), format($q$select public.cf_vehicle_update(%L, '{"batteryKwh":0}')::text$q$, pg_temp.c('V2'))), 'ERR 22023 batteryKwh%');
 
+-- Changing what car it is (0031).
+select pg_temp.chk('driver changes the car and its plate', pg_temp.try_as('authenticated', pg_temp.c('A'), format($q$select (public.cf_vehicle_update(%L, '{"make":" Nissan ","model":"Leaf","bodyType":"hatch","plate":"NAB 1234","connectors":["CHAdeMO","Type2"],"batteryKwh":40}') - 'id' - 'userId')::text$q$, pg_temp.c('V1'))),
+  '{"make": "Nissan", "model": "Leaf", "plate": "NAB 1234", "bodyType": "hatch", "batteryKwh": 40.0, "connectors": ["CHAdeMO", "Type2"], "isSelected": false}');
+select pg_temp.chk('an unknown body type is ignored and an empty battery clears it', pg_temp.try_as('authenticated', pg_temp.c('A'), format($q$select (public.cf_vehicle_update(%L, '{"bodyType":"tank","batteryKwh":null}') - 'id' - 'userId')::text$q$, pg_temp.c('V1'))),
+  '{"make": "Nissan", "model": "Leaf", "plate": "NAB 1234", "bodyType": "hatch", "connectors": ["CHAdeMO", "Type2"], "isSelected": false}');
+select pg_temp.chk('an empty make is refused on update', pg_temp.try_as('authenticated', pg_temp.c('A'), format($q$select public.cf_vehicle_update(%L, '{"make":" "}')::text$q$, pg_temp.c('V1'))), 'ERR 22023 make%');
+select pg_temp.chk('a long model is refused on update', pg_temp.try_as('authenticated', pg_temp.c('A'), format($q$select public.cf_vehicle_update(%L, jsonb_build_object('model', repeat('x', 61)))::text$q$, pg_temp.c('V1'))), 'ERR 22023 model%');
+select pg_temp.chk('driver B cannot change A''s car', pg_temp.try_as('authenticated', pg_temp.c('B'), format($q$select public.cf_vehicle_update(%L, '{"make":"Hacked"}')::text$q$, pg_temp.c('V1'))), 'ERR P0002 Vehicle not found%');
+update public.vehicles set make = 'BYD' where id = pg_temp.c('V1')::uuid;
+
 -- Deleting the selected vehicle selects the oldest remaining one.
 select pg_temp.chk('delete the selected vehicle', pg_temp.try_as('authenticated', pg_temp.c('A'), format('select public.cf_vehicle_delete(%L)::text', pg_temp.c('V2'))), '{"ok": true}');
 select pg_temp.chk('the remaining vehicle is selected', (select string_agg(make || '=' || is_selected, ',') from public.vehicles where user_id = pg_temp.c('A')::uuid), 'BYD=true');

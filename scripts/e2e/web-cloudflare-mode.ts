@@ -170,11 +170,12 @@ async function cfRoute(route: Route) {
   }
   if (p === '/api/vehicles' && method === 'GET') return send(200, vehicles);
   if (p === '/api/vehicles' && method === 'POST') {
-    const v = { id: `veh-${vehicles.length + 1}`, userId: USER, make: body.make, model: body.model, connectors: body.connectors, bodyType: body.bodyType, batteryKwh: body.batteryKwh, isSelected: vehicles.length === 0 };
+    const v = { id: `veh-${vehicles.length + 1}`, userId: USER, make: body.make, model: body.model, connectors: body.connectors, bodyType: body.bodyType, batteryKwh: body.batteryKwh ?? undefined, plate: body.plate || undefined, isSelected: vehicles.length === 0 };
     vehicles.push(v);
     return send(200, v);
   }
   const vm = p.match(/^\/api\/vehicles\/([^/]+)$/);
+  if (vm && method === 'PATCH') return send(200, Object.assign(vehicles.find((v) => v.id === vm[1]), body));
   if (vm && method === 'DELETE') {
     vehicles = vehicles.filter((v) => v.id !== vm[1]);
     return send(200, { ok: true });
@@ -376,6 +377,97 @@ async function setup(page: Page, as: 'driver' | 'owner' | 'admin' = 'driver') {
   }, as === 'owner' ? [OWNER_JWT, OWNER, 'owner'] : as === 'admin' ? [ADMIN_JWT, ADMIN, 'admin'] : [JWT, USER, 'driver']);
 }
 
+/** Sign-up for a known address, an unconfirmed sign-in, a reset link and a password change, against a fake Supabase Auth. */
+async function authPhase(ctx: Awaited<ReturnType<Awaited<ReturnType<typeof chromium.launch>>['newContext']>>) {
+  const page = await ctx.newPage();
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const user = { id: USER, aud: 'authenticated', role: 'authenticated', email: 'driver@example.test', app_metadata: { role: 'driver' }, user_metadata: { full_name: 'Test driver' } };
+  let password = 'old-password-1';
+  let confirmed = false;
+  const calls: { method: string; path: string; body: any }[] = [];
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
+  await scriptRealtime(page);
+  await page.route(`${CF}/**`, cfRoute);
+  await page.route(`${NODE}/**`, (r) => r.abort('connectionrefused'));
+  await page.route(`${SB}/**`, (r) => {
+    const req = r.request();
+    const url = new URL(req.url());
+    const send = (status: number, body: unknown) => r.fulfill({ status, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    if (req.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
+    const body = req.postData() ? JSON.parse(req.postData()!) : undefined;
+    calls.push({ method: req.method(), path: url.pathname + url.search, body });
+    if (url.pathname.endsWith('/token')) {
+      if (body.password !== password) return send(400, { code: 400, error_code: 'invalid_credentials', msg: 'Invalid login credentials' });
+      if (!confirmed) return send(400, { code: 400, error_code: 'email_not_confirmed', msg: 'Email not confirmed' });
+      return send(200, { access_token: JWT, token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: 'r', user });
+    }
+    if (url.pathname.endsWith('/user') && req.method() === 'PUT') password = body.password;
+    if (url.pathname.endsWith('/user')) return send(200, user);
+    if (url.pathname.endsWith('/signup')) return send(200, { ...user, identities: [] }); // what Supabase answers for a known address
+    return send(200, {});
+  });
+  const called = (path: string) => calls.filter((c) => c.path.startsWith(`/auth/v1/${path}`));
+
+  await page.goto(`${APP}/signup`);
+  await page.getByLabel('Full name').fill('Test driver');
+  await page.getByLabel('Email').fill('driver@example.test');
+  await page.getByLabel('Password').fill('some-password');
+  await page.getByRole('button', { name: 'Create account' }).click();
+  await page.getByText(/If this address already has an account/).waitFor({ timeout: 10000 });
+  check(await page.getByRole('link', { name: 'Reset password' }).isVisible(), 'sign-up says why no email may come and offers a password reset');
+  await page.getByRole('button', { name: 'Send the email again' }).click();
+  await page.getByRole('button', { name: /Requested/ }).waitFor({ timeout: 5000 });
+  check(called('resend')[0]?.body.type === 'signup' && called('resend')[0].body.email === 'driver@example.test', 'the confirmation email can be requested again');
+  await shot(page, 'signup-sent-390', true);
+
+  await page.goto(`${APP}/signin`);
+  await page.getByLabel('Email').fill('driver@example.test');
+  await page.getByLabel('Password').fill(password);
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await page.getByText(/Confirm your email first/).waitFor({ timeout: 5000 });
+  check(await page.getByRole('button', { name: 'Send the email again' }).isVisible(), 'an unconfirmed account is told to confirm, and can ask for the email');
+  confirmed = true;
+
+  await page.goto(`${APP}/new-password`);
+  await page.getByText("This link doesn't work").waitFor({ timeout: 10000 });
+  check((await page.getByLabel('New password', { exact: true }).count()) === 0, 'no password form without a session');
+  await page.getByRole('link', { name: 'Send a new link' }).click();
+  await page.getByLabel('Email').fill('driver@example.test');
+  await page.getByRole('button', { name: 'Send reset link' }).click();
+  await page.getByText('Link sent').waitFor({ timeout: 5000 });
+  check(called('recover')[0]?.path.includes(encodeURIComponent(`${APP}/new-password`)), 'the reset link opens the new-password page');
+
+  // Supabase opens its Site URL when the address is not on its list: the root page must lead to the form as well.
+  await page.goto(`${APP}/#access_token=${JWT}&expires_in=3600&refresh_token=r&token_type=bearer&type=recovery`);
+  await page.waitForURL(/\/new-password$/, { timeout: 10000 });
+  check((await page.getByLabel('Current password').count()) === 0, 'a reset link leads to the form and does not ask for the old password');
+  await page.getByLabel('New password', { exact: true }).fill('new-password-2');
+  await page.getByLabel('New password again').fill('different');
+  await page.getByRole('button', { name: 'Save new password' }).click();
+  await page.getByText('The two new passwords are not the same.').waitFor({ timeout: 5000 });
+  check(password === 'old-password-1', 'two different passwords are not sent');
+  await shot(page, 'new-password-390', true);
+  await page.getByLabel('New password again').fill('new-password-2');
+  await page.getByRole('button', { name: 'Save new password' }).click();
+  await page.getByText('Password changed').waitFor({ timeout: 5000 });
+  check(password === 'new-password-2' && called('logout').some((c) => c.path.includes('scope=others')), 'the new password is saved and other devices are signed out');
+
+  await page.getByRole('link', { name: 'Go to your account' }).click();
+  await page.getByRole('link', { name: 'Change password' }).click();
+  await page.getByLabel('Current password').fill('wrong');
+  await page.getByLabel('New password', { exact: true }).fill('new-password-3');
+  await page.getByLabel('New password again').fill('new-password-3');
+  await page.getByRole('button', { name: 'Save new password' }).click();
+  await page.getByText('Your current password is not correct.').waitFor({ timeout: 5000 });
+  check(password === 'new-password-2', 'from Account, a wrong current password changes nothing');
+  await page.getByLabel('Current password').fill('new-password-2');
+  await page.getByRole('button', { name: 'Save new password' }).click();
+  await page.getByText('Password changed').waitFor({ timeout: 5000 });
+  check(password === 'new-password-3', 'from Account, the password changes with the right current password');
+  check(errors.length === 0, `no page errors in the sign-in phase ${errors.join(' | ')}`);
+}
+
 (async () => {
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -477,6 +569,37 @@ async function setup(page: Page, as: 'driver' | 'owner' | 'admin' = 'driver') {
   const add = cfCalls.find((c) => c.method === 'POST' && c.path === '/api/vehicles');
   check(!!add && add.auth === `Bearer ${JWT}` && !('userId' in add.body) && Array.isArray(add.body.connectors), 'add vehicle sent to the Worker with the driver token and no user id');
   check(cfCalls.filter((c) => c.method === 'GET' && c.path === '/api/vehicles').length >= 2, 'garage reloaded from the Worker after adding');
+  await page.getByRole('button', { name: /^Edit / }).first().click();
+  const sheet = page.getByRole('dialog');
+  await sheet.getByLabel('Make', { exact: true }).selectOption('Nissan');
+  await sheet.getByLabel('Plate number').fill('nab 1234');
+  await sheet.getByRole('button', { name: 'Save changes' }).click();
+  await page.getByText('NAB 1234').first().waitFor({ timeout: 10000 });
+  const changed = cfCalls.find((c) => c.method === 'PATCH' && c.path === '/api/vehicles/veh-1')?.body;
+  check(changed?.make === 'Nissan' && changed.model === 'Leaf' && changed.plate === 'NAB 1234' && changed.batteryKwh === 40 && changed.connectors.includes('CHAdeMO'), 'changing the car sends its make, model, battery, connectors and plate number');
+  await shot(page, 'garage-390', true);
+  await page.goto(`${APP}/account`);
+  await page.getByText('Nissan Leaf').waitFor({ timeout: 10000 });
+  check(await page.getByText('NAB 1234').isVisible(), 'account shows the car and its plate number');
+  await page.getByRole('button', { name: 'Change car or plate' }).click();
+  await sheet.getByLabel('Make', { exact: true }).selectOption('Other car');
+  await sheet.getByRole('button', { name: 'Save changes' }).click();
+  check(await sheet.getByText('Enter the make and model of your car.').isVisible(), 'a car that is not in the list needs a make and model');
+  await sheet.getByLabel('Car make').fill('BYD');
+  await sheet.getByLabel('Car model').fill('Sealion 7');
+  await sheet.getByLabel('Body type').selectOption('suv');
+  await shot(page, 'account-car-390');
+  await sheet.getByRole('button', { name: 'Save changes' }).click();
+  await page.getByText('BYD Sealion 7').waitFor({ timeout: 10000 });
+  check(vehicles[0].batteryKwh === null && vehicles[0].bodyType === 'suv', 'a car that is not in the list is saved, without the old battery size');
+  for (const width of [320, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.waitForTimeout(200);
+    check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `account has no sideways scroll at ${width}`);
+    await shot(page, `account-${width}`, true);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${APP}/garage`);
   await page.getByRole('button', { name: /^Remove / }).first().click();
   await page.getByRole('button', { name: 'Remove', exact: true }).click();
   await page.getByText('No vehicles yet').waitFor({ timeout: 10000 });
@@ -747,6 +870,8 @@ async function setup(page: Page, as: 'driver' | 'owner' | 'admin' = 'driver') {
   const controlOnNode = nodeHits.filter((p) => /^\/api\/(control|stations)/.test(p));
   check(controlOnNode.length === 0, `no Control call went to Node (node hits: ${[...new Set(nodeHits)].join(', ') || 'none'})`);
   check(errors.length === 0, `no page errors in the control phase ${errors.join(' | ')}`);
+
+  await authPhase(await browser.newContext({ viewport: { width: 390, height: 844 } }));
 
   await browser.close();
   console.log(results.map((r) => `PASS ${r}`).join('\n'));

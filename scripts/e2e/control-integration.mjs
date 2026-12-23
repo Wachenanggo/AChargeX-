@@ -256,6 +256,10 @@ check(actions.filter((a) => /command/.test(a)).length >= 3, 'audit has the remot
 r = await call('driver', 'POST', '/api/vehicles', { make: 'BYD', model: 'Dolphin', connectors: ['CCS2', 'Type2'], batteryKwh: 44.9, userId: ids.owner });
 check(r.status === 200 && r.data.userId === ids.driver && r.data.isSelected === true, `driver adds a vehicle; the owner id in the body is ignored (${r.status})`);
 const vehicleId = r.data?.id;
+r = await call('driver', 'PATCH', `/api/vehicles/${vehicleId}`, { make: 'Nissan', model: 'Leaf', bodyType: 'hatch', plate: 'NAB 1234', batteryKwh: null });
+check(r.status === 200 && r.data.make === 'Nissan' && r.data.model === 'Leaf' && r.data.plate === 'NAB 1234' && r.data.batteryKwh === undefined, `driver changes the car and its plate number (${r.status})`);
+r = await call('owner', 'PATCH', `/api/vehicles/${vehicleId}`, { make: 'Hacked' });
+check(r.status === 404, `another user cannot change the driver's car (${r.status})`);
 r = await call('driver', 'POST', '/api/vehicles', { make: 'Tesla', model: 'Model 3', connectors: ['CCS2'] });
 const second = r.data?.id;
 r = await call('driver', 'PATCH', `/api/vehicles/${second}`, { isSelected: true });

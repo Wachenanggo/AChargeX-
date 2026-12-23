@@ -17,9 +17,13 @@ No version has been released or tagged. Everything below is on `migration/cloudf
 - Network: Earnings page. Control: Settlements page with commission terms, balances and manual payouts, which are switched off (AX-PAY-005).
 - Owners choose opening hours with a form and can change them later; Go shows "Open now" or "Closed now" (AX-NET-001).
 - Control on the Worker shows a charger's last 100 OCPP messages, with card numbers and passwords masked, and lists chargers refused because nobody registered them (migration 0029) (AX-CTL-001).
+- Account shows your car. You can change the car and its plate number, and add a car that is not in the list (AX-GO-004).
+- You can change your password in Account (AX-GO-004).
 - Draft privacy notice and terms (not in force).
 
 ### Fixed
+- A password reset link now lets you choose a new password. Before, there was no page for it (AX-GO-004).
+- Sign-up no longer promises an email that is not sent to addresses that already have an account (AX-GO-004).
 - Money no longer gets stuck when the Worker stops halfway through a payment, a refund or a start, and a payout draft above the balance cannot be approved (AX-PAY-007).
 - The distance is no longer cut off in the station list (AX-GO-001).
 - A payment that arrives after it was marked failed is returned in full by itself. Before, staff were told to refund it but could not (AX-PAY-006).
@@ -37,7 +41,7 @@ No version has been released or tagged. Everything below is on `migration/cloudf
 - One development process, task list and project status; replaced documents archived (AX-OPS-003).
 
 ### Database
-- Migrations 0002–0030. All are on the live test project since 2026-12-23 (AX-DB-001).
+- Migrations 0002–0031. 0002–0030 are on the live test project since 2026-12-23 (AX-DB-001); 0031 is not (AX-GO-004).
 - Newest: 0026 (AX-PAY-004), 0027 (AX-PAY-005), 0028 (AX-PAY-006), 0029 (AX-CTL-001) and 0030 (AX-PAY-007).
 
 ## Before the migration branch (to 2026-12-17)

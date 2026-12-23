@@ -1,7 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { Mail, Lock, UserRound, ArrowLeft } from 'lucide-react';
-import { Logo, Button, Input, Notice } from '../../ui';
+import { Logo, Button, ButtonLink, Input, Notice } from '../../ui';
 import { useAuth } from '../../auth/AuthProvider';
 import { markOnboarded } from './Welcome';
 
@@ -27,6 +27,31 @@ function AuthShell({ title, sub, children, back = '/welcome' }: { title: string;
         <div className="mt-6 flex flex-1 flex-col">{children}</div>
       </div>
     </div>
+  );
+}
+
+function ResendConfirmation({ email }: { email: string }) {
+  const { resendConfirmation } = useAuth();
+  const [state, setState] = useState<'idle' | 'busy' | 'sent'>('idle');
+  const [err, setErr] = useState<string>();
+  const send = async () => {
+    setErr(undefined);
+    setState('busy');
+    try {
+      await resendConfirmation(email);
+      setState('sent');
+    } catch (x) {
+      setErr((x as Error).message);
+      setState('idle');
+    }
+  };
+  return (
+    <>
+      <Button type="button" variant="secondary" size="lg" block loading={state === 'busy'} disabled={state === 'sent'} onClick={send}>
+        {state === 'sent' ? 'Requested. Check your inbox and spam' : 'Send the email again'}
+      </Button>
+      {err && <Notice tone="error">{err}</Notice>}
+    </>
   );
 }
 
@@ -60,6 +85,7 @@ export function SignIn() {
       setBusy(false);
     }
   };
+  const unconfirmed = err === 'Email not confirmed';
   return (
     <AuthShell title="Welcome back" sub="Sign in to start charging and see your sessions.">
       <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
@@ -68,10 +94,11 @@ export function SignIn() {
         <Link to="/reset" className="-mt-1 self-end text-[13px] font-semibold text-ax-green-text">
           Forgot password?
         </Link>
-        {err && <Notice tone="error">{err}</Notice>}
+        {err && <Notice tone="error">{unconfirmed ? 'Confirm your email first. Open the link we sent you, then sign in.' : err}</Notice>}
         <Button type="submit" size="lg" block loading={busy}>
           Sign in
         </Button>
+        {unconfirmed && <ResendConfirmation key={email} email={email.trim()} />}
       </form>
       {googleEnabled && (
         <Button variant="secondary" size="lg" block className="mt-3" onClick={() => signInWithGoogle().catch((x) => setErr((x as Error).message))}>
@@ -128,8 +155,14 @@ export function SignUp() {
   };
   if (confirm)
     return (
-      <AuthShell title="Check your email" sub={`We sent a confirmation link to ${email}.`} back="/signin">
-        <Notice tone="success">Open the link on this device to finish creating your account.</Notice>
+      <AuthShell title="Check your email" sub={`If ${email} is new to AChargeX, a confirmation link is on its way.`} back="/signin">
+        <div className="flex flex-col gap-3">
+          <Notice tone="success">Open the link, then sign in with your email address. Check your spam folder too.</Notice>
+          <Notice tone="info" title="No email?">If this address already has an account, we don't send one. Sign in, or reset your password.</Notice>
+          <ButtonLink to="/signin" size="lg" block>Sign in</ButtonLink>
+          <ButtonLink to="/reset" variant="secondary" size="lg" block>Reset password</ButtonLink>
+          <ResendConfirmation email={email.trim()} />
+        </div>
       </AuthShell>
     );
   return (
@@ -184,6 +217,63 @@ export function ResetPassword() {
           </Button>
         </form>
       )}
+    </AuthShell>
+  );
+}
+
+/** New password: from a reset link, or from Account with the current password. */
+export function NewPassword() {
+  const { user, loading, mode, recovering, changePassword } = useAuth();
+  const [current, setCurrent] = useState('');
+  const [pw, setPw] = useState('');
+  const [again, setAgain] = useState('');
+  const [err, setErr] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
+  if (loading) return <AuthShell title="New password" sub="Checking your link…" back="/account">{null}</AuthShell>;
+  if (saved)
+    return (
+      <AuthShell title="Password changed" sub="Use the new password the next time you sign in." back="/account">
+        <ButtonLink to="/account" size="lg" block>Go to your account</ButtonLink>
+      </AuthShell>
+    );
+  if (mode === 'supabase' && (!user || user.role === 'guest'))
+    return (
+      <AuthShell title="This link doesn't work" sub="It may have expired or already been used." back="/signin">
+        <ButtonLink to="/reset" size="lg" block>Send a new link</ButtonLink>
+      </AuthShell>
+    );
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (pw.length < 8) return setErr('Use at least 8 characters.');
+    if (pw !== again) return setErr('The two new passwords are not the same.');
+    setErr(undefined);
+    setBusy(true);
+    try {
+      await changePassword(pw, current);
+      setSaved(true);
+    } catch (x) {
+      setErr((x as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const lock = <Lock className="h-4 w-4 text-ax-muted" />;
+  return (
+    <AuthShell title="New password" sub={user?.email ? `For ${user.email}.` : 'Choose a new password.'} back="/account">
+      <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+        <input type="email" autoComplete="username" value={user?.email ?? ''} readOnly hidden />
+        {!recovering && (
+          <>
+            <Input label="Current password" type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} leading={lock} required />
+            <Link to="/reset" className="-mt-1 self-end text-[13px] font-semibold text-ax-green-text">Forgot password?</Link>
+          </>
+        )}
+        <Input label="New password" type="password" autoComplete="new-password" minLength={8} hint="At least 8 characters" value={pw} onChange={(e) => setPw(e.target.value)} leading={lock} required />
+        <Input label="New password again" type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} leading={lock} required />
+        {err && <Notice tone="error">{err}</Notice>}
+        <Button type="submit" size="lg" block loading={busy}>Save new password</Button>
+      </form>
     </AuthShell>
   );
 }

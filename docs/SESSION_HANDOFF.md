@@ -14,8 +14,9 @@
 
 ## Next action
 
-1. AX-OPS-002: the maintainer signs up on the test site, says which account becomes admin and approves the promotion.
-2. AX-QA-001: the signed-in live run with that admin, an owner and a driver. It also closes AX-DEP-007.
+1. AX-GO-004 (in review): with approval, apply migration 0031 to the test project, then merge the PR. Not the other way round.
+2. AX-OPS-002: the maintainer has signed up. Two accounts exist, both drivers. They must say which one becomes admin and approve it.
+3. AX-QA-001: the signed-in live run with that admin, an owner and a driver. It also closes AX-DEP-007.
 
 There is no `READY` task. Do not start new features to fill the gap.
 

@@ -19,6 +19,7 @@ A task without a named owner belongs to the next session, or to the maintainer w
 | AX-OPS-008 | Repository and SDLC reconciliation | P1 | DOCS | DONE | Merged in PR #16, `1818283` |
 | AX-PAY-007 | Recover payments, refunds and starts that get stuck | P0 | PAYMENT | DONE | Merged in PR #15, `6870b88`; on the test systems since 2026-12-23 |
 | AX-QA-002 | Accessibility and tablet interaction check | P1 | UI | DONE | Merged in PR #9, `0b411b0`; on the test systems since 2026-12-23 |
+| AX-GO-004 | Change the car and its plate number; set a new password | P1 | UI | IN_REVIEW | Maintainer: apply migration 0031, then merge |
 | AX-QA-003 | Screen-reader check by a person | P1 | UI | BLOCKED | A person with a phone or computer that has a screen reader |
 | AX-DEP-004 | Decide test Worker environment and redeploy | P0 | DEPLOY | DONE | Deployed 2026-12-23 in `test` mode, 71/71 routes |
 | AX-DB-001 | Apply migrations 0025–0030 to the live test project | P0 | DATA | DONE | Applied 2026-12-23, schema equals the repository |
@@ -54,7 +55,33 @@ A task without a named owner belongs to the next session, or to the maintainer w
 
 ## Active and ready records
 
-None. Add the full record here when a task becomes `READY`.
+### AX-GO-004 — Change the car and its plate number; set a new password
+
+- **Status:** IN_REVIEW
+- **Module:** Go, account; vehicle SQL function; Node vehicle route
+- **Priority:** P1
+- **Risk:** UI, DATA, SECURITY
+- **Owner:** Claude Code session
+- **Business requirement:** R-GO-4
+- **User story:** As a driver, I want to change my car, its plate number and my password in Account, so that I need no help from staff.
+- **Dependencies:** None
+- **Technical design:** The Garage form is reused in Account. `PATCH /api/vehicles/:id` ignored make and model; migration 0031 and the Node route
+  now accept them. The Worker passes the body through and does not change. `/new-password` is a new page; before, a reset link signed the user in but nothing could set a password.
+- **Acceptance criteria:**
+  - [x] Account shows the selected car and plate number, and opens the form to change them
+  - [x] Make, model, body type, plate, battery and connectors can be changed; a car outside the list can be typed in
+  - [x] A driver cannot change another driver's car
+  - [x] A reset link leads to the new-password page, also when Supabase opens the site's front page instead
+  - [x] From Account, the current password is needed; other devices are signed out after a change
+  - [x] The sign-up page says that a known address gets no email, without saying whether this one is known; the email can be requested again
+- **Test cases:** `vehicles_test.sql`; vehicle checks in `control-integration.mjs`; garage, account and sign-in phases of `web-cloudflare-mode.ts`; `demo-lock.test.ts`
+- **Security impact:** Reviewed by the same session, not independently. The browser asks for the current password before a change; Supabase itself does
+  not enforce that for a signed-in session unless its "Secure password change" setting is on. The plate number is personal data: only its driver can read it, and the draft privacy notice now lists it
+- **Database migration impact:** 0031, one function replaced, no table or data change. Not live
+- **Deployment impact:** Apply 0031 before merging, because the merge rebuilds the test site. Allow the site's address in Supabase Auth (AX-DEP-007)
+- **Rollback:** Revert the PR; re-run `cf_vehicle_update` from 0011
+- **Evidence:** 2026-12-23, local: typecheck; unit 102/102; Worker 97 + 127 + 10; SQL, RLS and restore suites pass; real-stack E2E 132/132; browser E2E 237/237 with
+  accessibility scans; screens looked at. No real reset email was sent: Supabase Auth is faked in the browser tests
 
 ## Blocked records: what unblocks each one
 

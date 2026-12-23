@@ -29,7 +29,7 @@ export function PrivacyPage() {
       <h2>What we collect</h2>
       <ul>
         <li><b>Account:</b> your name, email address, password (stored only as a hash by our authentication provider) and your role.</li>
-        <li><b>Vehicles you add:</b> make, model, connector types and battery size.</li>
+        <li><b>Vehicles you add:</b> make, model, connector types, battery size and, if you enter it, the plate number.</li>
         <li><b>Charging sessions:</b> station, charger, start and stop times, energy delivered, cost, spending limit and the reason a session stopped.</li>
         <li><b>Payments:</b> amounts, status and the payment provider's reference. Card numbers and e-wallet credentials are entered with the payment provider, not with AChargeX, and we do not store them.</li>
         <li><b>Charging cards:</b> the card number you link, shown back to you only as its last four characters.</li>
