@@ -10,20 +10,20 @@ Evidence levels (IMPLEMENTED, TESTED, VERIFIED, ACCEPTED) are defined in [SDLC.m
 | | |
 |---|---|
 | **Release level** | 2, Preview ([levels](docs/releases/README.md)). **Not** ready for private beta, a charger pilot or production |
-| **Integration branch** | `migration/cloudflare` at `1818283`; PRs #4 to #16 merged 2026-12-23 |
-| **Deployed** | Nothing from those PRs. Live systems still run code from 2026-12-19 or earlier |
-| **Website for users** | Browse only. No public address is connected to a backend (AX-DEP-007) |
+| **Integration branch** | `migration/cloudflare` at `ac468a0`; PRs #4 to #17 merged 2026-12-23 |
+| **Deployed** | `ac468a0` on the **test** systems: Worker, database and website preview, 2026-12-23. Production: nothing |
+| **Website for users** | Test site connected to the live test backend: `https://migration-cloudflare.achargex.pages.dev`. No approved station yet (AX-DEP-007) |
 | **Released versions** | None |
 | **Real payments** | Off; no gateway chosen |
 | **Physical chargers** | None has ever connected |
 
 **What stops the next level (staging, then private beta):** no admin or owner account exists on the live test project
-(AX-OPS-002), the test Worker's settings differ from the repository (AX-DEP-004), nothing has been tested live while
+(AX-OPS-002), nothing has been tested live while
 signed in (AX-QA-001), and there is no separate staging database.
 
 ## Capabilities
 
-Everything below is merged. **None of it is deployed in its current form**; the live state is under Environments. Nothing is ACCEPTED.
+Everything below is merged and deployed to the test systems, but live only the guest view and refused access were checked. Nothing is ACCEPTED.
 
 | Capability | Evidence level | Limits |
 |---|---|---|
@@ -49,11 +49,11 @@ Everything below is merged. **None of it is deployed in its current form**; the 
 | Environment | State | Checked |
 |---|---|---|
 | GitHub Pages | Online, browse only, no backend address. Published from `claude/nice-meitner-26a3s1` at `a085685`, so it does **not** show the Cloudflare work | 2026-12-23 |
-| Cloudflare Pages previews | On for every branch; no backend variables set | 2026-12-23 |
+| Cloudflare Pages previews | On for every branch, with the test backend variables. The integration-branch address loads and answers; the Worker allows only that preview address | 2026-12-23 |
 | Cloudflare Pages production, `achargex.pages.dev` | Off; never deployed, so the address shows no site | 2026-12-23 |
-| Test Worker `achargex-ocpp` | v12, unchanged since 2026-12-19; variables differ from the repository | 2026-12-23 |
+| Test Worker `achargex-ocpp` | Version `f1791cdc` from `ac468a0`, `test` mode, test console on, jobs off; variables equal the repository | 2026-12-23 |
 | Production Worker | Configured in the repository, not deployed | 2026-12-23 |
-| Supabase test project | Schema equalled repository migrations 0001–0024 on 2026-12-19; 0025–0030 not applied. On 2026-12-23 it reported healthy and Auth answered, but **database requests timed out three times**, cause unknown | 2026-12-23 |
+| Supabase test project | Schema equals repository migrations 0001–0030 on every kind. Gateways and payouts off. Database requests timed out five times earlier that day, then worked; cause unknown | 2026-12-23 |
 | Render | No AChargeX service | 2026-12-23 |
 
 Details: [live state verification](docs/deployment/LIVE_STATE_VERIFICATION.md).
@@ -83,4 +83,4 @@ All on 2026-12-23. The first column is `1a6c3df` (PRs #4 to #14). The second is 
 | Browser E2E in Worker mode; real stack | 212/212; 130/130 | Passed in CI; 130/130 |
 | Screens; accessibility | 119 without overflow or errors; 174 checks, 0 problems | Passed in CI |
 | Runtime dependency advisories | 0 high or critical | Passed in CI |
-| Live Worker route probe, not signed in | 64/64 on v12, 2026-12-19 | Not deployed |
+| Live Worker route probe, not signed in | 64/64 on v12, 2026-12-19 | 71/71 on `f1791cdc` (`ac468a0`) |

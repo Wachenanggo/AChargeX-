@@ -180,8 +180,33 @@ so without a session a missing signed-in route cannot be told apart live; the in
 covers that for the source, and the v12 bundle was checked to contain the newest route strings (§2).
 Next step needs live test accounts: a driver, an owner (approved) and an admin, then a signed-in run.
 
-## 6. Repo migrations not yet on live
+## 6. Update of 2026-12-23
 
-| File | What | Risk | Apply when |
-|---|---|---|---|
-| `0025_cf_reconciliation_gaps.sql` | replaces the read-only, admin-only `cf_control_reconciliation`: new kinds `captured_without_completed_session`, `refunds_exceed_capture`, `demo_on_live_charger`; capture check also on refunded payments | none for data (function only); rollback = 0016's definition | after approval; then re-run the fingerprint (function md5 changes by design) |
+Sections 1 to 5 describe 2026-12-19. This section describes what runs now. Approved by the maintainer the same day.
+
+**Database.** 0025–0030 applied, one live migration per file. Header comments were left out of the applied text. `billing_settings` is
+otherwise unchanged (`allow_demo_on_live` is still true); `payouts_enabled` is false; both PayMongo gateways exist and are disabled.
+
+| Kind | Objects | md5 (repo = live) |
+|---|---|---|
+| columns | 39 | `6c283f820a7d66828a1dcb9b1ba2e78a` |
+| constraint | 200 | `5edfe938fa6442db57181a36cbfb232e` |
+| function | 144 | `b179f0192346ed05d961136f160d4b6e` |
+| function_acl | 144 | `9f6a230829137d9d55aa106db4d9711e` |
+| index | 96 | `84937d15f8a20f2ceed0a746d43c0558` |
+| policy | 33 | `db32a53513b70e0f7f8210027f6baadd` |
+| rls | 38 | `e8e6e8fae7aa8a5876b8b29ba4041d6c` |
+| table_grant | 24 | `0bc4ef28c3ef9e4244f238bd1e27a87f` |
+| trigger | 11 | `16d8324ea9974809b6aae1c4746797b4` |
+| view | 1 | `42a919a470dc53d5009d7ab854d63c7e` |
+
+**Worker.** Version `f1791cdc-3125-4035-bc45-e25b1e4f3a5d`, uploaded through the Cloudflare connector. Source SHA-256
+`8af8ac5d0e2774ece8dbe35e849b14cbeaa2c0760802943f7e17b1c0a618dbc0`, which is the `ac468a0` build with some variables renamed to make the
+upload small; minifying both gives the same bytes. Variables equal `wrangler.jsonc`, the three secrets were kept, and localhost is no longer an
+allowed origin. The schedule was not set. `/health` says `test`; `/test` answers 200; the route probe gives 71 passed, 0 failed.
+Rollback: version `cb512eec-0141-4dee-b693-c55297e7e0c5`.
+
+**Website.** Pages preview deployment `b541be76` of `ac468a0`, with five public preview variables: `VITE_CHARGING_API_URL`,
+`VITE_OWNER_API_ON_WORKER`, `VITE_CONTROL_API_ON_WORKER`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (the publishable key).
+Production deployments stay off and production variables were not changed.
+Rollback: remove the five variables and rebuild.
