@@ -44,3 +44,11 @@ jobs:
         with:
           languages: javascript-typescript, actions
       - uses: github/codeql-action/analyze@v4
+        with:
+          output: sarif
+      # The pull request check only covers changed code. This lists every finding, for people without access to the Security tab.
+      - name: List all findings
+        run: |
+          jq -r '.runs[] | (.tool.driver.rules + [.tool.extensions[]?.rules[]?]) as $rules | .results[]
+            | .ruleId as $id | ($rules | map(select(.id == $id)) | first | .properties["security-severity"] // "-") as $sev
+            | "\($sev)\t\($id)\t\(.locations[0].physicalLocation.artifactLocation.uri):\(.locations[0].physicalLocation.region.startLine)\t\(.message.text | split("\n")[0])"' sarif/*.sarif | sort -rn
