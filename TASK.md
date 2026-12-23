@@ -175,7 +175,12 @@ These get the full template record when the blocker is removed.
 ### AX-PAY-001 — Real payment gateway
 
 - **Status:** BLOCKED
-- **Needs:** provider choice, merchant approval, credentials, and the legal answers in AX-OPS-006.
+- **Prepared:** [comparison and recommendation](docs/payments/PROVIDER_COMPARISON.md),
+  [application pack](docs/payments/PROVIDER_APPLICATION_PACK.md), [draft emails](docs/payments/PROVIDER_EMAIL_DRAFTS.md) and the
+  adapter (AX-PAY-004). Nothing has been sent or submitted.
+- **Needs from the maintainer:** a registered business and bank account; the provider choice; the application and contract; the choice
+  between exact payment and prepay-then-refund; legal answers (AX-OPS-006).
+- **Next action:** fill in the brackets in the draft emails and send them.
 - **Acceptance criteria:** adapter passes the [gateway contract](docs/payments/GATEWAY_ADAPTERS.md); provider sandbox run passes; **`allow_demo_on_live` is set back to `false`** before any real money; security gate S4 met.
 
 ### AX-PAY-004 — PayMongo adapter, delayed refunds and missed-webhook recovery

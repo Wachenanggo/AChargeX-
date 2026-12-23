@@ -23,7 +23,7 @@ According to [PayMongo's QR Ph refund page](https://docs.paymongo.com/docs/qrph-
 must open it **within 3 days** to receive the money, or the refund fails. AChargeX prepays a limit and refunds the unused part, so most
 QR Ph sessions would end with a refund to claim. The adapter supports this, but it is a poor experience and the fee is paid on the
 whole prepaid amount. An alternative for the maintainer to decide: the customer pays the exact amount they want and charging stops there,
-so refunds become the exception.
+so refunds become the exception. Costs are in the [provider comparison](PROVIDER_COMPARISON.md).
 
 ## What the first test-mode run must confirm
 
