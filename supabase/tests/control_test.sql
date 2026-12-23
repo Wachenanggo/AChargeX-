@@ -128,5 +128,17 @@ select pg_temp.chk('repeat acknowledgement audited once', (select count(*)::text
 select pg_temp.chk('unknown alert → not found', pg_temp.try_as('authenticated', pg_temp.c('OP'), format('select public.cf_control_alert_ack(%L, gen_random_uuid())::text', pg_temp.c('T'))), 'ERR P0002%');
 select pg_temp.chk('admin reads the audit log', pg_temp.try_as('authenticated', pg_temp.c('AD'), format($q$select (public.cf_control_audit(%L)::text like '%%alert.ack%%')::text$q$, pg_temp.c('T'))), 'true');
 
+-- Unregistered chargers (0029) -----------------------------------------------------------
+select pg_temp.chk('unregistered: wrong Worker token refused', pg_temp.try_as('anon', null, format('select public.ocpp_worker_unregistered(%L, %L)::text', repeat('x', 40), 'CP-X')), 'ERR 42501%');
+select pg_temp.chk('unregistered: users cannot report', pg_temp.try_as('authenticated', pg_temp.c('AD'), format('select public.ocpp_worker_unregistered(%L, %L)::text', pg_temp.c('T'), 'CP-X')), 'ERR 42501 permission denied%');
+select pg_temp.chk('unregistered: markup refused', pg_temp.try_as('anon', null, format('select public.ocpp_worker_unregistered(%L, %L)::text', pg_temp.c('T'), '<b>x</b>')), 'ERR 22023%');
+select pg_temp.try_as('anon', null, format('select public.ocpp_worker_unregistered(%L, %L)::text', pg_temp.c('T'), 'CP-FLOOD-' || i)) from generate_series(1, 60) i;
+select pg_temp.chk('unregistered: at most 50 kept', (select count(*)::text from ocpp_private.unregistered_chargers), '50');
+delete from ocpp_private.unregistered_chargers;
+select pg_temp.try_as('anon', null, format('select public.ocpp_worker_unregistered(%L, %L)::text', pg_temp.c('T'), 'CP-TYPO'));
+insert into ocpp_private.unregistered_chargers (identity) select ocpp_identity from public.chargers limit 1;
+insert into ocpp_private.unregistered_chargers values ('CP-OLD', now() - interval '9 days', now() - interval '8 days');
+select pg_temp.chk('unregistered: only recent identities still not registered', pg_temp.try_as('authenticated', pg_temp.c('OP'), format($q$select string_agg(x ->> 'identity', ',') from jsonb_array_elements(public.cf_control_overview(%L) -> 'unregistered') x$q$, pg_temp.c('T'))), 'CP-TYPO');
+
 \ir report.psql
 rollback;

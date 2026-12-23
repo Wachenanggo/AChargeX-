@@ -38,7 +38,7 @@ Evidence before 2026-12-23 is in the [task history](docs/archive/TASK_HISTORY_20
 | AX-GO-001 | Compare Go screens with the visual references | P2 | UI | BACKLOG | — |
 | AX-GO-002 | Choose production map tile and place-search provider | P1 | UI | BACKLOG | Maintainer: provider and cost |
 | AX-NET-001 | Structured opening-hours editor | P3 | UI | BACKLOG | — |
-| AX-CTL-001 | OCPP frame log and unregistered chargers on the Worker | P2 | OCPP | BACKLOG | — |
+| AX-CTL-001 | OCPP message log and unregistered chargers on the Worker | P2 | OCPP | IN_REVIEW | Maintainer review of the PR |
 | AX-OCPP-003 | OCPP 2.0.1 on the Worker | P2 | OCPP | BACKLOG | AX-OCPP-002 |
 | AX-OCPP-004 | External test-suite run for OCPP 2.0.1 on Node | P2 | OCPP | BACKLOG | — |
 | AX-QA-004 | Load and Cloudflare quota measurement | P1 | OCPP | BACKLOG | AX-DEP-004 |
@@ -130,6 +130,30 @@ Evidence before 2026-12-23 is in the [task history](docs/archive/TASK_HISTORY_20
 - **Deployment impact:** Apply 0028 after 0027. The Worker needs no deploy for it
 - **Rollback:** In the header of 0028
 - **Evidence:** 2026-12-23, local: SQL suites 673 checks, 0 failed; RLS 13/13; real-stack E2E 129/129, including a payment failed and then paid
+
+### AX-CTL-001 — OCPP message log and unregistered chargers on the Worker
+
+- **Status:** IN_REVIEW
+- **Module:** Control, Worker, database
+- **Priority:** P2
+- **Risk:** OCPP
+- **Owner:** Claude Code session
+- **Business requirement:** R-CTL-1
+- **User story:** As an operator, I want to see what a charger said and which unknown chargers tried to connect, so that I can solve installation problems without the Cloudflare dashboard.
+- **Dependencies:** None
+- **Technical design:** The charger's Durable Object keeps its last 100 messages under one key, masked before storing (`frame-log.ts`); heartbeats are left out. A refused unknown identity is reported to `ocpp_worker_unregistered` (migration 0029); the overview lists the last 7 days. The pages already existed for the Node service.
+- **Acceptance criteria:**
+  - [x] Both directions are shown in order; card numbers, passwords, keys and unreadable text are never stored
+  - [x] A failed log write or report never changes what the charger receives
+  - [x] An unknown charger is still refused with 404, before and after migration 0029
+  - [x] Strangers cannot fill the table: 50 identities at most, checked characters only
+  - [x] The page does not call this log live
+- **Test cases:** `frame-log.test.ts`, `ocpp16.test.ts`, `auth.test.ts`, `control_test.sql`, `control-integration.mjs`, `web-cloudflare-mode.ts`
+- **Security impact:** Operators see masked messages. A stranger can put up to 50 false names on the overview
+- **Database migration impact:** 0029: one private table, one Worker-only function, `cf_control_overview` gains a field
+- **Deployment impact:** Works without 0029 (the list is then absent). One more storage write per message, except heartbeats
+- **Rollback:** Revert the PR; the header of 0029 has the database steps
+- **Evidence:** 2026-12-23, local; numbers in the PR
 
 ### AX-OPS-007 — Backup and restore tools, rehearsed locally
 

@@ -15,6 +15,7 @@
 import { type Env, checkConfig, registryMode } from './env';
 import { CLOSE_UNSUPPORTED_SUBPROTOCOL, H_AUTHENTICATED, H_IDENTITY, H_OFFERED, H_PROTOCOL } from './charger-do';
 import { lookupCharger, parseBasicAuth, verifyPasswordHash } from './charger-auth';
+import { registryUnregistered } from './registry';
 import { runTestSession, testConsoleEnabled, testConsolePage } from './test-console';
 import { simBridge } from './sim-bridge';
 import { simPage } from './sim-page';
@@ -147,7 +148,10 @@ async function handle(request: Request, env: Env): Promise<Response> {
       console.error(`[auth] registry lookup failed for ${identity}: ${found.detail}`);
       return text(503, 'Charger registry unavailable');
     }
-    if (found.kind === 'not_found') return text(404, 'Unknown charger');
+    if (found.kind === 'not_found') {
+      await registryUnregistered(env, identity); // best effort: the answer is the same either way
+      return text(404, 'Unknown charger');
+    }
     if (found.isSimulated) return text(403, 'Forbidden');
     // Stricter than the Node service: a registered charger with no credential is refused, never let in.
     if (!found.passwordHash) return text(401, 'Unauthorized');

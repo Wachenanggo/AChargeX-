@@ -27,13 +27,13 @@
  * Roles and validation live in migration 0009. A command row is written (pending)
  * before the Durable Object is asked to send anything; the answer is recorded by the
  * DO (registryCommandResult) and copied again here when a read finds the DB behind.
- * Not available on this backend: the per-charger OCPP frame log and the list of
- * unregistered chargers (the Worker refuses unknown identities without recording them).
+ * The per-charger message log lives in the charger's DO (frame-log.ts), with card numbers masked.
  */
 import { ApiError, type Caller, type Json, mapConnector, mapPayment, mapSession, mapStation, opt, readJsonBody, requireCaller, rest } from './api-common';
 import type { ConnectionInfo } from './charger-do';
 import type { CommandRecord } from './commands16';
 import type { Env } from './env';
+import type { LoggedFrame } from './frame-log';
 import { registryCommandResult, registryWritable } from './registry';
 
 export function controlApiEnabled(env: Env): boolean {
@@ -163,8 +163,11 @@ export const reconcileCommand = (env: Env, row: Json) => reconcile(env, row);
 async function chargerDetail(env: Env, caller: Caller, identity: string): Promise<Json> {
   const r = (await rpc(env, 'cf_control_charger', caller, { p_identity: identity })) as Json;
   let live: ConnectionInfo | null = null;
+  let log: LoggedFrame[] | undefined;
   try {
-    live = (await chargerStub(env, identity).connectionInfo()) as unknown as ConnectionInfo;
+    const stub = chargerStub(env, identity);
+    live = (await stub.connectionInfo()) as unknown as ConnectionInfo;
+    log = (await stub.frameLog()) as LoggedFrame[];
   } catch {
     live = null; // unknown, never "online"
   }
@@ -178,6 +181,7 @@ async function chargerDetail(env: Env, caller: Caller, identity: string): Promis
     connectors: ((r.connectors as Json[]) ?? []).map((k) => mapConnector(k, connected)),
     sessions: ((r.sessions as Json[]) ?? []).map(mapSession),
     commands,
+    log: log?.map((l) => ({ ...l, chargerIdentity: identity })),
   };
 }
 

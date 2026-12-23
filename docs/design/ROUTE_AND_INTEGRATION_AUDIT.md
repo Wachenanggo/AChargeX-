@@ -79,7 +79,7 @@ The current implementation is not Google Maps and does not require a Google Maps
 | QR | Owner/Worker QR label flow and customer resolution | Verify production public URL, revocation, and camera permission on physical devices |
 | OCPP | Node reference service plus Cloudflare Worker/one Durable Object per charger, OCPP 1.6J | Physical charger pilot; OCPP 2.0.1 is not ported to the Worker |
 | Network | Owner application, onboarding, station/charger management and scoped sessions | Cloudflare API remains disabled until migration 0008 is applied and owner approves flag enablement |
-| Control | Charger monitoring, approvals, remote commands, sessions, alerts, payments, audit | Cloudflare API remains disabled until migration 0009 is applied and operator flag is enabled; Worker does not persist OCPP frame log or list unknown chargers |
+| Control | Charger monitoring, approvals, remote commands, sessions, alerts, payments, audit | Cloudflare API remains disabled until migration 0009 is applied and operator flag is enabled; message log and unknown chargers added by AX-CTL-001 |
 | Realtime | Node SSE or Supabase Realtime change notifications | Cloudflare Realtime needs migration 0010 applied to the target live project |
 | Wallet | Current Go Wallet displays provider methods and payment/hold transaction history | Stored-value wallet/top-ups are not implemented; legal/product approval is a prerequisite, not a reason to add a second money ledger casually |
 | DOE station layer | Research and source/terms checklist only | No data imported; requires a licensed/authorized dataset and explicit owner confirmation |

@@ -142,12 +142,12 @@ export default function Overview() {
                 <span className="num font-semibold">{u.identity}</span>
                 <CtlBadge tone={u.connected ? 'green' : 'muted'}>{u.connected ? 'connected' : 'offline'}</CtlBadge>
                 <span className="text-ctl-sub">
-                  OCPP {u.version ?? '?'} · {[u.vendor, u.model].filter(Boolean).join(' ') || 'unknown model'} · first seen {timeAgo(u.firstSeen)}
+                  {u.version ? `OCPP ${u.version} · ${[u.vendor, u.model].filter(Boolean).join(' ') || 'unknown model'} · ` : `refused · last tried ${timeAgo(u.lastSeen)} · `}first seen {timeAgo(u.firstSeen)}
                 </span>
               </li>
             ))}
           </ul>
-          <p className="border-t border-ctl-line px-4 py-2 text-[12px] text-ctl-sub">These chargers reached the CSMS without a registration. They can't be used for charging until an owner registers them.</p>
+          <p className="border-t border-ctl-line px-4 py-2 text-[12px] text-ctl-sub">No owner has registered these identities, so they cannot be used for charging. Check the identity on the charger for a typing mistake.</p>
         </Panel>
       )}
     </div>

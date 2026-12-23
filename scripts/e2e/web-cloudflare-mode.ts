@@ -269,7 +269,7 @@ function controlRoute(p: string, method: string, url: URL, body: any, send: (s: 
     return send(200, { id: dm[1], status: 'completed' });
   }
   if (p === '/api/control/vouchers') return send(200, []);
-  if (p === '/api/control/overview') return send(200, { stations: { total: 1, approved: 1, pending: 0 }, chargers: { total: 1, online: 1, simulated: 0 }, connectors: { available: 1, charging: 0, faulted: 0, offline: 0 }, sessions: { active: 0, completed: 0, energyKwh: 0 }, alerts: 0 });
+  if (p === '/api/control/overview') return send(200, { stations: { total: 1, approved: 1, pending: 0 }, chargers: { total: 1, online: 1, simulated: 0 }, connectors: { available: 1, charging: 0, faulted: 0, offline: 0 }, sessions: { active: 0, completed: 0, energyKwh: 0 }, alerts: 0, unregistered: [{ identity: 'CP-TYPO-1', firstSeen: new Date(Date.now() - 7200_000).toISOString(), lastSeen: new Date(Date.now() - 60_000).toISOString(), connected: false }] });
   if (p === '/api/control/alerts' || p === '/api/control/sessions') return send(200, []);
   if (p === '/api/control/settlements') return send(200, settlements);
   if (p.startsWith('/api/control/owners/') || p.startsWith('/api/control/payouts')) {
@@ -307,6 +307,10 @@ function controlRoute(p: string, method: string, url: URL, body: any, send: (s: 
       connectors: [{ id: 'con-ctl-1', chargerId: 'chg-ctl', ocppConnectorId: 1, type: 'Type2', current: 'AC', powerKw: 22, status: 'Available', statusUpdatedAt: now }],
       sessions: [],
       commands: ctlCommand ? [ctlCommand] : [],
+      log: [
+        { id: 'l1', at: now, chargerIdentity: CTL_ID, direction: 'in', frame: '[2,"b1","BootNotification",{"chargePointVendor":"V","chargePointModel":"M"}]' },
+        { id: 'l2', at: now, chargerIdentity: CTL_ID, direction: 'out', frame: '[3,"b1",{"status":"Accepted"}]' },
+      ],
     });
   }
   if (p === `/api/control/chargers/${CTL_ID}/commands` && method === 'POST') {
@@ -632,9 +636,10 @@ async function setup(page: Page, as: 'driver' | 'owner' | 'admin' = 'driver') {
   await cp.getByText('Network overview').first().waitFor({ timeout: 15000 });
   await cp.waitForTimeout(500);
   check(adminCalls().some((c) => c.path === '/api/control/overview'), 'control overview read from the Worker with the admin token');
+  check(await cp.getByText('CP-TYPO-1').isVisible() && await cp.getByText(/refused · last tried/).isVisible(), 'overview lists an unregistered identity as refused');
   await cp.goto(`${APP}/control/chargers/${CTL_ID}`);
   await cp.getByRole('heading', { name: CTL_ID }).waitFor({ timeout: 10000 });
-  check(await cp.getByText('The OCPP frame log is not recorded on this backend.').isVisible(), 'charger detail says the frame log is not recorded (no empty "live" log)');
+  check(await cp.getByText('"BootNotification"').first().isVisible() && await cp.getByText(/The last 100 messages/).isVisible() && !(await cp.getByText(/log · live/).count()), 'charger detail shows the last messages, not labelled live');
   await cp.getByRole('button', { name: 'Soft reset' }).click();
   await cp.getByRole('button', { name: 'Send to charger' }).click();
   await cp.getByText('awaiting charger CALLRESULT').waitFor({ timeout: 5000 });

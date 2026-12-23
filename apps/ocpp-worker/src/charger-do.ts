@@ -8,6 +8,7 @@
  */
 import { DurableObject } from 'cloudflare:workers';
 import { CALL, CALLRESULT, OcppError, encodeError, encodeResult, parseFrame } from '@achargex/shared';
+import { FRAME_LOG_SIZE, type LoggedFrame, maskFrame } from './frame-log';
 import { type Env, heartbeatInterval } from './env';
 import { type ChargerState, handleCall16 } from './ocpp16';
 import { type RegistryKind, type ReservationEventKind, registryCall, registryCommandResult, registryReservationEvent, registryStartFailed, registryWritable } from './registry';
@@ -113,6 +114,7 @@ interface Attachment {
 }
 
 const STATE_KEY = 'state';
+const LOG_KEY = 'log';
 const AUTH_KEY = 'auth';
 
 /**
@@ -139,6 +141,8 @@ export class ChargerDO extends DurableObject<Env> {
    * here. In-memory is fine: an object only hibernates when this chain is idle.
    */
   private chain: Promise<void> = Promise.resolve();
+  private unlogged: LoggedFrame[] = [];
+  private logChain: Promise<void> = Promise.resolve();
 
   /** Returns the lock expiry (ms epoch) if new logins are refused right now, else null. */
   async authLockedUntil(now = Date.now()): Promise<number | null> {
@@ -221,6 +225,34 @@ export class ChargerDO extends DurableObject<Env> {
     return heartbeatInterval(this.env) * 3 * 1000;
   }
 
+  /** Every message to the charger goes through here, so that the operator's log is complete. */
+  private transmit(ws: WebSocket, text: string): void {
+    ws.send(text);
+    this.note('out', maskFrame(text));
+  }
+
+  private note(direction: LoggedFrame['direction'], frame: string): void {
+    if (this.unlogged.length === 0) this.ctx.waitUntil(Promise.resolve().then(() => this.saveLog()));
+    this.unlogged.push({ id: crypto.randomUUID(), at: new Date().toISOString(), direction, frame });
+  }
+
+  /** The log is a help for operators: failing to write it never affects the charger. */
+  private saveLog(): Promise<void> {
+    this.logChain = this.logChain.then(async () => {
+      const add = this.unlogged.splice(0);
+      if (!add.length) return;
+      const log = (await this.ctx.storage.get<LoggedFrame[]>(LOG_KEY)) ?? [];
+      await this.ctx.storage.put(LOG_KEY, [...log, ...add].slice(-FRAME_LOG_SIZE));
+    }).catch((e) => console.warn(`[log] not saved: ${(e as Error).message}`));
+    return this.logChain;
+  }
+
+  /** The last messages, oldest first. Heartbeats are left out: they say nothing new and would fill the log. */
+  async frameLog(): Promise<LoggedFrame[]> {
+    await this.saveLog();
+    return (await this.ctx.storage.get<LoggedFrame[]>(LOG_KEY)) ?? [];
+  }
+
   /** Make sure the single DO alarm fires no later than `at`. */
   private async ensureAlarm(at: number): Promise<void> {
     const current = await this.ctx.storage.getAlarm();
@@ -255,7 +287,7 @@ export class ChargerDO extends DurableObject<Env> {
     await this.ctx.storage.put(CALL_PREFIX + id, pending);
     await this.ensureAlarm(pending.expiresAt);
     try {
-      ws.send(JSON.stringify([CALL, id, 'RemoteStopTransaction', { transactionId }]));
+      this.transmit(ws, JSON.stringify([CALL, id, 'RemoteStopTransaction', { transactionId }]));
     } catch (e) {
       await this.ctx.storage.delete(CALL_PREFIX + id); // never sent: no reply to wait for
       throw e;
@@ -306,7 +338,7 @@ export class ChargerDO extends DurableObject<Env> {
     await this.ctx.storage.put(CALL_PREFIX + id, pending);
     await this.ensureAlarm(pending.expiresAt);
     try {
-      ws.send(JSON.stringify([CALL, id, 'RemoteStartTransaction', { connectorId, idTag }]));
+      this.transmit(ws, JSON.stringify([CALL, id, 'RemoteStartTransaction', { connectorId, idTag }]));
     } catch {
       await this.ctx.storage.delete(CALL_PREFIX + id);
       return { ok: false, detail: 'Charger connection lost' };
@@ -343,7 +375,7 @@ export class ChargerDO extends DurableObject<Env> {
     await this.ctx.storage.put({ [CALL_PREFIX + id]: pending, [RESV_PREFIX + req.reservationId]: expiry });
     await this.ensureAlarm(pending.expiresAt);
     try {
-      ws.send(JSON.stringify([CALL, id, 'ReserveNow', {
+      this.transmit(ws, JSON.stringify([CALL, id, 'ReserveNow', {
         connectorId: req.connectorId,
         expiryDate: new Date(expires).toISOString(),
         idTag: req.idTag,
@@ -367,7 +399,7 @@ export class ChargerDO extends DurableObject<Env> {
     await this.ctx.storage.put(CALL_PREFIX + id, pending);
     await this.ensureAlarm(pending.expiresAt);
     try {
-      ws.send(JSON.stringify([CALL, id, 'CancelReservation', { reservationId: ocppReservationId }]));
+      this.transmit(ws, JSON.stringify([CALL, id, 'CancelReservation', { reservationId: ocppReservationId }]));
     } catch {
       await this.ctx.storage.delete(CALL_PREFIX + id);
       return { ok: false, detail: 'Charger connection lost' };
@@ -409,7 +441,7 @@ export class ChargerDO extends DurableObject<Env> {
     await this.ctx.storage.put({ [CMD_PREFIX + commandId]: record, [CALL_PREFIX + commandId]: pending });
     await this.ensureAlarm(pending.expiresAt);
     try {
-      ws.send(JSON.stringify([CALL, commandId, call.action, call.payload]));
+      this.transmit(ws, JSON.stringify([CALL, commandId, call.action, call.payload]));
     } catch {
       await this.ctx.storage.delete(CALL_PREFIX + commandId);
       return this.finishCommand(commandId, 'offline', { message: 'Charger connection lost before sending' });
@@ -465,7 +497,7 @@ export class ChargerDO extends DurableObject<Env> {
     await this.ctx.storage.put(CALL_PREFIX + id, pending);
     await this.ensureAlarm(pending.expiresAt);
     try {
-      ws.send(JSON.stringify([CALL, id, action, payload]));
+      this.transmit(ws, JSON.stringify([CALL, id, action, payload]));
     } catch {
       await this.ctx.storage.delete(CALL_PREFIX + id);
       return { outcome: 'offline' };
@@ -584,7 +616,8 @@ export class ChargerDO extends DurableObject<Env> {
     if (att.epoch !== state.epoch) return ws.close(CLOSE_STALE, 'Stale connection');
 
     if (typeof message !== 'string') {
-      ws.send(encodeError('-1', 'ProtocolError', 'OCPP-J frames must be text'));
+      this.note('in', `(binary message, ${message.byteLength} bytes)`);
+      this.transmit(ws, encodeError('-1', 'ProtocolError', 'OCPP-J frames must be text'));
       return;
     }
 
@@ -592,10 +625,13 @@ export class ChargerDO extends DurableObject<Env> {
     try {
       frame = parseFrame(message);
     } catch (e) {
-      ws.send(encodeError(recoverId(message), (e as OcppError).code ?? 'ProtocolError', (e as Error).message));
+      this.note('in', maskFrame(message));
+      this.transmit(ws, encodeError(recoverId(message), (e as OcppError).code ?? 'ProtocolError', (e as Error).message));
       return;
     }
 
+    const quiet = frame.type === CALL && frame.action === 'Heartbeat';
+    if (!quiet) this.note('in', maskFrame(message));
     const at = new Date().toISOString();
 
     if (frame.type !== CALL) {
@@ -661,7 +697,7 @@ export class ChargerDO extends DurableObject<Env> {
         // Record activity first; never write a state copy loaded before the registry await.
         await this.ctx.storage.put<ChargerState>(STATE_KEY, { ...state, lastMessageAt: at });
         const out = await handleTx16(frame.action, frame.payload, (kind, data) => this.registryOrThrow(att.identity, kind, data));
-        ws.send(encodeResult(frame.id, out.result));
+        this.transmit(ws, encodeResult(frame.id, out.result));
         if (out.remoteStopTransactionId !== undefined) await this.sendRemoteStop(ws, out.remoteStopTransactionId);
         return;
       }
@@ -671,7 +707,8 @@ export class ChargerDO extends DurableObject<Env> {
         heartbeatIntervalS: heartbeatInterval(this.env),
       });
       await this.ctx.storage.put<ChargerState>(STATE_KEY, next); // persist, then reply
-      ws.send(encodeResult(frame.id, result));
+      if (quiet) ws.send(encodeResult(frame.id, result));
+      else this.transmit(ws, encodeResult(frame.id, result));
 
       if (frame.action === 'BootNotification' && next.boot) {
         this.mirror(att.identity, 'boot', { vendor: next.boot.vendor, model: next.boot.model, firmware: next.boot.firmware });
@@ -683,8 +720,8 @@ export class ChargerDO extends DurableObject<Env> {
       }
     } catch (e) {
       try {
-        if (e instanceof OcppError) ws.send(encodeError(frame.id, e.code, e.message, e.details));
-        else ws.send(encodeError(frame.id, 'InternalError', 'Internal error'));
+        if (e instanceof OcppError) this.transmit(ws, encodeError(frame.id, e.code, e.message, e.details));
+        else this.transmit(ws, encodeError(frame.id, 'InternalError', 'Internal error'));
       } catch {
         /* socket already closed */
       }
