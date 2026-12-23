@@ -14,6 +14,7 @@ Evidence before 2026-12-23 is in the [task history](docs/archive/TASK_HISTORY_20
 | AX-SEC-004 | Fix high and critical dependency advisories | P0 | SECURITY | IN_REVIEW | Maintainer review of the PR |
 | AX-PAY-004 | PayMongo adapter, delayed refunds and missed-webhook recovery | P0 | PAYMENT | IN_REVIEW | Maintainer review of the PR |
 | AX-PAY-005 | Commission, owner ledger and manual payouts | P1 | PAYMENT | IN_REVIEW | Maintainer review of the PR |
+| AX-PAY-006 | Return payments that arrive after a failure | P0 | PAYMENT | IN_REVIEW | Maintainer review of the PR |
 | AX-QA-002 | Accessibility and tablet interaction check | P1 | UI | IN_REVIEW | Maintainer review of the PR |
 | AX-QA-003 | Screen-reader check by a person | P1 | UI | BLOCKED | A person with a phone or computer that has a screen reader |
 | AX-DEP-004 | Decide test Worker environment and redeploy | P0 | DEPLOY | BLOCKED | Maintainer: choose `test` or `production` mode, approve deploy |
@@ -105,6 +106,29 @@ Evidence before 2026-12-23 is in the [task history](docs/archive/TASK_HISTORY_20
     They only see this repository's own tests on localhost. The fix (`@cloudflare/vitest-pool-workers` 0.23) needs vitest 4 and
     a rewrite of the Worker test mocks. The `wrangler pages deploy` advisory needs an attacker-chosen argument; Pages builds from Git here.
   - `workbox-build` runs at build time on this repository's own files.
+
+### AX-PAY-006 — Return payments that arrive after a failure
+
+- **Status:** IN_REVIEW
+- **Module:** Payments, database
+- **Priority:** P0
+- **Risk:** PAYMENT
+- **Owner:** Claude Code session
+- **Business requirement:** R-PAY-1
+- **User story:** As a driver whose payment went through after AChargeX gave up on it, I want my money back without asking.
+- **Dependencies:** AX-PAY-004
+- **Technical design:** The alert said "refund it manually", but `cf_admin_refund` only accepts captured payments, so staff could not. Now the payment is reopened and settled with 0, the path already used for a payment after a cancelled session. The state rule allows `failed → authorized` only for that. No Worker code changes.
+- **Acceptance criteria:**
+  - [x] The full amount is returned once, nothing starts, and the driver sees why
+  - [x] A second event changes nothing
+  - [x] A different amount or currency still goes to a person, with a message that names a step they can do
+  - [x] A failed payment cannot be reopened to keep money
+- **Test cases:** `payments_test.sql`; `scripts/e2e/control-integration.sh`
+- **Security impact:** Only signed gateway events reach this function, as before
+- **Database migration impact:** 0028, two functions replaced, no table or data change. Not live
+- **Deployment impact:** Apply 0028 after 0027. The Worker needs no deploy for it
+- **Rollback:** In the header of 0028
+- **Evidence:** 2026-12-23, local: SQL suites 673 checks, 0 failed; RLS 13/13; real-stack E2E 129/129, including a payment failed and then paid
 
 ### AX-SEC-005 — Dependency and code scanning in CI
 

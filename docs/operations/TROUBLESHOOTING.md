@@ -85,7 +85,7 @@ Control → Payments → Reconciliation lists problems by kind:
 | `failed_session_hold_not_voided` | failed session still holds money | check the gateway; void via settlement retry |
 | `settlement_retrying` | gateway settlement failing, retrying with backoff | check gateway status / credentials |
 | `refund_failed` | refund rejected by the gateway | check reason; retry or handle with the gateway |
-| `paid_after_failure` / `payment_review` | money arrived for a failed/expired session, or amount mismatch | review; the late payment is returned in full automatically where possible |
+| `paid_after_failure` / `payment_review` | the customer paid a different amount or currency than expected | return it in the gateway's own dashboard; AChargeX cannot refund it. The right amount paid late is returned automatically (0028) |
 | `checkout_pending_expired` | checkout never paid | informational |
 
 ## 7. Payment webhook failure
