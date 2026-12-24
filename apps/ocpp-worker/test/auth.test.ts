@@ -64,6 +64,18 @@ describe('password hashing parity with the Node service', () => {
 });
 
 describe('charger authentication (Security Profile 1)', () => {
+  it('accepts a charger that adds its ID to the URL a second time, with the same password check', async () => {
+    const at = (path: string, pass: string) =>
+      worker.fetch(new Request(`https://ocpp.test${path}`, { headers: { Upgrade: 'websocket', 'Sec-WebSocket-Protocol': 'ocpp1.6', Authorization: basic('CP-TWICE', pass) } }) as Request<unknown, IncomingRequestCfProperties>, prodEnv);
+    registry('CP-TWICE', charger('CP-TWICE', FIXTURE_HASH), { times: 2 });
+    expect((await at('/ocpp/CP-TWICE/CP-TWICE', 'wrong')).status).toBe(401);
+    const ok = await at('/ocpp/CP-TWICE/CP-TWICE', FIXTURE_PASSWORD);
+    expect(ok.status).toBe(101);
+    ok.webSocket!.accept();
+    ok.webSocket!.close();
+    expect((await at('/ocpp/CP-TWICE/CP-OTHER', FIXTURE_PASSWORD)).status).toBe(404);
+  });
+
   it('authenticates before answering an unsupported subprotocol (no 101 for a wrong password)', async () => {
     registry('CP-AUTH-PROTO', charger('CP-AUTH-PROTO', FIXTURE_HASH), { times: 2 });
     const noProto = (auth: string) =>

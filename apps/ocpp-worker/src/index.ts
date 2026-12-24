@@ -112,7 +112,8 @@ async function handle(request: Request, env: Env): Promise<Response> {
     return text(405, 'Method Not Allowed');
   }
 
-  const m = url.pathname.match(/^\/ocpp\/([^/]+)\/?$/);
+  // Some chargers add their ID to a URL that already has it, so /ocpp/<ID>/<ID> is the same charger.
+  const m = url.pathname.match(/^\/ocpp\/([^/]+)(?:\/\1)?\/?$/);
   if (!m) return text(404, 'Not Found — chargers connect to /ocpp/<identity>');
 
   if (request.method !== 'GET' || request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {

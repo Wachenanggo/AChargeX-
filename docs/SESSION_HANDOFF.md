@@ -14,7 +14,7 @@
 
 ## Next action
 
-1. AX-GO-004 (in review): with approval, apply migration 0031 to the test project, then merge the PR. Not the other way round.
+1. AX-OCPP-005 (in review): with approval, merge the PR and deploy the Worker to the test account. Ask Gold Cable the three questions in `docs/deployment/GOLD_CABLE_CHARGER.md`.
 2. AX-OPS-002: the maintainer has signed up. Two accounts exist, both drivers. They must say which one becomes admin and approve it.
 3. AX-QA-001: the signed-in live run with that admin, an owner and a driver. It also closes AX-DEP-007.
 

@@ -53,7 +53,7 @@ Everything below is merged and deployed to the test systems, but live only the g
 | Cloudflare Pages production, `achargex.pages.dev` | Off; never deployed, so the address shows no site | 2026-12-23 |
 | Test Worker `achargex-ocpp` | Version `f1791cdc` from `ac468a0`, `test` mode, test console on, jobs off; variables equal the repository | 2026-12-23 |
 | Production Worker | Configured in the repository, not deployed | 2026-12-23 |
-| Supabase test project | Schema equals repository migrations 0001–0030 on every kind. Gateways and payouts off. Database requests timed out five times earlier that day, then worked; cause unknown | 2026-12-23 |
+| Supabase test project | Schema equals repository migrations 0001–0031 on every kind. Gateways and payouts off. Database requests timed out five times earlier that day, then worked; cause unknown | 2026-12-23 |
 | Render | No AChargeX service | 2026-12-23 |
 
 Details: [live state verification](docs/deployment/LIVE_STATE_VERIFICATION.md).

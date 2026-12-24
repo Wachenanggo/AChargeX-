@@ -80,7 +80,8 @@ export function createOcppServer(o: OcppServerOptions) {
 
   server.on('upgrade', (req, socket, head) => {
     const url = new URL(req.url ?? '/', 'http://localhost');
-    const m = url.pathname.match(/^\/ocpp\/([^/]+)\/?$/);
+    // Some chargers add their ID to a URL that already has it (same rule as the Worker).
+    const m = url.pathname.match(/^\/ocpp\/([^/]+)(?:\/\1)?\/?$/);
     const reject = (code: number, msg: string) => {
       socket.write(`HTTP/1.1 ${code} ${msg}\r\nConnection: close\r\n\r\n`);
       socket.destroy();

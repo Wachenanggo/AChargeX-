@@ -17,6 +17,7 @@ No version has been released or tagged. Everything below is on `migration/cloudf
 - Network: Earnings page. Control: Settlements page with commission terms, balances and manual payouts, which are switched off (AX-PAY-005).
 - Owners choose opening hours with a form and can change them later; Go shows "Open now" or "Closed now" (AX-NET-001).
 - Find shows 33 stations from open data on the same map and list, marked "Not on AChargeX" (AX-GO-005).
+- Charger setup shows which detail goes in which field of a Gold Cable charger, and chargers that repeat their ID in the address can connect (AX-OCPP-005).
 - Control on the Worker shows a charger's last 100 OCPP messages, with card numbers and passwords masked, and lists chargers refused because nobody registered them (migration 0029) (AX-CTL-001).
 - Account shows your car. You can change the car and its plate number, and add a car that is not in the list (AX-GO-004).
 - You can change your password in Account (AX-GO-004).
@@ -42,7 +43,7 @@ No version has been released or tagged. Everything below is on `migration/cloudf
 - One development process, task list and project status; replaced documents archived (AX-OPS-003).
 
 ### Database
-- Migrations 0002–0031. 0002–0030 are on the live test project since 2026-12-23 (AX-DB-001); 0031 is not (AX-GO-004).
+- Migrations 0002–0031. All are on the live test project since 2026-12-23 (AX-DB-001, AX-GO-004).
 - Newest: 0026 (AX-PAY-004), 0027 (AX-PAY-005), 0028 (AX-PAY-006), 0029 (AX-CTL-001) and 0030 (AX-PAY-007).
 
 ## Before the migration branch (to 2026-12-17)

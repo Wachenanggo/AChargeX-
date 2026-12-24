@@ -19,7 +19,7 @@ A task without a named owner belongs to the next session, or to the maintainer w
 | AX-OPS-008 | Repository and SDLC reconciliation | P1 | DOCS | DONE | Merged in PR #16, `1818283` |
 | AX-PAY-007 | Recover payments, refunds and starts that get stuck | P0 | PAYMENT | DONE | Merged in PR #15, `6870b88`; on the test systems since 2026-12-23 |
 | AX-QA-002 | Accessibility and tablet interaction check | P1 | UI | DONE | Merged in PR #9, `0b411b0`; on the test systems since 2026-12-23 |
-| AX-GO-004 | Change the car and its plate number; set a new password | P1 | UI | IN_REVIEW | Maintainer: apply migration 0031, then merge |
+| AX-GO-004 | Change the car and its plate number; set a new password | P1 | UI | DONE | Merged in PR #19, `97908cf`; on the test systems since 2026-12-23 |
 | AX-QA-003 | Screen-reader check by a person | P1 | UI | BLOCKED | A person with a phone or computer that has a screen reader |
 | AX-DEP-004 | Decide test Worker environment and redeploy | P0 | DEPLOY | DONE | Deployed 2026-12-23 in `test` mode, 71/71 routes |
 | AX-DB-001 | Apply migrations 0025–0030 to the live test project | P0 | DATA | DONE | Applied 2026-12-23, schema equals the repository |
@@ -31,7 +31,8 @@ A task without a named owner belongs to the next session, or to the maintainer w
 | AX-SEC-002 | Role and RLS negative tests on the live project | P0 | SECURITY | BLOCKED | AX-OPS-002 |
 | AX-OCPP-002 | Physical OCPP 1.6J charger pilot | P0 | OCPP | BLOCKED | Hardware, AX-OPS-002, AX-QA-001 |
 | AX-PAY-001 | Real payment gateway | P0 | PAYMENT | BLOCKED | Maintainer: choose provider, merchant account, credentials |
-| AX-GO-005 | Open-data stations on the Find map and list | P2 | UI | IN_REVIEW | Maintainer: approve the merge |
+| AX-OCPP-005 | Prepare for Gold Cable chargers | P2 | OCPP | IN_REVIEW | Maintainer: approve the merge and the Worker deploy |
+| AX-GO-005 | Open-data stations on the Find map and list | P2 | UI | DONE | Merged in PR #20, `84352be`; on the test site since 2026-12-24 |
 | AX-GO-003 | DOE external station layer | P2 | DATA | BLOCKED | DOE data file and written reuse permission |
 | AX-OPS-005 | Turn on email notifications | P2 | DEPLOY | BLOCKED | Sender domain, provider key, approval |
 | AX-OPS-006 | Legal, tax and privacy review | P1 | DOCS | BLOCKED | Philippine lawyer and accountant |
@@ -56,9 +57,32 @@ A task without a named owner belongs to the next session, or to the maintainer w
 
 ## Active and ready records
 
-### AX-GO-005 — Open-data stations on the Find map and list
+### AX-OCPP-005 — Prepare for Gold Cable chargers
 
 - **Status:** IN_REVIEW
+- **Module:** Worker and Node charger login; Network, charger setup
+- **Priority:** P2
+- **Risk:** OCPP, SECURITY, UI
+- **Owner:** Claude Code session
+- **Business requirement:** Maintainer request, 2026-12-24, with two pages of the manufacturer's guide
+- **User story:** As a station owner, I want to know what to enter on my Gold Cable charger, so that it connects the first time.
+- **Dependencies:** The real test is AX-OCPP-002
+- **Technical design:** `/ocpp/<ID>/<ID>` is read as `/ocpp/<ID>`, because some chargers add their ID to the URL. The setup screens show the charger's own field names. Settings: [Gold Cable charger](docs/deployment/GOLD_CABLE_CHARGER.md)
+- **Acceptance criteria:**
+  - [x] Both forms of the address connect with the right password; a wrong password gets 401 and two different IDs get 404
+  - [x] Identity, URL and password fit the limits in the guide
+  - [x] The setup screens name the fields and say that no such charger has been tested
+- **Test cases:** `auth.test.ts` (Worker), `csms.test.ts` (Node), Network checks in `web-cloudflare-mode.ts`
+- **Security impact:** Reviewed by the same session. The password check, lockout and TLS rule are unchanged; the repeated ID must be identical
+- **Database migration impact:** None
+- **Deployment impact:** Worker deploy, with approval. The web part goes live with the merge
+- **Rollback:** Revert the PR; Worker rollback to version `f1791cdc`
+- **Evidence:** 2026-12-24, local tests. No Gold Cable charger has connected
+
+### AX-GO-005 — Open-data stations on the Find map and list
+
+- **Status:** DONE
+- **Merged:** 2026-12-24, PR #20, `84352be`. On the test site
 - **Module:** Go, Find
 - **Priority:** P2
 - **Risk:** UI
@@ -80,7 +104,8 @@ A task without a named owner belongs to the next session, or to the maintainer w
 
 ### AX-GO-004 — Change the car and its plate number; set a new password
 
-- **Status:** IN_REVIEW
+- **Status:** DONE
+- **Merged:** 2026-12-23, PR #19, `97908cf`. Migration 0031 is on the live test project; the live function equals the file
 - **Module:** Go, account; vehicle SQL function; Node vehicle route
 - **Priority:** P1
 - **Risk:** UI, DATA, SECURITY
@@ -100,7 +125,7 @@ A task without a named owner belongs to the next session, or to the maintainer w
 - **Test cases:** `vehicles_test.sql`; vehicle checks in `control-integration.mjs`; garage, account and sign-in phases of `web-cloudflare-mode.ts`; `demo-lock.test.ts`
 - **Security impact:** Reviewed by the same session, not independently. The browser asks for the current password before a change; Supabase itself does
   not enforce that for a signed-in session unless its "Secure password change" setting is on. The plate number is personal data: only its driver can read it, and the draft privacy notice now lists it
-- **Database migration impact:** 0031, one function replaced, no table or data change. Not live
+- **Database migration impact:** 0031, one function replaced, no table or data change
 - **Deployment impact:** Apply 0031 before merging, because the merge rebuilds the test site. Allow the site's address in Supabase Auth (AX-DEP-007)
 - **Rollback:** Revert the PR; re-run `cf_vehicle_update` from 0011
 - **Evidence:** 2026-12-23, local: typecheck; unit 102/102; Worker 97 + 127 + 10; SQL, RLS and restore suites pass; real-stack E2E 132/132; browser E2E 237/237 with

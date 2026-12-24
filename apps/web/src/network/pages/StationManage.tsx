@@ -13,6 +13,7 @@ import { CopyField, ListingBadge, type ConnectionCard } from '../shared';
 import { cx, timeAgo, formatPhp } from '../../lib/format';
 import { OWNER_API_ON_WORKER } from '../../lib/config';
 import { APP_URL } from '../../lib/config';
+import { ChargerFieldGuide } from '../ChargerFieldGuide';
 
 /**
  * Node returns every label with its token and URL. The Worker stores only a hash, so
@@ -328,6 +329,7 @@ export default function StationManage() {
             <CopyField label="Central System URL" value={cred.url} />
             <CopyField label="Identity" value={cred.identity} />
             {cred.password && <CopyField label="Password" value={cred.password} secret />}
+            <ChargerFieldGuide />
           </div>
         )}
       </Sheet>
@@ -357,6 +359,7 @@ function ChargerBlock({ charger, station, now, onRotate }: { charger: Charger; s
         <div className="flex flex-col gap-3 bg-ax-bg p-4">
           <p className="text-[13px] font-semibold">Connect your charger</p>
           {info.data && <CopyField label="Central System URL" value={info.data.url} />}
+          <ChargerFieldGuide />
           <p className="text-[12px] text-ax-muted">
             Username = identity above. {info.data?.supportedVersions.join(' / ')}.{' '}
             <button type="button" className="font-semibold text-ax-green-text" onClick={onRotate}>

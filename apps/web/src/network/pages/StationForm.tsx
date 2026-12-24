@@ -10,6 +10,7 @@ import { useAuth } from '../../auth/AuthProvider';
 import { cx } from '../../lib/format';
 import { HoursEditor } from '../HoursEditor';
 import { CopyField, type ConnectionCard } from '../shared';
+import { ChargerFieldGuide } from '../ChargerFieldGuide';
 
 interface ConnIn {
   type: ConnectorType;
@@ -99,6 +100,7 @@ export default function StationForm() {
                 <CopyField label="Charge point identity" value={c.identity} />
                 {c.password && <CopyField label="Password (Basic auth)" value={c.password} secret />}
               </div>
+              <ChargerFieldGuide />
               <p className="text-[12px] text-ax-muted">
                 Supports {c.supportedVersions.join(' and ')}. {c.security}
               </p>

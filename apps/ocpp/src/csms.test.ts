@@ -206,9 +206,9 @@ describe('CSMS end-to-end', () => {
     expect(created.body.station.listingStatus).toBe('draft');
     expect(cred.url).toContain(`/ocpp/${cred.identity}`);
 
-    const tryConnect = (user: string, pass: string) =>
+    const tryConnect = (user: string, pass: string, path = cred.identity) =>
       new Promise<number>((resolve) => {
-        const ws = new WebSocket(`ws://127.0.0.1:${port}/ocpp/${cred.identity}`, ['ocpp1.6'], {
+        const ws = new WebSocket(`ws://127.0.0.1:${port}/ocpp/${path}`, ['ocpp1.6'], {
           headers: { authorization: 'Basic ' + Buffer.from(`${user}:${pass}`).toString('base64') },
         });
         ws.on('unexpected-response', (_req, res) => resolve(res.statusCode ?? 0));
@@ -220,6 +220,10 @@ describe('CSMS end-to-end', () => {
       });
     expect(await tryConnect(cred.identity, 'wrong')).toBe(401);
     expect(await tryConnect(cred.identity, cred.password)).toBe(101);
+    // Some chargers add their ID to the URL a second time.
+    expect(await tryConnect(cred.identity, 'wrong', `${cred.identity}/${cred.identity}`)).toBe(401);
+    expect(await tryConnect(cred.identity, cred.password, `${cred.identity}/${cred.identity}`)).toBe(101);
+    expect(await tryConnect(cred.identity, cred.password, `${cred.identity}/AX-OTHER`)).toBe(404);
 
     // Real charger + draft station → cannot charge.
     const conId = created.body.station.connectors[0].id;
