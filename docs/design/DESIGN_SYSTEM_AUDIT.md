@@ -43,7 +43,7 @@ Colors are defined in `apps/web/tailwind.config.js`. Some components still use o
 
 `apps/web/src/ui/index.tsx` currently exports:
 
-- Brand: `BoltMark`, `Logo`
+- Brand: `Logo` (wordmark); app icon in `apps/web/public/images/app-icon.svg`
 - Actions: `Button`, `ButtonLink`, `IconButton`
 - Containers and filters: `Card`, `Chip`
 - Fields: `Input`, `Select`

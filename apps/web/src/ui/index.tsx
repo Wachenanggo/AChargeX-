@@ -4,26 +4,16 @@ import { Link, type LinkProps } from 'react-router-dom';
 import { X, Loader2, AlertTriangle, CheckCircle2, Info } from 'lucide-react';
 import { connectorTone, TONE_LABEL, type ConnectorStatus, type StatusTone } from '@achargex/shared';
 import { cx } from '../lib/format';
+import { LOGO_BODY, LOGO_GREEN } from './logo-paths';
 
 // ---------------------------------------------------------------- Logo
-export function BoltMark({ size = 26, className }: { size?: number; className?: string }) {
-  return (
-    <span className={cx('inline-flex items-center justify-center rounded-[8px] bg-ax-green', className)} style={{ width: size, height: size }} aria-hidden>
-      <svg width={size * 0.54} height={size * 0.54} viewBox="0 0 24 24" fill="#192338">
-        <path d="M13 2 4 14h7l-1 8 9-12h-7z" />
-      </svg>
-    </span>
-  );
-}
-
+/** The brand wordmark. `size` is the text size it sits next to. Artwork: ./logo-paths.ts. */
 export function Logo({ dark = false, size = 20, className }: { dark?: boolean; size?: number; className?: string }) {
   return (
-    <span className={cx('inline-flex items-center gap-1.5 font-extrabold tracking-[-0.5px]', className)} style={{ fontSize: size }}>
-      <BoltMark size={Math.round(size * 1.3)} />
-      <span className={dark ? 'text-white' : 'text-ax-navy'}>
-        ACharge<span className={dark ? 'text-ax-green' : 'text-ax-green-text'}>X</span>
-      </span>
-    </span>
+    <svg viewBox="240 330 3950 840" height={Math.round(size * 1.4)} role="img" aria-label="AChargeX" className={cx('block w-auto shrink-0', className)}>
+      <path d={LOGO_BODY} fillRule="evenodd" fill={dark ? '#FFFFFF' : '#041723'} />
+      <path d={LOGO_GREEN} fillRule="evenodd" fill={dark ? '#04E41E' : '#06BC06'} />
+    </svg>
   );
 }
 
