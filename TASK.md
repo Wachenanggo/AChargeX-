@@ -64,7 +64,7 @@ A task without a named owner belongs to the next session, or to the maintainer w
 - **Priority:** P2
 - **Risk:** OCPP, SECURITY, UI
 - **Owner:** Claude Code session
-- **Business requirement:** Maintainer request, 2026-12-24, with two pages of the manufacturer's guide
+- **Business requirement:** Maintainer request, 2026-12-24, with the manufacturer's guide (11 pages)
 - **User story:** As a station owner, I want to know what to enter on my Gold Cable charger, so that it connects the first time.
 - **Dependencies:** The real test is AX-OCPP-002
 - **Technical design:** `/ocpp/<ID>/<ID>` is read as `/ocpp/<ID>`, because some chargers add their ID to the URL. The setup screens show the charger's own field names. Settings: [Gold Cable charger](docs/deployment/GOLD_CABLE_CHARGER.md)
