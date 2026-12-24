@@ -1,0 +1,323 @@
+{
+ "release": "2026-12-16.0",
+ "stations": [
+  {
+   "id": "osm-n10703746877",
+   "name": "EV Charging Hub",
+   "lat": 14.65326,
+   "lng": 121.03549,
+   "source": "osm",
+   "ref": "node/10703746877",
+   "updated": "2023-11-02",
+   "operator": "Ayala Land Inc."
+  },
+  {
+   "id": "osm-n11923936294",
+   "name": "SM E-Vehicle Charging Station",
+   "lat": 14.95911,
+   "lng": 120.89062,
+   "source": "osm",
+   "ref": "node/11923936294",
+   "updated": "2025-06-02",
+   "connectors": [
+    "Type2"
+   ],
+   "access": "customers"
+  },
+  {
+   "id": "osm-n11935205445",
+   "name": "EV Charging Hub",
+   "lat": 16.39835,
+   "lng": 120.60878,
+   "source": "osm",
+   "ref": "node/11935205445",
+   "updated": "2024-05-26",
+   "operator": "AyalaLand"
+  },
+  {
+   "id": "osm-n11953464116",
+   "name": "Pasig City Electric Vehicle Charging Station",
+   "lat": 14.58073,
+   "lng": 121.0985,
+   "source": "osm",
+   "ref": "node/11953464116",
+   "updated": "2024-06-03",
+   "operator": "Pasig City LGU"
+  },
+  {
+   "id": "osm-n12446957698",
+   "name": "Shell Recharge",
+   "lat": 16.22573,
+   "lng": 120.49693,
+   "source": "osm",
+   "ref": "node/12446957698",
+   "updated": "2025-09-30"
+  },
+  {
+   "id": "osm-n12463388588",
+   "name": "MG Philippines charging station",
+   "lat": 10.71731,
+   "lng": 122.5472,
+   "source": "osm",
+   "ref": "node/12463388588",
+   "updated": "2024-12-30"
+  },
+  {
+   "id": "osm-n12862848460",
+   "name": "AC Mobility Holdings Incorporated charging station",
+   "lat": 14.54992,
+   "lng": 121.05185,
+   "source": "osm",
+   "ref": "node/12862848460",
+   "updated": "2025-05-25"
+  },
+  {
+   "id": "osm-n12887816454",
+   "name": "GALAXY Charge",
+   "lat": 14.96038,
+   "lng": 120.89486,
+   "source": "osm",
+   "ref": "node/12887816454",
+   "updated": "2025-06-05",
+   "connectors": [
+    "Type2"
+   ],
+   "access": "customers"
+  },
+  {
+   "id": "osm-n12950633881",
+   "name": "Megaworld Corporation charging station",
+   "lat": 14.57898,
+   "lng": 121.07683,
+   "source": "osm",
+   "ref": "node/12950633881",
+   "updated": "2025-06-25"
+  },
+  {
+   "id": "osm-n12980211308",
+   "name": "Charging station",
+   "lat": 14.44546,
+   "lng": 120.94973,
+   "source": "osm",
+   "ref": "node/12980211308",
+   "updated": "2026-01-06",
+   "connectors": [
+    "Type2"
+   ]
+  },
+  {
+   "id": "osm-n13072158270",
+   "name": "MG Super Charge",
+   "lat": 14.60576,
+   "lng": 121.05706,
+   "source": "osm",
+   "ref": "node/13072158270",
+   "updated": "2025-08-15",
+   "access": "customers"
+  },
+  {
+   "id": "osm-n13081283218",
+   "name": "ACMobility charging station",
+   "lat": 14.64847,
+   "lng": 121.07478,
+   "source": "osm",
+   "ref": "node/13081283218",
+   "updated": "2025-10-05"
+  },
+  {
+   "id": "osm-n13081283763",
+   "name": "Charging station",
+   "lat": 14.6181,
+   "lng": 121.05404,
+   "source": "osm",
+   "ref": "node/13081283763",
+   "updated": "2025-08-19",
+   "connectors": [
+    "Type2"
+   ],
+   "access": "customers"
+  },
+  {
+   "id": "osm-n13294048269",
+   "name": "MG charging station",
+   "lat": 7.0597,
+   "lng": 125.58232,
+   "source": "osm",
+   "ref": "node/13294048269",
+   "updated": "2025-11-10"
+  },
+  {
+   "id": "osm-n13449410011",
+   "name": "Vinfast charging station",
+   "lat": 14.42599,
+   "lng": 120.89153,
+   "source": "osm",
+   "ref": "node/13449410011",
+   "updated": "2026-05-03",
+   "connectors": [
+    "CCS1"
+   ]
+  },
+  {
+   "id": "osm-n13666070557",
+   "name": "Charging station",
+   "lat": 16.3999,
+   "lng": 120.61524,
+   "source": "osm",
+   "ref": "node/13666070557",
+   "updated": "2026-03-21"
+  },
+  {
+   "id": "osm-n13666070558",
+   "name": "ACMobility charging station",
+   "lat": 16.4006,
+   "lng": 120.61711,
+   "source": "osm",
+   "ref": "node/13666070558",
+   "updated": "2026-03-21"
+  },
+  {
+   "id": "osm-n13688427301",
+   "name": "Tesla Supercharger",
+   "lat": 14.59309,
+   "lng": 121.08041,
+   "source": "osm",
+   "ref": "node/13688427301",
+   "updated": "2026-06-24"
+  },
+  {
+   "id": "osm-n13691419396",
+   "name": "Robinsons Malls charging station",
+   "lat": 7.8273,
+   "lng": 123.43733,
+   "source": "osm",
+   "ref": "node/13691419396",
+   "updated": "2026-06-04"
+  },
+  {
+   "id": "osm-n13895420988",
+   "name": "BYD charging station",
+   "lat": 14.62856,
+   "lng": 121.01384,
+   "source": "osm",
+   "ref": "node/13895420988",
+   "updated": "2026-05-30",
+   "access": "customers"
+  },
+  {
+   "id": "osm-n14039750214",
+   "name": "BYD charging station",
+   "lat": 10.71091,
+   "lng": 122.54844,
+   "source": "osm",
+   "ref": "node/14039750214",
+   "updated": "2026-07-22"
+  },
+  {
+   "id": "osm-n14344961716",
+   "name": "Vinfast charging station",
+   "lat": 14.63214,
+   "lng": 121.07396,
+   "source": "osm",
+   "ref": "node/14344961716",
+   "updated": "2026-11-03"
+  },
+  {
+   "id": "osm-n9462686325",
+   "name": "Unioil charging station",
+   "lat": 14.55938,
+   "lng": 121.04073,
+   "source": "osm",
+   "ref": "node/9462686325",
+   "updated": "2024-05-10",
+   "connectors": [
+    "CCS2",
+    "CHAdeMO",
+    "Type2"
+   ]
+  },
+  {
+   "id": "osm-n9756145409",
+   "name": "Shell Recharge",
+   "lat": 14.58449,
+   "lng": 121.04507,
+   "source": "osm",
+   "ref": "node/9756145409",
+   "updated": "2022-05-20",
+   "operator": "Shell Pilipinas"
+  },
+  {
+   "id": "osm-w1446820338",
+   "name": "MG Electric Park. Charge. Drive.",
+   "lat": 7.06055,
+   "lng": 125.58707,
+   "source": "osm",
+   "ref": "way/1446820338",
+   "updated": "2026-07-24"
+  },
+  {
+   "id": "ovt-0a17f90d-f3c7-4f2d-86c8-ba3ae8341b1e",
+   "name": "Shell Recharge",
+   "lat": 14.55023,
+   "lng": 121.04701,
+   "source": "overture",
+   "updated": "2026-12-10"
+  },
+  {
+   "id": "ovt-82e6629a-b75a-4c57-a914-dc82b75d864a",
+   "name": "Shell Recharge",
+   "lat": 14.57642,
+   "lng": 121.06525,
+   "source": "overture",
+   "updated": "2026-12-10"
+  },
+  {
+   "id": "ovt-89d20e79-c6cf-4efa-a7dd-3700e4d0531d",
+   "name": "Shell Recharge",
+   "lat": 14.60105,
+   "lng": 121.05079,
+   "source": "overture",
+   "updated": "2026-12-10"
+  },
+  {
+   "id": "ovt-a07f2eed-c892-4a38-98fc-d7a14011679a",
+   "name": "Shell Recharge",
+   "lat": 14.61504,
+   "lng": 121.03814,
+   "source": "overture",
+   "updated": "2026-12-10"
+  },
+  {
+   "id": "ovt-abe86072-7e2c-4159-83f7-f394227cdbb5",
+   "name": "Shell Recharge",
+   "lat": 14.59119,
+   "lng": 121.05981,
+   "source": "overture",
+   "updated": "2026-12-10"
+  },
+  {
+   "id": "ovt-c4dbdfab-025c-42e6-adaf-77e3a5adb344",
+   "name": "Shell Recharge",
+   "lat": 14.59362,
+   "lng": 121.08125,
+   "source": "overture",
+   "updated": "2026-12-10"
+  },
+  {
+   "id": "ovt-c55da6d3-a607-4096-8d86-1b19a203fdc4",
+   "name": "Shell Recharge",
+   "lat": 14.57616,
+   "lng": 120.9839,
+   "source": "overture",
+   "updated": "2026-12-10"
+  },
+  {
+   "id": "ovt-fbfcb33d-b699-4d87-90b6-3e8bde15ac88",
+   "name": "Shell Recharge",
+   "lat": 14.60206,
+   "lng": 121.05223,
+   "source": "overture",
+   "updated": "2026-12-10"
+  }
+ ]
+}
