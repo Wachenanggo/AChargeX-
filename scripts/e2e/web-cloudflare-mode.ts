@@ -710,7 +710,15 @@ async function authPhase(ctx: Awaited<ReturnType<Awaited<ReturnType<typeof chrom
   check(!!create && /^ik_[0-9a-f]{24}$/.test(create.body.idempotencyKey), 'onboarding POST went to the Worker with an idempotency key');
   check(!!create && !/password|verifier|hash|owner_?id|listing_?status/i.test(JSON.stringify(create.body)), 'onboarding body carries no password, verifier, owner or listing state');
   check(((await op.textContent('main')) ?? '').includes('AX-E2E00001'), 'server-generated identity shown on the connection card');
-  await shot(op, `owner-credentials-1440`, true);
+  for (const width of [320, 390, 768, 1440]) {
+    await op.setViewportSize({ width, height: 900 });
+    if (width === 320) {
+      await op.getByText('Gold Cable charger: what goes where').focus();
+      await op.keyboard.press('Enter');
+    }
+    check(await op.getByText('The whole Central System URL. It must start with wss://.').isVisible() && await op.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Gold Cable field guide opens from the keyboard and fits at ${width}`);
+    await shot(op, `owner-credentials-${width}`, true);
+  }
   await op.getByRole('button', { name: 'Continue to station' }).click();
   await op.getByRole('button', { name: 'Submit for review' }).click();
   await op.getByText('Pending review').first().waitFor({ timeout: 10000 });
