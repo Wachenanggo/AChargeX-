@@ -193,11 +193,11 @@ export default function Find() {
 
   const list = (
     <div className="flex flex-col gap-3">
-      <div className="flex items-center justify-between text-[12px] text-ax-muted">
+      <div className="flex items-center justify-between gap-3 text-[12px] text-ax-muted">
         <span>
           {total} station{total === 1 ? '' : 's'}{external.length > 0 ? `, ${items.length} on AChargeX` : ''} · nearest to {location.label}
         </span>
-        {stations.some((s) => s.isDemo) && <DemoBadge label="DEMO DATA" />}
+        {stations.some((s) => s.isDemo) && <span className="shrink-0 whitespace-nowrap"><DemoBadge label="DEMO DATA" /></span>}
       </div>
       {loading && [0, 1, 2].map((k) => <Skeleton key={k} className="h-[132px] rounded-[20px]" />)}
       {!loading && total === 0 && (

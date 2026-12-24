@@ -16,6 +16,7 @@ No version has been released or tagged. Everything below is on `migration/cloudf
 - Refunds that a customer must claim appear in Wallet and on the receipt; admins can send a failed refund again (AX-PAY-004).
 - Network: Earnings page. Control: Settlements page with commission terms, balances and manual payouts, which are switched off (AX-PAY-005).
 - Owners choose opening hours with a form and can change them later; Go shows "Open now" or "Closed now" (AX-NET-001).
+- Find shows 33 stations from open data on the same map and list, marked "Not on AChargeX" (AX-GO-005).
 - Control on the Worker shows a charger's last 100 OCPP messages, with card numbers and passwords masked, and lists chargers refused because nobody registered them (migration 0029) (AX-CTL-001).
 - Account shows your car. You can change the car and its plate number, and add a car that is not in the list (AX-GO-004).
 - You can change your password in Account (AX-GO-004).

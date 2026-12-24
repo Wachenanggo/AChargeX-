@@ -31,6 +31,7 @@ A task without a named owner belongs to the next session, or to the maintainer w
 | AX-SEC-002 | Role and RLS negative tests on the live project | P0 | SECURITY | BLOCKED | AX-OPS-002 |
 | AX-OCPP-002 | Physical OCPP 1.6J charger pilot | P0 | OCPP | BLOCKED | Hardware, AX-OPS-002, AX-QA-001 |
 | AX-PAY-001 | Real payment gateway | P0 | PAYMENT | BLOCKED | Maintainer: choose provider, merchant account, credentials |
+| AX-GO-005 | Open-data stations on the Find map and list | P2 | UI | IN_REVIEW | Maintainer: approve the merge |
 | AX-GO-003 | DOE external station layer | P2 | DATA | BLOCKED | DOE data file and written reuse permission |
 | AX-OPS-005 | Turn on email notifications | P2 | DEPLOY | BLOCKED | Sender domain, provider key, approval |
 | AX-OPS-006 | Legal, tax and privacy review | P1 | DOCS | BLOCKED | Philippine lawyer and accountant |
@@ -54,6 +55,28 @@ A task without a named owner belongs to the next session, or to the maintainer w
 | AX-DEP-003 | Always-on Node backend | P3 | DEPLOY | DEFERRED | Fallback only (ADR-005); operations work moved to AX-OPS-004 |
 
 ## Active and ready records
+
+### AX-GO-005 — Open-data stations on the Find map and list
+
+- **Status:** IN_REVIEW
+- **Module:** Go, Find
+- **Priority:** P2
+- **Risk:** UI
+- **Owner:** Claude Code session
+- **Business requirement:** Maintainer request, 2026-12-24
+- **User story:** As a driver, I want to see other charging stations on the same map, so that I can plan a trip where AChargeX has none.
+- **Dependencies:** None. The official DOE list stays in AX-GO-003
+- **Technical design:** A generated data file in the web app, 33 stations. Rules and licences: [external stations](docs/research/EXTERNAL_STATIONS.md)
+- **Acceptance criteria:**
+  - [x] Same map and same list as our stations, sorted by distance
+  - [x] White pin, "Not on AChargeX", source and year; no price, status or start
+  - [x] Filters on facts the source does not give hide them
+- **Test cases:** `external-stations.test.ts`; Find checks in `web-cloudflare-mode.ts`
+- **Security impact:** None: public data, read only
+- **Database migration impact:** None
+- **Deployment impact:** Web app only
+- **Rollback:** Revert the PR
+- **Evidence:** 2026-12-24, local: typecheck, unit tests and browser E2E with accessibility scans. No station was visited
 
 ### AX-GO-004 — Change the car and its plate number; set a new password
 
