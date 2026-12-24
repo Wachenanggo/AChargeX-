@@ -644,6 +644,26 @@ async function authPhase(ctx: Awaited<ReturnType<Awaited<ReturnType<typeof chrom
   await page.getByRole('heading', { name: 'Terms of use' }).waitFor({ timeout: 10000 });
   check(await page.getByText('Draft — pending legal review').isVisible(), 'terms page reachable from the privacy notice, banner shown');
 
+  // stations from open data on the same map and list, never startable
+  for (const [path, width] of [['/find?q=vinfast', 320], ['/find', 390], ['/find?view=list', 390], ['/find', 768], ['/find', 1440]] as const) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(`${APP}${path}`);
+    const list = path.includes('list') || width >= 768;
+    if (list) await page.getByRole('article').first().waitFor({ timeout: 10000 });
+    else await page.locator('.ax-pin').first().waitFor({ timeout: 10000 });
+    if (list) check(await page.getByText(/ stations, 2 on AChargeX/).isVisible() && (await page.locator('article a[href*="/station/"]').count()) === 0, `one list with both kinds, and no way to start at an outside station (${path} ${width})`);
+    check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `no sideways scroll at ${path} ${width}`);
+    if (width === 390 && !list) {
+      await page.goto(`${APP}/find?q=mg+electric`);
+      await page.getByAltText(/not on AChargeX/).or(page.getByTitle(/not on AChargeX/)).first().click();
+      await page.getByRole('article').waitFor({ timeout: 5000 });
+      check(await page.getByRole('link', { name: 'Directions' }).isVisible() && (await page.getByRole('link', { name: /OpenStreetMap, updated 2026/ }).count()) === 1, 'tapping an outside pin shows its source and directions');
+    }
+    await page.waitForTimeout(500);
+    await shot(page, `ext-${path.includes('list') ? 'list' : 'map'}-${width}`);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+
   // honest offline status for a real station
   await page.goto(`${APP}/station/st-real-1?connector=co-r1`);
   await page.getByText('Real station (charger offline)').first().waitFor({ timeout: 10000 });

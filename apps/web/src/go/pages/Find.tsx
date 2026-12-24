@@ -7,6 +7,8 @@ import { EmptyArt } from '../../assets/illustrations';
 import { useGo, geocode } from '../data';
 import { useMediaQuery } from '../../lib/hooks';
 import { StationMap } from '../components/StationMap';
+import { ExternalStationCard } from '../components/ExternalStationCard';
+import { applyExternalFilters, EXTERNAL_STATIONS } from '../components/external-stations';
 import { StationCard } from '../components/StationCard';
 import { applyFilters, activeFilterCount, DEFAULT_FILTERS, type Filters } from '../components/station-utils';
 import { ConnectorIcon } from '../../assets/illustrations';
@@ -30,11 +32,27 @@ export default function Find() {
   const [me, setMe] = useState<{ lat: number; lng: number } | null>(location.precise ? location : null);
 
   const items = useMemo(() => applyFilters(stations, f, selectedVehicle, location), [stations, f, selectedVehicle, location]);
+  const external = useMemo(() => applyExternalFilters(EXTERNAL_STATIONS, f, selectedVehicle, location), [f, selectedVehicle, location]);
+  const total = items.length + external.length;
   const selected = items.find((i) => i.s.id === selectedId);
+  const selectedExternal = external.find((i) => i.s.id === selectedId);
+  // One list and one map for both, nearest first.
+  const rows = useMemo(
+    () => [...items.map((i) => ({ ours: i, d: i.sum.distance ?? 0 })), ...external.map((e) => ({ ext: e, d: e.distance }))].sort((a, b) => a.d - b.d),
+    [items, external],
+  );
+  const pins = useMemo(
+    () => [
+      ...items.map(({ s, sum }) => ({ id: s.id, name: s.name, lat: s.lat, lng: s.lng, tone: sum.tone, deal: !!s.deal })),
+      ...external.map(({ s }) => ({ id: s.id, name: s.name, lat: s.lat, lng: s.lng, tone: 'external' as const })),
+    ],
+    [items, external],
+  );
 
   // Initial focus: the first query result, otherwise the current location.
   useEffect(() => {
-    if (f.q && items[0]) setFocus([items[0].s.lat, items[0].s.lng]);
+    const hit = items[0] ?? external[0];
+    if (f.q && hit) setFocus([hit.s.lat, hit.s.lng]);
   }, [f.q]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const runSearch = async (e?: FormEvent) => {
@@ -42,7 +60,7 @@ export default function Find() {
     const q = qInput.trim();
     setGeoMsg(undefined);
     const next = { ...f, q };
-    const matches = applyFilters(stations, next, selectedVehicle, location);
+    const matches = [...applyFilters(stations, next, selectedVehicle, location), ...applyExternalFilters(EXTERNAL_STATIONS, next, selectedVehicle, location)];
     if (q && matches.length === 0) {
       // No station matches → treat it as a place search.
       setGeoBusy(true);
@@ -177,22 +195,35 @@ export default function Find() {
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between text-[12px] text-ax-muted">
         <span>
-          {items.length} station{items.length === 1 ? '' : 's'} · nearest to {location.label}
+          {total} station{total === 1 ? '' : 's'}{external.length > 0 ? `, ${items.length} on AChargeX` : ''} · nearest to {location.label}
         </span>
         {stations.some((s) => s.isDemo) && <DemoBadge label="DEMO DATA" />}
       </div>
       {loading && [0, 1, 2].map((k) => <Skeleton key={k} className="h-[132px] rounded-[20px]" />)}
-      {!loading && items.length === 0 && (
+      {!loading && total === 0 && (
         <EmptyState art={<EmptyArt kind="search" />} title="No stations match" action={<Button variant="secondary" onClick={() => setF(DEFAULT_FILTERS)}>Clear filters</Button>}>
           Try removing a filter or searching a nearby city.
         </EmptyState>
       )}
-      {items.map(({ s, sum }) =>
-        isSplit ? (
+      {rows.map((row) => {
+        if ('ext' in row) {
+          const { s, distance } = row.ext;
+          return (
+            <ExternalStationCard key={s.id} station={s} distance={distance} selected={s.id === selectedId} onSelect={isSplit ? () => { setSelectedId(s.id); setFocus([s.lat, s.lng]); } : undefined} />
+          );
+        }
+        const { s, sum } = row.ours;
+        return isSplit ? (
           <StationCard key={s.id} station={s} sum={sum} offline={offline} selected={s.id === selectedId} onSelect={() => { setSelectedId(s.id); setFocus([s.lat, s.lng]); }} />
         ) : (
           <StationCard key={s.id} station={s} sum={sum} offline={offline} to={`/station/${s.id}`} />
-        ),
+        );
+      })}
+      {external.length > 0 && (
+        <p className="text-[12px] text-ax-muted">
+          Stations marked "Not on AChargeX" come from <a className="underline" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a> and{' '}
+          <a className="underline" href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noreferrer">Overture Maps</a>. We have not checked them, so confirm before you go.
+        </p>
       )}
     </div>
   );
@@ -200,7 +231,7 @@ export default function Find() {
   const map = (
     <StationMap
       className="h-full w-full"
-      items={items}
+      items={pins}
       selectedId={selectedId}
       onSelect={(id) => setSelectedId(id)}
       center={location}
@@ -209,7 +240,11 @@ export default function Find() {
     />
   );
 
-  const preview = selected && (
+  const preview = selectedExternal ? (
+    <div className="animate-sheet rounded-[20px] bg-white shadow-float">
+      <ExternalStationCard station={selectedExternal.s} distance={selectedExternal.distance} />
+    </div>
+  ) : selected && (
     <div className="animate-sheet rounded-[20px] bg-white shadow-float">
       <StationCard station={selected.s} sum={selected.sum} offline={offline} to={`/station/${selected.s.id}`} />
     </div>
@@ -226,7 +261,7 @@ export default function Find() {
             Reset
           </Button>
           <Button block onClick={() => setFiltersOpen(false)}>
-            Show {items.length} station{items.length === 1 ? '' : 's'}
+            Show {total} station{total === 1 ? '' : 's'}
           </Button>
         </div>
       }
@@ -296,10 +331,10 @@ export default function Find() {
             {preview}
           </div>
         )}
-        {!preview && items.length > 0 && (
+        {!preview && total > 0 && (
           <button type="button" onClick={() => setView('list')} className="self-center rounded-full bg-ax-navy px-4 py-2.5 text-[13px] font-semibold text-white shadow-float">
             <List className="mr-1.5 inline h-4 w-4" aria-hidden />
-            Show {items.length} stations as list
+            Show {total} station{total === 1 ? '' : 's'} as list
           </button>
         )}
       </div>

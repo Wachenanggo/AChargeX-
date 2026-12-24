@@ -6,18 +6,21 @@
 import { useEffect, useMemo, useState } from 'react';
 import { MapContainer, TileLayer, Marker, useMap, useMapEvents, CircleMarker } from 'react-leaflet';
 import L from 'leaflet';
-import type { StationWithDetail } from '@achargex/shared';
 import type { StationSummary } from './station-utils';
 
 const BOLT = '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>';
 
-function pinIcon(tone: StationSummary['tone'], selected: boolean, deal: boolean) {
+/** `external`: not on AChargeX, so a white pin that never looks available, busy or offline. */
+export type PinTone = StationSummary['tone'] | 'external';
+
+function pinIcon(tone: PinTone, selected: boolean, deal: boolean) {
+  const ext = tone === 'external';
   const size = selected ? 52 : 40;
-  const bg = tone === 'available' ? (selected ? '#00BF80' : '#007A55') : tone === 'busy' ? '#C2413B' : '#7C8CA1';
-  const fg = selected ? '#192338' : '#FFFFFF';
+  const bg = ext ? '#FFFFFF' : tone === 'available' ? (selected ? '#00BF80' : '#007A55') : tone === 'busy' ? '#C2413B' : '#7C8CA1';
+  const fg = ext ? '#192338' : selected ? '#192338' : '#FFFFFF';
   const html = `
     <div style="position:relative;width:${size}px;height:${size}px">
-      <div style="position:absolute;inset:0;border-radius:${size / 2}px ${size / 2}px ${size / 2}px ${selected ? 6 : 4}px;transform:rotate(-45deg);background:${bg};border:${selected ? 4 : 3}px solid #fff;box-sizing:border-box;box-shadow:0 ${selected ? 6 : 4}px ${selected ? 16 : 10}px rgba(25,35,56,.3)"></div>
+      <div style="position:absolute;inset:0;border-radius:${size / 2}px ${size / 2}px ${size / 2}px ${selected ? 6 : 4}px;transform:rotate(-45deg);background:${bg};border:${selected ? 4 : 3}px solid ${ext ? '#192338' : '#fff'};box-sizing:border-box;box-shadow:0 ${selected ? 6 : 4}px ${selected ? 16 : 10}px rgba(25,35,56,.3)"></div>
       <svg width="${selected ? 20 : 16}" height="${selected ? 20 : 16}" viewBox="0 0 24 24" fill="${fg}" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)">${BOLT}</svg>
       ${deal ? `<div style="position:absolute;right:-6px;top:-6px;width:20px;height:20px;border-radius:10px;background:#F2B53A;border:2px solid #fff;display:flex;align-items:center;justify-content:center;font:700 10px Inter,sans-serif;color:#192338">%</div>` : ''}
     </div>`;
@@ -53,26 +56,32 @@ function FlyTo({ center, zoom }: { center: [number, number] | null; zoom?: numbe
   return null;
 }
 
-interface Item {
-  s: StationWithDetail;
-  sum: StationSummary;
+export interface MapItem {
+  id: string;
+  name: string;
+  lat: number;
+  lng: number;
+  tone: PinTone;
+  deal?: boolean;
 }
 
-function Markers({ items, selectedId, onSelect }: { items: Item[]; selectedId?: string; onSelect: (id: string) => void }) {
+const pinName = (i: MapItem) => (i.tone === 'external' ? `${i.name} (not on AChargeX)` : i.name);
+
+function Markers({ items, selectedId, onSelect }: { items: MapItem[]; selectedId?: string; onSelect: (id: string) => void }) {
   const map = useMap();
   const [zoom, setZoom] = useState(map.getZoom());
   useMapEvents({ zoomend: () => setZoom(map.getZoom()) });
 
   const groups = useMemo(() => {
-    if (zoom >= 13) return items.map((i) => ({ items: [i], lat: i.s.lat, lng: i.s.lng }));
+    if (zoom >= 13) return items.map((i) => ({ items: [i], lat: i.lat, lng: i.lng }));
     const cell = 56;
-    const buckets = new Map<string, Item[]>();
+    const buckets = new Map<string, MapItem[]>();
     for (const i of items) {
-      const p = map.project([i.s.lat, i.s.lng], zoom);
+      const p = map.project([i.lat, i.lng], zoom);
       const k = `${Math.floor(p.x / cell)}:${Math.floor(p.y / cell)}`;
       buckets.set(k, [...(buckets.get(k) ?? []), i]);
     }
-    return [...buckets.values()].map((g) => ({ items: g, lat: g.reduce((a, i) => a + i.s.lat, 0) / g.length, lng: g.reduce((a, i) => a + i.s.lng, 0) / g.length }));
+    return [...buckets.values()].map((g) => ({ items: g, lat: g.reduce((a, i) => a + i.lat, 0) / g.length, lng: g.reduce((a, i) => a + i.lng, 0) / g.length }));
   }, [items, zoom, map]);
 
   return (
@@ -80,18 +89,18 @@ function Markers({ items, selectedId, onSelect }: { items: Item[]; selectedId?: 
       {groups.map((g) =>
         g.items.length === 1 ? (
           <Marker
-            key={g.items[0].s.id}
+            key={g.items[0].id}
             position={[g.lat, g.lng]}
-            icon={pinIcon(g.items[0].sum.tone, g.items[0].s.id === selectedId, !!g.items[0].s.deal)}
-            zIndexOffset={g.items[0].s.id === selectedId ? 1000 : 0}
-            eventHandlers={{ click: () => onSelect(g.items[0].s.id) }}
-            title={g.items[0].s.name}
-            alt={g.items[0].s.name}
+            icon={pinIcon(g.items[0].tone, g.items[0].id === selectedId, !!g.items[0].deal)}
+            zIndexOffset={g.items[0].id === selectedId ? 1000 : g.items[0].tone === 'external' ? -100 : 0}
+            eventHandlers={{ click: () => onSelect(g.items[0].id) }}
+            title={pinName(g.items[0])}
+            alt={pinName(g.items[0])}
             keyboard
           />
         ) : (
           <Marker
-            key={g.items.map((i) => i.s.id).join(',')}
+            key={g.items.map((i) => i.id).join(',')}
             position={[g.lat, g.lng]}
             icon={clusterIcon(g.items.length)}
             title={`${g.items.length} stations`}
@@ -112,7 +121,7 @@ export function StationMap({
   focus,
   className,
 }: {
-  items: Item[];
+  items: MapItem[];
   selectedId?: string;
   onSelect: (id: string) => void;
   center: { lat: number; lng: number };
