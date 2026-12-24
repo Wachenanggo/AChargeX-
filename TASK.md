@@ -34,6 +34,7 @@ A task without a named owner belongs to the next session, or to the maintainer w
 | AX-GO-005 | Open-data stations on the Find map and list | P2 | UI | IN_REVIEW | Maintainer: approve the merge |
 | AX-GO-003 | DOE external station layer | P2 | DATA | BLOCKED | DOE data file and written reuse permission |
 | AX-OPS-005 | Turn on email notifications | P2 | DEPLOY | BLOCKED | Sender domain, provider key, approval |
+| AX-GO-006 | New AChargeX logo and app icon | P2 | UI | IN_REVIEW | Maintainer: approve the merge |
 | AX-OPS-006 | Legal, tax and privacy review | P1 | DOCS | BLOCKED | Philippine lawyer and accountant |
 | AX-SEC-001 | Production configuration and origin review | P0 | SECURITY | BACKLOG | — |
 | AX-SEC-005 | Dependency and code scanning in CI | P1 | SECURITY | DONE | Merged in PR #10, `71db052` |
@@ -109,6 +110,28 @@ A task without a named owner belongs to the next session, or to the maintainer w
 ## Blocked records: what unblocks each one
 
 These get the full template record when the blocker is removed.
+
+### AX-GO-006 — New AChargeX logo and app icon
+
+- **Status:** IN_REVIEW
+- **Module:** Go, Network and Control headers; app icons
+- **Priority:** P2
+- **Risk:** UI
+- **Owner:** Claude Code session
+- **Business requirement:** Maintainer request with three pictures, 2026-12-24
+- **User story:** As a driver, I want to see the same AChargeX logo in the app and on my home screen, so that I recognize it.
+- **Dependencies:** None
+- **Technical design:** The pictures are traced to vector shapes: the wordmark in `apps/web/src/ui/logo-paths.ts`, used by `Logo`; the icon in `apps/web/public/images/app-icon.svg`, from which `scripts/make-icons.mjs` makes the PNG files
+- **Acceptance criteria:**
+  - [x] Every header shows the wordmark, with white letters on dark screens
+  - [x] Browser tab, home-screen and Android icons show the new mark without cutting it off
+  - [x] No sideways scroll from 320 to 1440 px
+- **Test cases:** Browser E2E with accessibility scans; screenshots looked at
+- **Security impact:** None
+- **Database migration impact:** None
+- **Deployment impact:** Web only; goes live with the merge
+- **Rollback:** Revert the PR
+- **Evidence:** 2026-12-24, local checks
 
 ### AX-QA-003 — Screen-reader check by a person
 

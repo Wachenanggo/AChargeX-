@@ -21,6 +21,7 @@ No version has been released or tagged. Everything below is on `migration/cloudf
 - Account shows your car. You can change the car and its plate number, and add a car that is not in the list (AX-GO-004).
 - You can change your password in Account (AX-GO-004).
 - Draft privacy notice and terms (not in force).
+- New AChargeX logo in every header, and a new app icon (AX-GO-006).
 
 ### Fixed
 - A password reset link now lets you choose a new password. Before, there was no page for it (AX-GO-004).
