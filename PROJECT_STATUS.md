@@ -53,6 +53,7 @@ Everything below is merged and deployed to the test systems, but live only the g
 | Cloudflare Pages production, `achargex.pages.dev` | Off; never deployed, so the address shows no site | 2026-12-23 |
 | Test Worker `achargex-ocpp` | Version `950ffd78` from `7eb6701`, `test` mode, test console on, jobs off; variables equal the repository | 2026-12-24 |
 | Production Worker | Configured in the repository, not deployed | 2026-12-23 |
+| Station directory (AX-GO-007) | Built and tested locally. Migration 0032 is not applied and the Worker is not deployed. No DOE data | 2026-12-25 |
 | Supabase test project | Schema equals repository migrations 0001–0031 on every kind. Gateways and payouts off. Database requests timed out five times earlier that day, then worked; cause unknown | 2026-12-23 |
 | Render | No AChargeX service | 2026-12-23 |
 

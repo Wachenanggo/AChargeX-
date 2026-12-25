@@ -21,6 +21,7 @@
  *   GET/POST /api/control/vouchers, POST /api/control/vouchers/off   (admin) (0016)
  *   GET  /api/control/alerts
  *   POST /api/control/alerts/:id/ack
+ *   /api/control/directory…                         stations of others (evcs-api.ts)
  *   GET  /api/control/audit                         (admin)
  *   GET  /api/control/reconciliation                (admin)
  *
@@ -31,6 +32,7 @@
  */
 import { ApiError, type Caller, type Json, mapConnector, mapPayment, mapSession, mapStation, opt, readJsonBody, requireCaller, rest } from './api-common';
 import type { ConnectionInfo } from './charger-do';
+import { evcsControlRoute } from './evcs-api';
 import type { CommandRecord } from './commands16';
 import type { Env } from './env';
 import type { LoggedFrame } from './frame-log';
@@ -196,6 +198,7 @@ export async function operatorRoute(request: Request, env: Env, path: string): P
   const caller = requireCaller(request);
   let p: RegExpMatchArray | null;
 
+  if (/^\/api\/control\/directory(\/|$)/.test(path)) return evcsControlRoute(request, env, path, caller);
   if (path === '/api/stations') return ((await rpc(env, 'cf_control_stations', caller, {})) as Json[]).map(mapStation);
   if (path === '/api/control/overview' && m === 'GET') return rpc(env, 'cf_control_overview', caller, {});
   if (path === '/api/control/chargers' && m === 'GET') {

@@ -1,0 +1,197 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "id": "ovt-0a17f90d-f3c7-4f2d-86c8-ba3ae8341b1e",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     121.04701,
+     14.55023
+    ]
+   },
+   "properties": {
+    "station_id": "ovt-0a17f90d-f3c7-4f2d-86c8-ba3ae8341b1e",
+    "station_name": "Shell Recharge",
+    "address": "4th Avenue",
+    "city": "Taguig City",
+    "region": "National Capital Region",
+    "latitude": 14.55023,
+    "longitude": 121.04701,
+    "status": "active",
+    "source_url": "https://find.shell.com/ph/fuel/13179199-ev-n-park-bgc-neo/en_PH",
+    "source_name": "Overture Maps Foundation",
+    "last_verified_at": "2026-12-10"
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "ovt-82e6629a-b75a-4c57-a914-dc82b75d864a",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     121.06525,
+     14.57642
+    ]
+   },
+   "properties": {
+    "station_id": "ovt-82e6629a-b75a-4c57-a914-dc82b75d864a",
+    "station_name": "Shell Recharge",
+    "address": "Camino Verde Road",
+    "city": "Pasig",
+    "region": "National Capital Region",
+    "latitude": 14.57642,
+    "longitude": 121.06525,
+    "status": "active",
+    "source_url": "https://find.shell.com/ph/fuel/13180413-ev-ortigas-estancia-mall/en_PH",
+    "source_name": "Overture Maps Foundation",
+    "last_verified_at": "2026-12-10"
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "ovt-89d20e79-c6cf-4efa-a7dd-3700e4d0531d",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     121.05079,
+     14.60105
+    ]
+   },
+   "properties": {
+    "station_id": "ovt-89d20e79-c6cf-4efa-a7dd-3700e4d0531d",
+    "station_name": "Shell Recharge",
+    "address": "Connecticut Street",
+    "city": "Pasig City",
+    "region": "National Capital Region",
+    "latitude": 14.60105,
+    "longitude": 121.05079,
+    "status": "active",
+    "source_url": "https://find.shell.com/ph/fuel/13180601-ev-ortigas-greenhills-connecticut/en_PH",
+    "source_name": "Overture Maps Foundation",
+    "last_verified_at": "2026-12-10"
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "ovt-a07f2eed-c892-4a38-98fc-d7a14011679a",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     121.03814,
+     14.61504
+    ]
+   },
+   "properties": {
+    "station_id": "ovt-a07f2eed-c892-4a38-98fc-d7a14011679a",
+    "station_name": "Shell Recharge",
+    "address": "Dona Hemady St",
+    "city": "Quezon City",
+    "region": "National Capital Region",
+    "latitude": 14.61504,
+    "longitude": 121.03814,
+    "status": "active",
+    "source_url": "https://find.shell.com/ph/fuel/13179160-ev-robinsons-land-magnolia/en_PH",
+    "source_name": "Overture Maps Foundation",
+    "last_verified_at": "2026-12-10"
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "ovt-abe86072-7e2c-4159-83f7-f394227cdbb5",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     121.05981,
+     14.59119
+    ]
+   },
+   "properties": {
+    "station_id": "ovt-abe86072-7e2c-4159-83f7-f394227cdbb5",
+    "station_name": "Shell Recharge",
+    "address": "Ortigas Avenue",
+    "city": "Quezon City",
+    "region": "National Capital Region",
+    "latitude": 14.59119,
+    "longitude": 121.05981,
+    "status": "active",
+    "source_url": "https://find.shell.com/ph/fuel/13179095-ev-robinsons-land-galleria/en_PH",
+    "source_name": "Overture Maps Foundation",
+    "last_verified_at": "2026-12-10"
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "ovt-c4dbdfab-025c-42e6-adaf-77e3a5adb344",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     121.08125,
+     14.59362
+    ]
+   },
+   "properties": {
+    "station_id": "ovt-c4dbdfab-025c-42e6-adaf-77e3a5adb344",
+    "station_name": "Shell Recharge",
+    "address": "Bridgetowne Boulevard",
+    "city": "Quezon City",
+    "region": "National Capital Region",
+    "latitude": 14.59362,
+    "longitude": 121.08125,
+    "status": "active",
+    "source_url": "https://find.shell.com/ph/fuel/13179181-ev-robinsons-land-opus/en_PH",
+    "source_name": "Overture Maps Foundation",
+    "last_verified_at": "2026-12-10"
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "ovt-c55da6d3-a607-4096-8d86-1b19a203fdc4",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     120.9839,
+     14.57616
+    ]
+   },
+   "properties": {
+    "station_id": "ovt-c55da6d3-a607-4096-8d86-1b19a203fdc4",
+    "station_name": "Shell Recharge",
+    "address": "Adriatico Street",
+    "city": "Manila",
+    "region": "National Capital Region",
+    "latitude": 14.57616,
+    "longitude": 120.9839,
+    "status": "active",
+    "source_url": "https://find.shell.com/ph/fuel/13179133-ev-robinsons-land-manila/en_PH",
+    "source_name": "Overture Maps Foundation",
+    "last_verified_at": "2026-12-10"
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "ovt-fbfcb33d-b699-4d87-90b6-3e8bde15ac88",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     121.05223,
+     14.60206
+    ]
+   },
+   "properties": {
+    "station_id": "ovt-fbfcb33d-b699-4d87-90b6-3e8bde15ac88",
+    "station_name": "Shell Recharge",
+    "address": "Missouri",
+    "city": "Pasig City",
+    "region": "National Capital Region",
+    "latitude": 14.60206,
+    "longitude": 121.05223,
+    "status": "active",
+    "source_url": "https://find.shell.com/ph/fuel/13180562-ev-ortigas-greenhills-missouri/en_PH",
+    "source_name": "Overture Maps Foundation",
+    "last_verified_at": "2026-12-10"
+   }
+  }
+ ]
+}

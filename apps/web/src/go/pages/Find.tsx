@@ -2,13 +2,14 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Search, List, Map as MapIcon, SlidersHorizontal, LocateFixed, ChevronRight, Headset, Car, X, MapPin } from 'lucide-react';
 import { CONNECTOR_LABEL, type ConnectorType } from '@achargex/shared';
-import { Logo, IconButton, Chip, Sheet, Button, DemoBadge, Notice, EmptyState, Skeleton, Spinner } from '../../ui';
+import { Logo, IconButton, Chip, Sheet, Button, DemoBadge, Notice, EmptyState, Select, Skeleton, Spinner } from '../../ui';
 import { EmptyArt } from '../../assets/illustrations';
 import { useGo, geocode } from '../data';
 import { useMediaQuery } from '../../lib/hooks';
 import { StationMap } from '../components/StationMap';
 import { ExternalStationCard } from '../components/ExternalStationCard';
-import { applyExternalFilters, EXTERNAL_STATIONS } from '../components/external-stations';
+import { applyExternalFilters, operatorsOf, useDirectory, type ExternalStation } from '../components/external-stations';
+import { DirectoryReport } from '../components/DirectoryReport';
 import { StationCard } from '../components/StationCard';
 import { applyFilters, activeFilterCount, DEFAULT_FILTERS, type Filters } from '../components/station-utils';
 import { ConnectorIcon } from '../../assets/illustrations';
@@ -18,6 +19,7 @@ const TYPES: ConnectorType[] = ['CCS2', 'Type2', 'CHAdeMO', 'GBT'];
 
 export default function Find() {
   const { stations, loading, offline, location, setLocation, locate, selectedVehicle } = useGo();
+  const directory = useDirectory();
   const [params, setParams] = useSearchParams();
   const nav = useNavigate();
   const isSplit = useMediaQuery('(min-width: 768px)');
@@ -26,13 +28,17 @@ export default function Find() {
   const [qInput, setQInput] = useState(f.q);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string>();
+  const [report, setReport] = useState<{ open: boolean; station: ExternalStation | null }>({ open: false, station: null });
   const [focus, setFocus] = useState<[number, number] | null>(null);
   const [geoBusy, setGeoBusy] = useState(false);
   const [geoMsg, setGeoMsg] = useState<string>();
   const [me, setMe] = useState<{ lat: number; lng: number } | null>(location.precise ? location : null);
 
   const items = useMemo(() => applyFilters(stations, f, selectedVehicle, location), [stations, f, selectedVehicle, location]);
-  const external = useMemo(() => applyExternalFilters(EXTERNAL_STATIONS, f, selectedVehicle, location), [f, selectedVehicle, location]);
+  const external = useMemo(() => applyExternalFilters(directory.stations, f, selectedVehicle, location), [directory, f, selectedVehicle, location]);
+  const operators = useMemo(() => operatorsOf(directory.stations), [directory]);
+  const sourceName = (id: string) => directory.sources.find((x) => x.id === id)?.name ?? id;
+  const credits = directory.sources.filter((x) => x.attribution && external.some((e) => e.s.source === x.id));
   const total = items.length + external.length;
   const selected = items.find((i) => i.s.id === selectedId);
   const selectedExternal = external.find((i) => i.s.id === selectedId);
@@ -44,7 +50,7 @@ export default function Find() {
   const pins = useMemo(
     () => [
       ...items.map(({ s, sum }) => ({ id: s.id, name: s.name, lat: s.lat, lng: s.lng, tone: sum.tone, deal: !!s.deal })),
-      ...external.map(({ s }) => ({ id: s.id, name: s.name, lat: s.lat, lng: s.lng, tone: 'external' as const })),
+      ...external.map(({ s }) => ({ id: s.id, name: s.name, lat: s.lat, lng: s.lng, tone: s.verification === 'operator_verified' ? ('verified' as const) : ('external' as const) })),
     ],
     [items, external],
   );
@@ -60,7 +66,7 @@ export default function Find() {
     const q = qInput.trim();
     setGeoMsg(undefined);
     const next = { ...f, q };
-    const matches = [...applyFilters(stations, next, selectedVehicle, location), ...applyExternalFilters(EXTERNAL_STATIONS, next, selectedVehicle, location)];
+    const matches = [...applyFilters(stations, next, selectedVehicle, location), ...applyExternalFilters(directory.stations, next, selectedVehicle, location)];
     if (q && matches.length === 0) {
       // No station matches → treat it as a place search.
       setGeoBusy(true);
@@ -108,6 +114,8 @@ export default function Find() {
   }, [location.lat, location.lng, location.precise]);
 
   const nf = activeFilterCount(f);
+  // Stations from the built-in copy are not in the directory, so there is nothing to report on.
+  const reportFor = (s: ExternalStation) => (directory.live && s.confidence !== undefined ? () => setReport({ open: true, station: s }) : undefined);
 
   const chrome = (
     <div className="flex flex-col gap-2.5">
@@ -138,7 +146,7 @@ export default function Find() {
           <input
             value={qInput}
             onChange={(e) => setQInput(e.target.value)}
-            placeholder="Station, city or place"
+            placeholder="Station, operator or city"
             aria-label="Search stations or places"
             enterKeyHint="search"
             className="h-full w-full min-w-0 bg-transparent text-[14px] outline-none placeholder:text-ax-muted"
@@ -209,7 +217,7 @@ export default function Find() {
         if ('ext' in row) {
           const { s, distance } = row.ext;
           return (
-            <ExternalStationCard key={s.id} station={s} distance={distance} selected={s.id === selectedId} onSelect={isSplit ? () => { setSelectedId(s.id); setFocus([s.lat, s.lng]); } : undefined} />
+            <ExternalStationCard key={s.id} station={s} sourceName={sourceName(s.source)} onReport={reportFor(s)} distance={distance} selected={s.id === selectedId} onSelect={isSplit ? () => { setSelectedId(s.id); setFocus([s.lat, s.lng]); } : undefined} />
           );
         }
         const { s, sum } = row.ours;
@@ -221,9 +229,18 @@ export default function Find() {
       })}
       {external.length > 0 && (
         <p className="text-[12px] text-ax-muted">
-          Stations marked "Not on AChargeX" come from <a className="underline" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a> and{' '}
-          <a className="underline" href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noreferrer">Overture Maps</a>. We have not checked them, so confirm before you go.
+          Stations marked "Not on AChargeX" come from{' '}
+          {credits.map((c, i) => (
+            <span key={c.id}>
+              {i > 0 && (i === credits.length - 1 ? ' and ' : ', ')}
+              {c.url ? <a className="underline" href={c.url} target="_blank" rel="noreferrer">{c.attribution}</a> : c.attribution}
+            </span>
+          ))}
+          . They have no live status, so confirm before you go.
         </p>
+      )}
+      {directory.live && (
+        <Button variant="secondary" onClick={() => setReport({ open: true, station: null })}>Suggest a station</Button>
       )}
     </div>
   );
@@ -242,7 +259,7 @@ export default function Find() {
 
   const preview = selectedExternal ? (
     <div className="animate-sheet rounded-[20px] bg-white shadow-float">
-      <ExternalStationCard station={selectedExternal.s} distance={selectedExternal.distance} />
+      <ExternalStationCard station={selectedExternal.s} sourceName={sourceName(selectedExternal.s.source)} onReport={reportFor(selectedExternal.s)} distance={selectedExternal.distance} />
     </div>
   ) : selected && (
     <div className="animate-sheet rounded-[20px] bg-white shadow-float">
@@ -251,6 +268,8 @@ export default function Find() {
   );
 
   const filterSheet = (
+    <>
+    <DirectoryReport open={report.open} station={report.station} onClose={() => setReport((r) => ({ ...r, open: false }))} />
     <Sheet
       open={filtersOpen}
       onClose={() => setFiltersOpen(false)}
@@ -266,8 +285,9 @@ export default function Find() {
         </div>
       }
     >
-      <FilterBody f={f} setF={setF} />
+      <FilterBody f={f} setF={setF} operators={operators} />
     </Sheet>
+    </>
   );
 
   // ----- split (tablet / desktop) -----
@@ -343,10 +363,51 @@ export default function Find() {
   );
 }
 
-function FilterBody({ f, setF }: { f: Filters; setF: (f: Filters) => void }) {
+const KINDS: { value: Filters['kind']; label: string; hint: string; dot: string }[] = [
+  { value: 'all', label: 'All stations', hint: '', dot: '' },
+  { value: 'ours', label: 'On AChargeX', hint: 'Green, red or grey pin: live status from the charger', dot: 'border-white bg-ax-green-text' },
+  { value: 'verified', label: 'Confirmed by the operator', hint: 'White pin with a green edge: no live status', dot: 'border-ax-green-text bg-white' },
+  { value: 'listed', label: 'Listed by a source', hint: 'White pin with a dark edge: not checked by us', dot: 'border-ax-navy bg-white' },
+];
+
+function FilterBody({ f, setF, operators }: { f: Filters; setF: (f: Filters) => void; operators: string[] }) {
   const toggleType = (t: ConnectorType) => setF({ ...f, types: f.types.includes(t) ? f.types.filter((x) => x !== t) : [...f.types, t] });
   return (
     <div className="flex flex-col gap-6 pb-2">
+      <fieldset>
+        <legend className="eyebrow">Station type</legend>
+        <div className="mt-3 flex flex-col gap-2">
+          {KINDS.map((k) => (
+            <button
+              key={k.value}
+              type="button"
+              aria-pressed={f.kind === k.value}
+              onClick={() => setF({ ...f, kind: k.value })}
+              className={cx('flex min-h-[44px] items-center gap-3 rounded-[14px] border px-3 py-2 text-left', f.kind === k.value ? 'border-ax-green bg-ax-mint' : 'border-ax-border')}
+            >
+              {k.dot && <span className={cx('h-5 w-5 shrink-0 rounded-full border-[3px] shadow-card', k.dot)} aria-hidden />}
+              <span className="flex flex-col">
+                <span className="text-[14px] font-semibold">{k.label}</span>
+                {k.hint && <span className="text-[12px] text-ax-muted">{k.hint}</span>}
+              </span>
+            </button>
+          ))}
+        </div>
+      </fieldset>
+      {operators.length > 0 && (
+        <Select label="Operator (stations not on AChargeX)" value={f.operator} onChange={(e) => setF({ ...f, operator: e.target.value })}>
+          <option value="">Any operator</option>
+          {operators.map((o) => <option key={o} value={o}>{o}</option>)}
+        </Select>
+      )}
+      <fieldset>
+        <legend className="eyebrow">Charging type</legend>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {([['', 'Any'], ['AC', 'AC'], ['DC', 'DC fast'], ['SWAP', 'Battery swap']] as const).map(([v, label]) => (
+            <Chip key={label} active={f.current === v} onClick={() => setF({ ...f, current: v })}>{label}</Chip>
+          ))}
+        </div>
+      </fieldset>
       <fieldset>
         <legend className="eyebrow">Connector type</legend>
         <div className="mt-3 grid grid-cols-2 gap-2">
@@ -389,9 +450,6 @@ function FilterBody({ f, setF }: { f: Filters; setF: (f: Filters) => void }) {
         <div className="mt-3 flex flex-wrap gap-2">
           <Chip active={f.availableOnly} onClick={() => setF({ ...f, availableOnly: !f.availableOnly })}>
             Available now
-          </Chip>
-          <Chip active={f.dcOnly} onClick={() => setF({ ...f, dcOnly: !f.dcOnly })}>
-            DC fast only
           </Chip>
           <Chip active={f.open24h} onClick={() => setF({ ...f, open24h: !f.open24h })}>
             Open 24 hours

@@ -12,6 +12,9 @@ Status (2026-12-19): **official registry confirmed; no dataset imported.** The D
 
 **Decision:** do not scrape the portal or reverse-engineer its internal API. Public map access and a successful FOI release are evidence that the registry exists, not sufficient evidence that AChargeX has a reusable bulk data file or permission to republish it. Request the same structured export directly from DOE and ask explicitly for commercial app republication, attribution, update cadence and any restrictions.
 
+**Update 2026-12-25:** the portal refuses this build environment (HTTP 403). The importer now exists and waits for a file and permission:
+[method](../EVCS_DATA_ACQUISITION.md), [steps when DOE answers](../EVCS_SYNC_OPERATIONS.md).
+
 ## What was looked for
 
 M8 asks for a "DOE stations" layer (`external_stations`, `scripts/import-doe-stations.ts`) built from
@@ -30,7 +33,7 @@ use must be recorded here and confirmed by the owner. Websites and other apps' m
 
 No page found states an open-data licence or reuse terms for a DOE station list.
 
-## What the import would need (not built yet)
+## What the import would need (written before AX-GO-007 built it another way)
 
 - A file the owner obtained from DOE (an FOI release or a written data-sharing permission) that states reuse terms.
 - `public.external_stations` (source, source id, name, address, lat/lng, connectors, `imported_at`,

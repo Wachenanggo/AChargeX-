@@ -27,7 +27,7 @@ Nobody has visited these stations. The app says so, and shows the source and yea
 
 - White pin and the label "Not on AChargeX". Never a price, live status or start button.
 - A filter on something the source does not say (available, price, power, opening hours) hides them.
-- The file is part of the web app. No database, Worker or charger is involved.
+- The file is part of the web app. It is used until the [station directory](../EVCS_SYNC_OPERATIONS.md) answers and that source was imported there.
 
 ## Refresh
 

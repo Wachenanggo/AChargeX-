@@ -5,7 +5,7 @@
 Records of finished tasks are in the archive: [2026-12-24](docs/archive/TASK_HISTORY_2026-12-24.md), [2026-12-23](docs/archive/TASK_HISTORY_2026-12-23.md) and [before](docs/archive/TASK_HISTORY_2026-12-19.md).
 A task without a named owner belongs to the next session, or to the maintainer when it is `BLOCKED` on them.
 
-**Next task:** the highest-priority `READY` row. On 2026-12-23 there is none: every open task waits for the maintainer, hardware or a decision.
+**Next task:** the highest-priority `READY` row. On 2026-12-25 there is none: every open task waits for the maintainer, hardware or a decision.
 
 ## Index
 
@@ -33,6 +33,7 @@ A task without a named owner belongs to the next session, or to the maintainer w
 | AX-PAY-001 | Real payment gateway | P0 | PAYMENT | BLOCKED | Maintainer: choose provider, merchant account, credentials |
 | AX-OCPP-005 | Prepare for Gold Cable chargers | P2 | OCPP | DONE | Merged in PR #21, `12b9b5d`; on the test systems since 2026-12-24. Real test: AX-OCPP-002 |
 | AX-GO-005 | Open-data stations on the Find map and list | P2 | UI | DONE | Merged in PR #20, `84352be`; on the test site since 2026-12-24 |
+| AX-GO-007 | Directory of stations not on AChargeX: import, map, reports, Control | P1 | DATA | IN_REVIEW | Maintainer: merge, then approve migration 0032 and the Worker deploy |
 | AX-GO-003 | DOE external station layer | P2 | DATA | BLOCKED | DOE data file and written reuse permission |
 | AX-OPS-005 | Turn on email notifications | P2 | DEPLOY | BLOCKED | Sender domain, provider key, approval |
 | AX-GO-006 | New AChargeX logo and app icon | P2 | UI | DONE | Merged in PR #22, `7eb6701`; on the test site since 2026-12-24 |
@@ -57,6 +58,32 @@ A task without a named owner belongs to the next session, or to the maintainer w
 | AX-DEP-003 | Always-on Node backend | P3 | DEPLOY | DEFERRED | Fallback only (ADR-005); operations work moved to AX-OPS-004 |
 
 ## Active and ready records
+
+### AX-GO-007 — Directory of stations not on AChargeX
+
+- **Status:** IN_REVIEW
+- **Module:** Go, Control, Worker, database, shared
+- **Priority:** P1
+- **Risk:** DATA (also UI and SECURITY: new tables, public read, new admin functions)
+- **Owner:** Claude Code session; maintainer approves
+- **Business requirement:** maintainer request of 2026-12-24: show Philippine charging stations nationwide from lawful sources, apart from chargers we run
+- **User story:** As a driver, I want to find any charger near me and know how far to trust the information, so that I do not drive for nothing.
+- **Dependencies:** None to merge. The DOE list itself stays in AX-GO-003
+- **Technical design:** [method](docs/EVCS_DATA_ACQUISITION.md), [schema](docs/EVCS_DATABASE_SCHEMA.md), [API](docs/EVCS_API.md). Reuses the Find map and list, open data of AX-GO-005, role functions, audit log and Control components
+- **Acceptance criteria:**
+  - [x] The DOE site was inspected; findings and what stays unknown are written down
+  - [x] One reader for CSV, JSON, GeoJSON and paged feeds; missing values stay empty
+  - [x] Repeated imports make no copies; history, source and permission are kept
+  - [x] No import, sync or display without recorded permission
+  - [x] Go: filters, labels for the kinds of station, report and suggest
+  - [x] Control: import, export, sync, copies, flags, reports, sources, log
+  - [ ] Applied and checked on the test systems (needs approval)
+- **Test cases:** [test report](docs/EVCS_TEST_REPORT.md)
+- **Security impact:** new tables have no direct rights; roles are checked in SQL; reports need sign-in and are limited to 10 a day; the feed address is https and set by administrators only
+- **Database migration impact:** adds 0032; one existing function changes (`scrub_profile_extras`, account deletion)
+- **Deployment impact:** migration first, then the Worker, then the website. An older website keeps working
+- **Rollback:** header of migration 0032; the website falls back to its built-in stations
+- **Evidence:** [test report](docs/EVCS_TEST_REPORT.md)
 
 ## Blocked records: what unblocks each one
 

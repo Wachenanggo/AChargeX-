@@ -10,17 +10,18 @@ import type { StationSummary } from './station-utils';
 
 const BOLT = '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>';
 
-/** `external`: not on AChargeX, so a white pin that never looks available, busy or offline. */
-export type PinTone = StationSummary['tone'] | 'external';
+/** `external`: not on AChargeX, so a white pin that never looks available, busy or offline. `verified`: the same, with a green edge once its operator confirmed the details. */
+export type PinTone = StationSummary['tone'] | 'external' | 'verified';
 
 function pinIcon(tone: PinTone, selected: boolean, deal: boolean) {
-  const ext = tone === 'external';
+  const ext = tone === 'external' || tone === 'verified';
+  const edge = tone === 'verified' ? '#007A55' : '#192338';
   const size = selected ? 52 : 40;
   const bg = ext ? '#FFFFFF' : tone === 'available' ? (selected ? '#00BF80' : '#007A55') : tone === 'busy' ? '#C2413B' : '#7C8CA1';
-  const fg = ext ? '#192338' : selected ? '#192338' : '#FFFFFF';
+  const fg = ext ? edge : selected ? '#192338' : '#FFFFFF';
   const html = `
     <div style="position:relative;width:${size}px;height:${size}px">
-      <div style="position:absolute;inset:0;border-radius:${size / 2}px ${size / 2}px ${size / 2}px ${selected ? 6 : 4}px;transform:rotate(-45deg);background:${bg};border:${selected ? 4 : 3}px solid ${ext ? '#192338' : '#fff'};box-sizing:border-box;box-shadow:0 ${selected ? 6 : 4}px ${selected ? 16 : 10}px rgba(25,35,56,.3)"></div>
+      <div style="position:absolute;inset:0;border-radius:${size / 2}px ${size / 2}px ${size / 2}px ${selected ? 6 : 4}px;transform:rotate(-45deg);background:${bg};border:${selected ? 4 : 3}px solid ${ext ? edge : '#fff'};box-sizing:border-box;box-shadow:0 ${selected ? 6 : 4}px ${selected ? 16 : 10}px rgba(25,35,56,.3)"></div>
       <svg width="${selected ? 20 : 16}" height="${selected ? 20 : 16}" viewBox="0 0 24 24" fill="${fg}" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)">${BOLT}</svg>
       ${deal ? `<div style="position:absolute;right:-6px;top:-6px;width:20px;height:20px;border-radius:10px;background:#F2B53A;border:2px solid #fff;display:flex;align-items:center;justify-content:center;font:700 10px Inter,sans-serif;color:#192338">%</div>` : ''}
     </div>`;
@@ -65,7 +66,7 @@ export interface MapItem {
   deal?: boolean;
 }
 
-const pinName = (i: MapItem) => (i.tone === 'external' ? `${i.name} (not on AChargeX)` : i.name);
+const pinName = (i: MapItem) => (i.tone === 'external' || i.tone === 'verified' ? `${i.name} (not on AChargeX)` : i.name);
 
 function Markers({ items, selectedId, onSelect }: { items: MapItem[]; selectedId?: string; onSelect: (id: string) => void }) {
   const map = useMap();
@@ -92,7 +93,7 @@ function Markers({ items, selectedId, onSelect }: { items: MapItem[]; selectedId
             key={g.items[0].id}
             position={[g.lat, g.lng]}
             icon={pinIcon(g.items[0].tone, g.items[0].id === selectedId, !!g.items[0].deal)}
-            zIndexOffset={g.items[0].id === selectedId ? 1000 : g.items[0].tone === 'external' ? -100 : 0}
+            zIndexOffset={g.items[0].id === selectedId ? 1000 : g.items[0].tone === 'external' || g.items[0].tone === 'verified' ? -100 : 0}
             eventHandlers={{ click: () => onSelect(g.items[0].id) }}
             title={pinName(g.items[0])}
             alt={pinName(g.items[0])}

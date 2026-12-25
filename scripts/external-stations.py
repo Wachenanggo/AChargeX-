@@ -14,6 +14,7 @@ OUT = os.path.join(os.path.dirname(__file__), '..', 'apps/web/src/go/external-st
 NOT_PUBLIC = {'osm-w303410261'}  # taxi company depot
 NAMES = {'osm-w1446820338': 'MG Electric Park. Charge. Drive.'}
 SOCKETS = {'socket:type2': 'Type2', 'socket:type2_cable': 'Type2', 'socket:type2_combo': 'CCS2', 'socket:chademo': 'CHAdeMO', 'socket:type1_combo': 'CCS1'}
+REGIONS = {'PH-00': 'National Capital Region'}
 KIND = {'n': 'node', 'w': 'way', 'r': 'relation'}
 
 proxy = os.environ.get('HTTPS_PROXY')
@@ -50,17 +51,34 @@ for r in read('theme=base/type=infrastructure', ['names', 'source_tags', 'source
     if f'osm-{rid}' in NOT_PUBLIC:
         continue
     name = NAMES.get(f'osm-{rid}') or (r['names'] or {}).get('primary') or (f'{who} charging station' if who else 'Charging station')
-    s = {**base(f'osm-{rid}', name, r, 'osm'), 'ref': f'{KIND[rid[0]]}/{rid[1:]}', 'updated': updated}
-    if who and who not in name:
+    s = {**base(f'osm-{rid}', name, r, 'osm'), 'updated': updated}
+    if who:
         s['operator'] = who
     if sockets:
-        s['connectors'] = sorted({SOCKETS[k] for k in sockets})
+        # The count is kept only when OpenStreetMap gives a number ("yes" says nothing about how many).
+        plugs = {}
+        for k in sockets:
+            plugs[SOCKETS[k]] = plugs.get(SOCKETS[k], 0) + (int(t[k]) if t[k].isdigit() else 0)
+        s['connectors'] = [{'type': p, **({'quantity': n} if n else {})} for p, n in sorted(plugs.items())]
+    points = t.get('capacity:motorcar') or t.get('capacity', '')
+    if points.isdigit() and int(points):
+        s['chargingPoints'] = int(points)
+    if t.get('addr:street'):
+        s['address'] = ' '.join(filter(None, [t.get('addr:housenumber'), t['addr:street']]))
+    if t.get('opening_hours'):
+        s['operatingHours'] = t['opening_hours']
     if t.get('access') == 'customers':
         s['access'] = 'customers'
+    s['sourceUrl'] = f'https://www.openstreetmap.org/{KIND[rid[0]]}/{rid[1:]}'
     out.append(s)
-for r in read('theme=places/type=place', ['id', 'names', 'sources', 'bbox', 'basic_category'], pc.field('basic_category') == 'ev_charging_station'):
+for r in read('theme=places/type=place', ['id', 'names', 'sources', 'bbox', 'basic_category', 'addresses', 'operating_status', 'websites'], pc.field('basic_category') == 'ev_charging_station'):
     name = r['names']['primary'].replace(' Charging Station', '')
     s = {**base(f"ovt-{r['id']}", name, r, 'overture'), 'updated': str(r['sources'][0]['update_time'] or '')[:10]}
+    where = (r['addresses'] or [{}])[0]
+    for key, value in {'address': where.get('freeform'), 'city': where.get('locality'), 'region': REGIONS.get(where.get('region')), 'sourceUrl': (r['websites'] or [None])[0],
+                       'status': {'open': 'active', 'temporarily_closed': 'inactive', 'permanently_closed': 'closed'}.get(r['operating_status'])}.items():
+        if value:
+            s[key] = value
     if not any(metres(s, p) < 150 and name.split()[0] in p['name'] for p in out):
         out.append(s)
 out.sort(key=lambda s: s['id'])

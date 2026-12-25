@@ -2,7 +2,7 @@
 
 **Purpose:** where the last session stopped and what to do next. Rewrite it at the end of each session; Git keeps the old versions.
 
-**Updated:** 2026-12-24
+**Updated:** 2026-12-25
 
 ## Last session
 
@@ -10,10 +10,12 @@
   stations on Find, Gold Cable charger setup, and the new logo.
 - The Worker was deployed to the test account and migration 0031 applied to the test project.
 - Working address: `https://migration-cloudflare.achargex.pages.dev`. No signed-in live run yet.
+- AX-GO-007 (station directory) is built on `feat/evcs-directory` and waits for review. Nothing of it is live. The maintainer disconnected Supabase and Cloudflare for now.
 - Exact versions, checks and rollbacks: [live state](deployment/LIVE_STATE_VERIFICATION.md) sections 6 and 7.
 
 ## Next action
 
+0. AX-GO-007: merge, then with approval and reconnected accounts follow "Turn it on" in `docs/EVCS_SYNC_OPERATIONS.md`. The maintainer sends the DOE request letter.
 1. AX-OCPP-002: the maintainer asks Gold Cable the four questions in `docs/deployment/GOLD_CABLE_CHARGER.md`. The answers decide if the charger can connect.
 2. AX-OPS-002: the maintainer has signed up. Two accounts exist, both drivers. They must say which one becomes admin and approve it.
 3. AX-QA-001: the signed-in live run with that admin, an owner and a driver. It also closes AX-DEP-007.

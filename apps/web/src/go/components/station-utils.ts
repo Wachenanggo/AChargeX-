@@ -1,4 +1,4 @@
-import { connectorTone, type StationWithDetail, type ConnectorType, type Vehicle } from '@achargex/shared';
+import { connectorTone, type EvcsCurrent, type StationWithDetail, type ConnectorType, type Vehicle } from '@achargex/shared';
 import { distanceKm } from '../../lib/format';
 
 export interface StationSummary {
@@ -44,17 +44,22 @@ export interface Filters {
   types: ConnectorType[];
   minKw: number;
   maxPrice: number;
-  dcOnly: boolean;
+  current: '' | EvcsCurrent;
   open24h: boolean;
+  /** ours: on AChargeX. verified, listed: not on AChargeX, with or without the operator's confirmation. */
+  kind: 'all' | 'ours' | 'verified' | 'listed';
+  /** Operator of a station that is not on AChargeX. */
+  operator: string;
 }
 
-export const DEFAULT_FILTERS: Filters = { q: '', availableOnly: false, myConnectors: false, types: [], minKw: 0, maxPrice: 0, dcOnly: false, open24h: false };
+export const DEFAULT_FILTERS: Filters = { q: '', availableOnly: false, myConnectors: false, types: [], minKw: 0, maxPrice: 0, current: '', open24h: false, kind: 'all', operator: '' };
 
 export function activeFilterCount(f: Filters) {
-  return [f.types.length > 0, f.minKw > 0, f.maxPrice > 0, f.dcOnly, f.open24h].filter(Boolean).length;
+  return [f.types.length > 0, f.minKw > 0, f.maxPrice > 0, !!f.current, f.open24h, f.kind !== 'all', !!f.operator].filter(Boolean).length;
 }
 
 export function applyFilters(list: StationWithDetail[], f: Filters, vehicle: Vehicle | undefined, from: { lat: number; lng: number }) {
+  if (f.operator || f.kind === 'verified' || f.kind === 'listed') return [];
   const q = f.q.trim().toLowerCase();
   return list
     .map((s) => ({ s, sum: summarize(s, from) }))
@@ -65,7 +70,7 @@ export function applyFilters(list: StationWithDetail[], f: Filters, vehicle: Veh
       if (f.types.length && !s.connectors.some((c) => f.types.includes(c.type))) return false;
       if (f.minKw && sum.maxKw < f.minKw) return false;
       if (f.maxPrice && sum.minPrice > f.maxPrice) return false;
-      if (f.dcOnly && !sum.hasDc) return false;
+      if (f.current && !s.connectors.some((c) => c.current === f.current)) return false;
       if (f.open24h && !s.is24h) return false;
       return true;
     })

@@ -7,9 +7,10 @@
    "lat": 14.65326,
    "lng": 121.03549,
    "source": "osm",
-   "ref": "node/10703746877",
    "updated": "2023-11-02",
-   "operator": "Ayala Land Inc."
+   "operator": "Ayala Land Inc.",
+   "address": "Luna Drive",
+   "sourceUrl": "https://www.openstreetmap.org/node/10703746877"
   },
   {
    "id": "osm-n11923936294",
@@ -17,12 +18,17 @@
    "lat": 14.95911,
    "lng": 120.89062,
    "source": "osm",
-   "ref": "node/11923936294",
    "updated": "2025-06-02",
+   "operator": "SM",
    "connectors": [
-    "Type2"
+    {
+     "type": "Type2",
+     "quantity": 2
+    }
    ],
-   "access": "customers"
+   "chargingPoints": 2,
+   "access": "customers",
+   "sourceUrl": "https://www.openstreetmap.org/node/11923936294"
   },
   {
    "id": "osm-n11935205445",
@@ -30,9 +36,10 @@
    "lat": 16.39835,
    "lng": 120.60878,
    "source": "osm",
-   "ref": "node/11935205445",
    "updated": "2024-05-26",
-   "operator": "AyalaLand"
+   "operator": "AyalaLand",
+   "chargingPoints": 1,
+   "sourceUrl": "https://www.openstreetmap.org/node/11935205445"
   },
   {
    "id": "osm-n11953464116",
@@ -40,9 +47,10 @@
    "lat": 14.58073,
    "lng": 121.0985,
    "source": "osm",
-   "ref": "node/11953464116",
    "updated": "2024-06-03",
-   "operator": "Pasig City LGU"
+   "operator": "Pasig City LGU",
+   "address": "East Bank Road",
+   "sourceUrl": "https://www.openstreetmap.org/node/11953464116"
   },
   {
    "id": "osm-n12446957698",
@@ -50,8 +58,10 @@
    "lat": 16.22573,
    "lng": 120.49693,
    "source": "osm",
-   "ref": "node/12446957698",
-   "updated": "2025-09-30"
+   "updated": "2025-09-30",
+   "operator": "Shell",
+   "address": "Pugo - Rosario Road",
+   "sourceUrl": "https://www.openstreetmap.org/node/12446957698"
   },
   {
    "id": "osm-n12463388588",
@@ -59,8 +69,9 @@
    "lat": 10.71731,
    "lng": 122.5472,
    "source": "osm",
-   "ref": "node/12463388588",
-   "updated": "2024-12-30"
+   "updated": "2024-12-30",
+   "operator": "MG Philippines",
+   "sourceUrl": "https://www.openstreetmap.org/node/12463388588"
   },
   {
    "id": "osm-n12862848460",
@@ -68,8 +79,9 @@
    "lat": 14.54992,
    "lng": 121.05185,
    "source": "osm",
-   "ref": "node/12862848460",
-   "updated": "2025-05-25"
+   "updated": "2025-05-25",
+   "operator": "AC Mobility Holdings Incorporated",
+   "sourceUrl": "https://www.openstreetmap.org/node/12862848460"
   },
   {
    "id": "osm-n12887816454",
@@ -77,12 +89,17 @@
    "lat": 14.96038,
    "lng": 120.89486,
    "source": "osm",
-   "ref": "node/12887816454",
    "updated": "2025-06-05",
+   "operator": "GALAXY Charge",
    "connectors": [
-    "Type2"
+    {
+     "type": "Type2",
+     "quantity": 2
+    }
    ],
-   "access": "customers"
+   "chargingPoints": 2,
+   "access": "customers",
+   "sourceUrl": "https://www.openstreetmap.org/node/12887816454"
   },
   {
    "id": "osm-n12950633881",
@@ -90,8 +107,9 @@
    "lat": 14.57898,
    "lng": 121.07683,
    "source": "osm",
-   "ref": "node/12950633881",
-   "updated": "2025-06-25"
+   "updated": "2025-06-25",
+   "operator": "Megaworld Corporation",
+   "sourceUrl": "https://www.openstreetmap.org/node/12950633881"
   },
   {
    "id": "osm-n12980211308",
@@ -99,11 +117,15 @@
    "lat": 14.44546,
    "lng": 120.94973,
    "source": "osm",
-   "ref": "node/12980211308",
    "updated": "2026-01-06",
    "connectors": [
-    "Type2"
-   ]
+    {
+     "type": "Type2",
+     "quantity": 2
+    }
+   ],
+   "chargingPoints": 2,
+   "sourceUrl": "https://www.openstreetmap.org/node/12980211308"
   },
   {
    "id": "osm-n13072158270",
@@ -111,9 +133,10 @@
    "lat": 14.60576,
    "lng": 121.05706,
    "source": "osm",
-   "ref": "node/13072158270",
    "updated": "2025-08-15",
-   "access": "customers"
+   "operator": "MG",
+   "access": "customers",
+   "sourceUrl": "https://www.openstreetmap.org/node/13072158270"
   },
   {
    "id": "osm-n13081283218",
@@ -121,8 +144,9 @@
    "lat": 14.64847,
    "lng": 121.07478,
    "source": "osm",
-   "ref": "node/13081283218",
-   "updated": "2025-10-05"
+   "updated": "2025-10-05",
+   "operator": "ACMobility",
+   "sourceUrl": "https://www.openstreetmap.org/node/13081283218"
   },
   {
    "id": "osm-n13081283763",
@@ -130,12 +154,16 @@
    "lat": 14.6181,
    "lng": 121.05404,
    "source": "osm",
-   "ref": "node/13081283763",
    "updated": "2025-08-19",
    "connectors": [
-    "Type2"
+    {
+     "type": "Type2",
+     "quantity": 2
+    }
    ],
-   "access": "customers"
+   "chargingPoints": 2,
+   "access": "customers",
+   "sourceUrl": "https://www.openstreetmap.org/node/13081283763"
   },
   {
    "id": "osm-n13294048269",
@@ -143,8 +171,9 @@
    "lat": 7.0597,
    "lng": 125.58232,
    "source": "osm",
-   "ref": "node/13294048269",
-   "updated": "2025-11-10"
+   "updated": "2025-11-10",
+   "operator": "MG",
+   "sourceUrl": "https://www.openstreetmap.org/node/13294048269"
   },
   {
    "id": "osm-n13449410011",
@@ -152,11 +181,16 @@
    "lat": 14.42599,
    "lng": 120.89153,
    "source": "osm",
-   "ref": "node/13449410011",
    "updated": "2026-05-03",
+   "operator": "Vinfast",
    "connectors": [
-    "CCS1"
-   ]
+    {
+     "type": "CCS1",
+     "quantity": 6
+    }
+   ],
+   "chargingPoints": 6,
+   "sourceUrl": "https://www.openstreetmap.org/node/13449410011"
   },
   {
    "id": "osm-n13666070557",
@@ -164,8 +198,8 @@
    "lat": 16.3999,
    "lng": 120.61524,
    "source": "osm",
-   "ref": "node/13666070557",
-   "updated": "2026-03-21"
+   "updated": "2026-03-21",
+   "sourceUrl": "https://www.openstreetmap.org/node/13666070557"
   },
   {
    "id": "osm-n13666070558",
@@ -173,8 +207,9 @@
    "lat": 16.4006,
    "lng": 120.61711,
    "source": "osm",
-   "ref": "node/13666070558",
-   "updated": "2026-03-21"
+   "updated": "2026-03-21",
+   "operator": "ACMobility",
+   "sourceUrl": "https://www.openstreetmap.org/node/13666070558"
   },
   {
    "id": "osm-n13688427301",
@@ -182,8 +217,10 @@
    "lat": 14.59309,
    "lng": 121.08041,
    "source": "osm",
-   "ref": "node/13688427301",
-   "updated": "2026-06-24"
+   "updated": "2026-06-24",
+   "operator": "Tesla",
+   "operatingHours": "24/7",
+   "sourceUrl": "https://www.openstreetmap.org/node/13688427301"
   },
   {
    "id": "osm-n13691419396",
@@ -191,8 +228,10 @@
    "lat": 7.8273,
    "lng": 123.43733,
    "source": "osm",
-   "ref": "node/13691419396",
-   "updated": "2026-06-04"
+   "updated": "2026-06-04",
+   "operator": "Robinsons Malls",
+   "chargingPoints": 2,
+   "sourceUrl": "https://www.openstreetmap.org/node/13691419396"
   },
   {
    "id": "osm-n13895420988",
@@ -200,9 +239,10 @@
    "lat": 14.62856,
    "lng": 121.01384,
    "source": "osm",
-   "ref": "node/13895420988",
    "updated": "2026-05-30",
-   "access": "customers"
+   "operator": "BYD",
+   "access": "customers",
+   "sourceUrl": "https://www.openstreetmap.org/node/13895420988"
   },
   {
    "id": "osm-n14039750214",
@@ -210,8 +250,9 @@
    "lat": 10.71091,
    "lng": 122.54844,
    "source": "osm",
-   "ref": "node/14039750214",
-   "updated": "2026-07-22"
+   "updated": "2026-07-22",
+   "operator": "BYD",
+   "sourceUrl": "https://www.openstreetmap.org/node/14039750214"
   },
   {
    "id": "osm-n14344961716",
@@ -219,8 +260,9 @@
    "lat": 14.63214,
    "lng": 121.07396,
    "source": "osm",
-   "ref": "node/14344961716",
-   "updated": "2026-11-03"
+   "updated": "2026-11-03",
+   "operator": "Vinfast",
+   "sourceUrl": "https://www.openstreetmap.org/node/14344961716"
   },
   {
    "id": "osm-n9462686325",
@@ -228,13 +270,20 @@
    "lat": 14.55938,
    "lng": 121.04073,
    "source": "osm",
-   "ref": "node/9462686325",
    "updated": "2024-05-10",
+   "operator": "Unioil",
    "connectors": [
-    "CCS2",
-    "CHAdeMO",
-    "Type2"
-   ]
+    {
+     "type": "CCS2"
+    },
+    {
+     "type": "CHAdeMO"
+    },
+    {
+     "type": "Type2"
+    }
+   ],
+   "sourceUrl": "https://www.openstreetmap.org/node/9462686325"
   },
   {
    "id": "osm-n9756145409",
@@ -242,9 +291,10 @@
    "lat": 14.58449,
    "lng": 121.04507,
    "source": "osm",
-   "ref": "node/9756145409",
    "updated": "2022-05-20",
-   "operator": "Shell Pilipinas"
+   "operator": "Shell Pilipinas",
+   "address": "Nueve de Pebrero Street",
+   "sourceUrl": "https://www.openstreetmap.org/node/9756145409"
   },
   {
    "id": "osm-w1446820338",
@@ -252,8 +302,10 @@
    "lat": 7.06055,
    "lng": 125.58707,
    "source": "osm",
-   "ref": "way/1446820338",
-   "updated": "2026-07-24"
+   "updated": "2026-07-24",
+   "operator": "MG Electric Park. Charge. Drive.",
+   "chargingPoints": 2,
+   "sourceUrl": "https://www.openstreetmap.org/way/1446820338"
   },
   {
    "id": "ovt-0a17f90d-f3c7-4f2d-86c8-ba3ae8341b1e",
@@ -261,7 +313,12 @@
    "lat": 14.55023,
    "lng": 121.04701,
    "source": "overture",
-   "updated": "2026-12-10"
+   "updated": "2026-12-10",
+   "address": "4th Avenue",
+   "city": "Taguig City",
+   "region": "National Capital Region",
+   "sourceUrl": "https://find.shell.com/ph/fuel/13179199-ev-n-park-bgc-neo/en_PH",
+   "status": "active"
   },
   {
    "id": "ovt-82e6629a-b75a-4c57-a914-dc82b75d864a",
@@ -269,7 +326,12 @@
    "lat": 14.57642,
    "lng": 121.06525,
    "source": "overture",
-   "updated": "2026-12-10"
+   "updated": "2026-12-10",
+   "address": "Camino Verde Road",
+   "city": "Pasig",
+   "region": "National Capital Region",
+   "sourceUrl": "https://find.shell.com/ph/fuel/13180413-ev-ortigas-estancia-mall/en_PH",
+   "status": "active"
   },
   {
    "id": "ovt-89d20e79-c6cf-4efa-a7dd-3700e4d0531d",
@@ -277,7 +339,12 @@
    "lat": 14.60105,
    "lng": 121.05079,
    "source": "overture",
-   "updated": "2026-12-10"
+   "updated": "2026-12-10",
+   "address": "Connecticut Street",
+   "city": "Pasig City",
+   "region": "National Capital Region",
+   "sourceUrl": "https://find.shell.com/ph/fuel/13180601-ev-ortigas-greenhills-connecticut/en_PH",
+   "status": "active"
   },
   {
    "id": "ovt-a07f2eed-c892-4a38-98fc-d7a14011679a",
@@ -285,7 +352,12 @@
    "lat": 14.61504,
    "lng": 121.03814,
    "source": "overture",
-   "updated": "2026-12-10"
+   "updated": "2026-12-10",
+   "address": "Dona Hemady St",
+   "city": "Quezon City",
+   "region": "National Capital Region",
+   "sourceUrl": "https://find.shell.com/ph/fuel/13179160-ev-robinsons-land-magnolia/en_PH",
+   "status": "active"
   },
   {
    "id": "ovt-abe86072-7e2c-4159-83f7-f394227cdbb5",
@@ -293,7 +365,12 @@
    "lat": 14.59119,
    "lng": 121.05981,
    "source": "overture",
-   "updated": "2026-12-10"
+   "updated": "2026-12-10",
+   "address": "Ortigas Avenue",
+   "city": "Quezon City",
+   "region": "National Capital Region",
+   "sourceUrl": "https://find.shell.com/ph/fuel/13179095-ev-robinsons-land-galleria/en_PH",
+   "status": "active"
   },
   {
    "id": "ovt-c4dbdfab-025c-42e6-adaf-77e3a5adb344",
@@ -301,7 +378,12 @@
    "lat": 14.59362,
    "lng": 121.08125,
    "source": "overture",
-   "updated": "2026-12-10"
+   "updated": "2026-12-10",
+   "address": "Bridgetowne Boulevard",
+   "city": "Quezon City",
+   "region": "National Capital Region",
+   "sourceUrl": "https://find.shell.com/ph/fuel/13179181-ev-robinsons-land-opus/en_PH",
+   "status": "active"
   },
   {
    "id": "ovt-c55da6d3-a607-4096-8d86-1b19a203fdc4",
@@ -309,7 +391,12 @@
    "lat": 14.57616,
    "lng": 120.9839,
    "source": "overture",
-   "updated": "2026-12-10"
+   "updated": "2026-12-10",
+   "address": "Adriatico Street",
+   "city": "Manila",
+   "region": "National Capital Region",
+   "sourceUrl": "https://find.shell.com/ph/fuel/13179133-ev-robinsons-land-manila/en_PH",
+   "status": "active"
   },
   {
    "id": "ovt-fbfcb33d-b699-4d87-90b6-3e8bde15ac88",
@@ -317,7 +404,12 @@
    "lat": 14.60206,
    "lng": 121.05223,
    "source": "overture",
-   "updated": "2026-12-10"
+   "updated": "2026-12-10",
+   "address": "Missouri",
+   "city": "Pasig City",
+   "region": "National Capital Region",
+   "sourceUrl": "https://find.shell.com/ph/fuel/13180562-ev-ortigas-greenhills-missouri/en_PH",
+   "status": "active"
   }
  ]
 }

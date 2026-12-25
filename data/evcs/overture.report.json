@@ -1,0 +1,41 @@
+{
+ "source": "overture",
+ "name": "Overture Maps Foundation",
+ "from": "external-stations.json",
+ "permission": "CDLA-Permissive-2.0, https://docs.overturemaps.org/attribution/",
+ "readAt": "2026-12-25T03:15:20.221Z",
+ "rows": 8,
+ "stations": 8,
+ "joinedRows": 0,
+ "rejected": [],
+ "changes": {
+  "new": 8,
+  "changed": 0,
+  "gone": 0
+ },
+ "filled": {
+  "coordinates": 8,
+  "operator": 0,
+  "address": 8,
+  "city": 8,
+  "province": 0,
+  "region": 8,
+  "connectors": 0,
+  "power": 0,
+  "chargingPoints": 0,
+  "pricing": 0,
+  "operatingHours": 0,
+  "sourceDate": 8
+ },
+ "issues": {},
+ "records": {
+  "ovt-0a17f90d-f3c7-4f2d-86c8-ba3ae8341b1e": "{\"externalId\":\"ovt-0a17f90d-f3c7-4f2d-86c8-ba3ae8341b1e\",\"name\":\"Shell Recharge\",\"connectors\":[],\"state\":\"active\",\"issues\":[],\"address\":\"4th Avenue\",\"city\":\"Taguig City\",\"region\":\"National Capital Region\",\"lat\":14.55023,\"lng\":121.04701,\"sourceUrl\":\"https://find.shell.com/ph/fuel/13179199-ev-n-park-bgc-neo/en_PH\",\"sourceUpdatedAt\":\"2026-12-10\"}",
+  "ovt-82e6629a-b75a-4c57-a914-dc82b75d864a": "{\"externalId\":\"ovt-82e6629a-b75a-4c57-a914-dc82b75d864a\",\"name\":\"Shell Recharge\",\"connectors\":[],\"state\":\"active\",\"issues\":[],\"address\":\"Camino Verde Road\",\"city\":\"Pasig\",\"region\":\"National Capital Region\",\"lat\":14.57642,\"lng\":121.06525,\"sourceUrl\":\"https://find.shell.com/ph/fuel/13180413-ev-ortigas-estancia-mall/en_PH\",\"sourceUpdatedAt\":\"2026-12-10\"}",
+  "ovt-89d20e79-c6cf-4efa-a7dd-3700e4d0531d": "{\"externalId\":\"ovt-89d20e79-c6cf-4efa-a7dd-3700e4d0531d\",\"name\":\"Shell Recharge\",\"connectors\":[],\"state\":\"active\",\"issues\":[],\"address\":\"Connecticut Street\",\"city\":\"Pasig City\",\"region\":\"National Capital Region\",\"lat\":14.60105,\"lng\":121.05079,\"sourceUrl\":\"https://find.shell.com/ph/fuel/13180601-ev-ortigas-greenhills-connecticut/en_PH\",\"sourceUpdatedAt\":\"2026-12-10\"}",
+  "ovt-a07f2eed-c892-4a38-98fc-d7a14011679a": "{\"externalId\":\"ovt-a07f2eed-c892-4a38-98fc-d7a14011679a\",\"name\":\"Shell Recharge\",\"connectors\":[],\"state\":\"active\",\"issues\":[],\"address\":\"Dona Hemady St\",\"city\":\"Quezon City\",\"region\":\"National Capital Region\",\"lat\":14.61504,\"lng\":121.03814,\"sourceUrl\":\"https://find.shell.com/ph/fuel/13179160-ev-robinsons-land-magnolia/en_PH\",\"sourceUpdatedAt\":\"2026-12-10\"}",
+  "ovt-abe86072-7e2c-4159-83f7-f394227cdbb5": "{\"externalId\":\"ovt-abe86072-7e2c-4159-83f7-f394227cdbb5\",\"name\":\"Shell Recharge\",\"connectors\":[],\"state\":\"active\",\"issues\":[],\"address\":\"Ortigas Avenue\",\"city\":\"Quezon City\",\"region\":\"National Capital Region\",\"lat\":14.59119,\"lng\":121.05981,\"sourceUrl\":\"https://find.shell.com/ph/fuel/13179095-ev-robinsons-land-galleria/en_PH\",\"sourceUpdatedAt\":\"2026-12-10\"}",
+  "ovt-c4dbdfab-025c-42e6-adaf-77e3a5adb344": "{\"externalId\":\"ovt-c4dbdfab-025c-42e6-adaf-77e3a5adb344\",\"name\":\"Shell Recharge\",\"connectors\":[],\"state\":\"active\",\"issues\":[],\"address\":\"Bridgetowne Boulevard\",\"city\":\"Quezon City\",\"region\":\"National Capital Region\",\"lat\":14.59362,\"lng\":121.08125,\"sourceUrl\":\"https://find.shell.com/ph/fuel/13179181-ev-robinsons-land-opus/en_PH\",\"sourceUpdatedAt\":\"2026-12-10\"}",
+  "ovt-c55da6d3-a607-4096-8d86-1b19a203fdc4": "{\"externalId\":\"ovt-c55da6d3-a607-4096-8d86-1b19a203fdc4\",\"name\":\"Shell Recharge\",\"connectors\":[],\"state\":\"active\",\"issues\":[],\"address\":\"Adriatico Street\",\"city\":\"Manila\",\"region\":\"National Capital Region\",\"lat\":14.57616,\"lng\":120.9839,\"sourceUrl\":\"https://find.shell.com/ph/fuel/13179133-ev-robinsons-land-manila/en_PH\",\"sourceUpdatedAt\":\"2026-12-10\"}",
+  "ovt-fbfcb33d-b699-4d87-90b6-3e8bde15ac88": "{\"externalId\":\"ovt-fbfcb33d-b699-4d87-90b6-3e8bde15ac88\",\"name\":\"Shell Recharge\",\"connectors\":[],\"state\":\"active\",\"issues\":[],\"address\":\"Missouri\",\"city\":\"Pasig City\",\"region\":\"National Capital Region\",\"lat\":14.60206,\"lng\":121.05223,\"sourceUrl\":\"https://find.shell.com/ph/fuel/13180562-ev-ortigas-greenhills-missouri/en_PH\",\"sourceUpdatedAt\":\"2026-12-10\"}"
+ }
+}
