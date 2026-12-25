@@ -3,74 +3,6 @@
  "features": [
   {
    "type": "Feature",
-   "id": "osm-n10703746877",
-   "geometry": {
-    "type": "Point",
-    "coordinates": [
-     121.03549,
-     14.65326
-    ]
-   },
-   "properties": {
-    "station_id": "osm-n10703746877",
-    "station_name": "EV Charging Hub",
-    "operator": "Ayala Land Inc.",
-    "address": "Luna Drive",
-    "latitude": 14.65326,
-    "longitude": 121.03549,
-    "source_url": "https://www.openstreetmap.org/node/10703746877",
-    "source_name": "OpenStreetMap contributors",
-    "last_verified_at": "2023-11-02"
-   }
-  },
-  {
-   "type": "Feature",
-   "id": "osm-n11923936294",
-   "geometry": {
-    "type": "Point",
-    "coordinates": [
-     120.89062,
-     14.95911
-    ]
-   },
-   "properties": {
-    "station_id": "osm-n11923936294",
-    "station_name": "SM E-Vehicle Charging Station",
-    "operator": "SM",
-    "latitude": 14.95911,
-    "longitude": 120.89062,
-    "charger_type": "AC",
-    "connector_type": "2x Type2",
-    "charging_points": 2,
-    "source_url": "https://www.openstreetmap.org/node/11923936294",
-    "source_name": "OpenStreetMap contributors",
-    "last_verified_at": "2025-06-02"
-   }
-  },
-  {
-   "type": "Feature",
-   "id": "osm-n11935205445",
-   "geometry": {
-    "type": "Point",
-    "coordinates": [
-     120.60878,
-     16.39835
-    ]
-   },
-   "properties": {
-    "station_id": "osm-n11935205445",
-    "station_name": "EV Charging Hub",
-    "operator": "AyalaLand",
-    "latitude": 16.39835,
-    "longitude": 120.60878,
-    "charging_points": 1,
-    "source_url": "https://www.openstreetmap.org/node/11935205445",
-    "source_name": "OpenStreetMap contributors",
-    "last_verified_at": "2024-05-26"
-   }
-  },
-  {
-   "type": "Feature",
    "id": "osm-n11953464116",
    "geometry": {
     "type": "Point",
@@ -87,30 +19,8 @@
     "latitude": 14.58073,
     "longitude": 121.0985,
     "source_url": "https://www.openstreetmap.org/node/11953464116",
-    "source_name": "OpenStreetMap contributors",
+    "source_name": "OpenStreetMap",
     "last_verified_at": "2024-06-03"
-   }
-  },
-  {
-   "type": "Feature",
-   "id": "osm-n12446957698",
-   "geometry": {
-    "type": "Point",
-    "coordinates": [
-     120.49693,
-     16.22573
-    ]
-   },
-   "properties": {
-    "station_id": "osm-n12446957698",
-    "station_name": "Shell Recharge",
-    "operator": "Shell",
-    "address": "Pugo - Rosario Road",
-    "latitude": 16.22573,
-    "longitude": 120.49693,
-    "source_url": "https://www.openstreetmap.org/node/12446957698",
-    "source_name": "OpenStreetMap contributors",
-    "last_verified_at": "2025-09-30"
    }
   },
   {
@@ -130,53 +40,8 @@
     "latitude": 10.71731,
     "longitude": 122.5472,
     "source_url": "https://www.openstreetmap.org/node/12463388588",
-    "source_name": "OpenStreetMap contributors",
+    "source_name": "OpenStreetMap",
     "last_verified_at": "2024-12-30"
-   }
-  },
-  {
-   "type": "Feature",
-   "id": "osm-n12862848460",
-   "geometry": {
-    "type": "Point",
-    "coordinates": [
-     121.05185,
-     14.54992
-    ]
-   },
-   "properties": {
-    "station_id": "osm-n12862848460",
-    "station_name": "AC Mobility Holdings Incorporated charging station",
-    "operator": "AC Mobility Holdings Incorporated",
-    "latitude": 14.54992,
-    "longitude": 121.05185,
-    "source_url": "https://www.openstreetmap.org/node/12862848460",
-    "source_name": "OpenStreetMap contributors",
-    "last_verified_at": "2025-05-25"
-   }
-  },
-  {
-   "type": "Feature",
-   "id": "osm-n12887816454",
-   "geometry": {
-    "type": "Point",
-    "coordinates": [
-     120.89486,
-     14.96038
-    ]
-   },
-   "properties": {
-    "station_id": "osm-n12887816454",
-    "station_name": "GALAXY Charge",
-    "operator": "GALAXY Charge",
-    "latitude": 14.96038,
-    "longitude": 120.89486,
-    "charger_type": "AC",
-    "connector_type": "2x Type2",
-    "charging_points": 2,
-    "source_url": "https://www.openstreetmap.org/node/12887816454",
-    "source_name": "OpenStreetMap contributors",
-    "last_verified_at": "2025-06-05"
    }
   },
   {
@@ -196,31 +61,8 @@
     "latitude": 14.57898,
     "longitude": 121.07683,
     "source_url": "https://www.openstreetmap.org/node/12950633881",
-    "source_name": "OpenStreetMap contributors",
+    "source_name": "OpenStreetMap",
     "last_verified_at": "2025-06-25"
-   }
-  },
-  {
-   "type": "Feature",
-   "id": "osm-n12980211308",
-   "geometry": {
-    "type": "Point",
-    "coordinates": [
-     120.94973,
-     14.44546
-    ]
-   },
-   "properties": {
-    "station_id": "osm-n12980211308",
-    "station_name": "Charging station",
-    "latitude": 14.44546,
-    "longitude": 120.94973,
-    "charger_type": "AC",
-    "connector_type": "2x Type2",
-    "charging_points": 2,
-    "source_url": "https://www.openstreetmap.org/node/12980211308",
-    "source_name": "OpenStreetMap contributors",
-    "last_verified_at": "2026-01-06"
    }
   },
   {
@@ -240,29 +82,8 @@
     "latitude": 14.60576,
     "longitude": 121.05706,
     "source_url": "https://www.openstreetmap.org/node/13072158270",
-    "source_name": "OpenStreetMap contributors",
+    "source_name": "OpenStreetMap",
     "last_verified_at": "2025-08-15"
-   }
-  },
-  {
-   "type": "Feature",
-   "id": "osm-n13081283218",
-   "geometry": {
-    "type": "Point",
-    "coordinates": [
-     121.07478,
-     14.64847
-    ]
-   },
-   "properties": {
-    "station_id": "osm-n13081283218",
-    "station_name": "ACMobility charging station",
-    "operator": "ACMobility",
-    "latitude": 14.64847,
-    "longitude": 121.07478,
-    "source_url": "https://www.openstreetmap.org/node/13081283218",
-    "source_name": "OpenStreetMap contributors",
-    "last_verified_at": "2025-10-05"
    }
   },
   {
@@ -284,7 +105,7 @@
     "connector_type": "2x Type2",
     "charging_points": 2,
     "source_url": "https://www.openstreetmap.org/node/13081283763",
-    "source_name": "OpenStreetMap contributors",
+    "source_name": "OpenStreetMap",
     "last_verified_at": "2025-08-19"
    }
   },
@@ -305,7 +126,7 @@
     "latitude": 7.0597,
     "longitude": 125.58232,
     "source_url": "https://www.openstreetmap.org/node/13294048269",
-    "source_name": "OpenStreetMap contributors",
+    "source_name": "OpenStreetMap",
     "last_verified_at": "2025-11-10"
    }
   },
@@ -329,114 +150,8 @@
     "connector_type": "6x CCS1",
     "charging_points": 6,
     "source_url": "https://www.openstreetmap.org/node/13449410011",
-    "source_name": "OpenStreetMap contributors",
+    "source_name": "OpenStreetMap",
     "last_verified_at": "2026-05-03"
-   }
-  },
-  {
-   "type": "Feature",
-   "id": "osm-n13666070557",
-   "geometry": {
-    "type": "Point",
-    "coordinates": [
-     120.61524,
-     16.3999
-    ]
-   },
-   "properties": {
-    "station_id": "osm-n13666070557",
-    "station_name": "Charging station",
-    "latitude": 16.3999,
-    "longitude": 120.61524,
-    "source_url": "https://www.openstreetmap.org/node/13666070557",
-    "source_name": "OpenStreetMap contributors",
-    "last_verified_at": "2026-03-21"
-   }
-  },
-  {
-   "type": "Feature",
-   "id": "osm-n13666070558",
-   "geometry": {
-    "type": "Point",
-    "coordinates": [
-     120.61711,
-     16.4006
-    ]
-   },
-   "properties": {
-    "station_id": "osm-n13666070558",
-    "station_name": "ACMobility charging station",
-    "operator": "ACMobility",
-    "latitude": 16.4006,
-    "longitude": 120.61711,
-    "source_url": "https://www.openstreetmap.org/node/13666070558",
-    "source_name": "OpenStreetMap contributors",
-    "last_verified_at": "2026-03-21"
-   }
-  },
-  {
-   "type": "Feature",
-   "id": "osm-n13688427301",
-   "geometry": {
-    "type": "Point",
-    "coordinates": [
-     121.08041,
-     14.59309
-    ]
-   },
-   "properties": {
-    "station_id": "osm-n13688427301",
-    "station_name": "Tesla Supercharger",
-    "operator": "Tesla",
-    "latitude": 14.59309,
-    "longitude": 121.08041,
-    "operating_hours": "24/7",
-    "source_url": "https://www.openstreetmap.org/node/13688427301",
-    "source_name": "OpenStreetMap contributors",
-    "last_verified_at": "2026-06-24"
-   }
-  },
-  {
-   "type": "Feature",
-   "id": "osm-n13691419396",
-   "geometry": {
-    "type": "Point",
-    "coordinates": [
-     123.43733,
-     7.8273
-    ]
-   },
-   "properties": {
-    "station_id": "osm-n13691419396",
-    "station_name": "Robinsons Malls charging station",
-    "operator": "Robinsons Malls",
-    "latitude": 7.8273,
-    "longitude": 123.43733,
-    "charging_points": 2,
-    "source_url": "https://www.openstreetmap.org/node/13691419396",
-    "source_name": "OpenStreetMap contributors",
-    "last_verified_at": "2026-06-04"
-   }
-  },
-  {
-   "type": "Feature",
-   "id": "osm-n13895420988",
-   "geometry": {
-    "type": "Point",
-    "coordinates": [
-     121.01384,
-     14.62856
-    ]
-   },
-   "properties": {
-    "station_id": "osm-n13895420988",
-    "station_name": "BYD charging station",
-    "operator": "BYD",
-    "latitude": 14.62856,
-    "longitude": 121.01384,
-    "source_url": "https://www.openstreetmap.org/node/13895420988",
-    "source_name": "OpenStreetMap contributors",
-    "last_verified_at": "2026-05-30"
    }
   },
   {
@@ -456,7 +171,7 @@
     "latitude": 10.71091,
     "longitude": 122.54844,
     "source_url": "https://www.openstreetmap.org/node/14039750214",
-    "source_name": "OpenStreetMap contributors",
+    "source_name": "OpenStreetMap",
     "last_verified_at": "2026-07-22"
    }
   },
@@ -477,31 +192,8 @@
     "latitude": 14.63214,
     "longitude": 121.07396,
     "source_url": "https://www.openstreetmap.org/node/14344961716",
-    "source_name": "OpenStreetMap contributors",
+    "source_name": "OpenStreetMap",
     "last_verified_at": "2026-11-03"
-   }
-  },
-  {
-   "type": "Feature",
-   "id": "osm-n9462686325",
-   "geometry": {
-    "type": "Point",
-    "coordinates": [
-     121.04073,
-     14.55938
-    ]
-   },
-   "properties": {
-    "station_id": "osm-n9462686325",
-    "station_name": "Unioil charging station",
-    "operator": "Unioil",
-    "latitude": 14.55938,
-    "longitude": 121.04073,
-    "charger_type": "DC/AC",
-    "connector_type": "CCS2; CHAdeMO; Type2",
-    "source_url": "https://www.openstreetmap.org/node/9462686325",
-    "source_name": "OpenStreetMap contributors",
-    "last_verified_at": "2024-05-10"
    }
   },
   {
@@ -522,7 +214,7 @@
     "latitude": 14.58449,
     "longitude": 121.04507,
     "source_url": "https://www.openstreetmap.org/node/9756145409",
-    "source_name": "OpenStreetMap contributors",
+    "source_name": "OpenStreetMap",
     "last_verified_at": "2022-05-20"
    }
   },
@@ -544,7 +236,7 @@
     "longitude": 125.58707,
     "charging_points": 2,
     "source_url": "https://www.openstreetmap.org/way/1446820338",
-    "source_name": "OpenStreetMap contributors",
+    "source_name": "OpenStreetMap",
     "last_verified_at": "2026-07-24"
    }
   }

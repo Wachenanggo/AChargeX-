@@ -6,8 +6,8 @@
 
 1. Back up, then apply migration 0032 to the project. Compare the schema with `supabase/tests/schema_drift.sh`.
 2. Deploy the Worker. No new setting or secret. Run `scripts/verify-worker-routes.mts` against it.
-3. Rebuild the website. Before this, or if the directory does not answer, Find shows its built-in 33 stations.
-4. Sign in as an administrator, open Control > Station directory > Imports, and import `data/evcs/osm.csv` and `data/evcs/overture.csv`.
+3. Rebuild the website. Before this, or if the directory does not answer, Find shows its built-in 398 stations.
+4. Sign in as an administrator, open Control > Station directory > Imports, and import `data/evcs/openchargemap.csv` and `data/evcs/osm.csv`.
 
 ## Import a file
 
@@ -27,7 +27,7 @@ A feed that needs a key is not supported yet. Never put a key in the address.
 
 - Started by an administrator, at most once every 15 minutes for each source. It reads the whole feed and uses its version tag (ETag) to skip an unchanged one.
 - There is **no automatic schedule**, because no source with a permitted feed exists. Refresh open data by hand every three months:
-  `python3 scripts/external-stations.py <release>`, then the two commands in the header of `scripts/evcs-sync.mts`, then import the files.
+  follow "Refresh" in [the import rules](research/EXTERNAL_STATIONS.md), then import the files.
 - The Worker reads and checks at most 5,000 rows per run. The free Workers plan allows little computing time per request, so a large list may need the paid plan.
   This was not measured on Cloudflare. If an import stops, split the file and leave "whole list" unticked.
 

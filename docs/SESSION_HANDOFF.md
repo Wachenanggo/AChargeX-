@@ -10,7 +10,7 @@
   stations on Find, Gold Cable charger setup, and the new logo.
 - The Worker was deployed to the test account and migration 0031 applied to the test project.
 - Working address: `https://migration-cloudflare.achargex.pages.dev`. No signed-in live run yet.
-- AX-GO-007 (station directory) is built on `feat/evcs-directory` and waits for review. Nothing of it is live. The maintainer disconnected Supabase and Cloudflare for now.
+- AX-GO-007 (station directory) is built on `feat/evcs-directory` and waits for review in PR #24. Nothing of it is live. Its 398 open-data stations are built into the website, so merging alone shows them; reports and Control need migration 0032 and the Worker. The maintainer disconnected Supabase and Cloudflare for now.
 - Exact versions, checks and rollbacks: [live state](deployment/LIVE_STATE_VERIFICATION.md) sections 6 and 7.
 
 ## Next action

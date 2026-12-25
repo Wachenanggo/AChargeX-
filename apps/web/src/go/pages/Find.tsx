@@ -17,6 +17,9 @@ import { cx } from '../../lib/format';
 
 const TYPES: ConnectorType[] = ['CCS2', 'Type2', 'CHAdeMO', 'GBT'];
 
+/** Stations in the list before "Show more". The map always has all of them. */
+const PAGE = 40;
+
 export default function Find() {
   const { stations, loading, offline, location, setLocation, locate, selectedVehicle } = useGo();
   const directory = useDirectory();
@@ -28,6 +31,7 @@ export default function Find() {
   const [qInput, setQInput] = useState(f.q);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string>();
+  const [shown, setShown] = useState(PAGE);
   const [report, setReport] = useState<{ open: boolean; station: ExternalStation | null }>({ open: false, station: null });
   const [focus, setFocus] = useState<[number, number] | null>(null);
   const [geoBusy, setGeoBusy] = useState(false);
@@ -213,7 +217,7 @@ export default function Find() {
           Try removing a filter or searching a nearby city.
         </EmptyState>
       )}
-      {rows.map((row) => {
+      {rows.slice(0, shown).map((row) => {
         if ('ext' in row) {
           const { s, distance } = row.ext;
           return (
@@ -227,6 +231,9 @@ export default function Find() {
           <StationCard key={s.id} station={s} sum={sum} offline={offline} to={`/station/${s.id}`} />
         );
       })}
+      {rows.length > shown && (
+        <Button variant="secondary" onClick={() => setShown(shown + PAGE)}>Show more stations</Button>
+      )}
       {external.length > 0 && (
         <p className="text-[12px] text-ax-muted">
           Stations marked "Not on AChargeX" come from{' '}

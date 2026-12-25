@@ -134,7 +134,7 @@ async function cfRoute(route: Route) {
   const p = url.pathname;
   if (p === '/api/config') return send(200, { demoMode: false, supabaseConfigured: true, backend: 'cloudflare', ocppUrl: 'wss://cf.test/ocpp', demoOnLive: false, paymentProviders: [{ id: 'demo', name: 'DEMO payment (no real money)', short: 'DEMO', enabled: true, isDemo: true }] });
   if (p === '/api/stations' && method === 'GET' && url.searchParams.get('scope') !== 'mine') return send(200, [testStation, offlineStation]);
-  if (p === '/api/directory' && method === 'GET') return send(200, { sources: [{ id: 'osm', name: 'OpenStreetMap', attribution: '© OpenStreetMap contributors', url: 'https://www.openstreetmap.org/copyright', imported: false }, { id: 'overture', name: 'Overture Maps', attribution: 'Overture Maps Foundation', url: 'https://docs.overturemaps.org/attribution/', imported: false }], stations: [dirStation] });
+  if (p === '/api/directory' && method === 'GET') return send(200, { sources: [{ id: 'openchargemap', name: 'Open Charge Map', attribution: 'Open Charge Map contributors (CC BY 4.0)', url: 'https://creativecommons.org/licenses/by/4.0/', imported: false }, { id: 'osm', name: 'OpenStreetMap', attribution: '© OpenStreetMap contributors', url: 'https://www.openstreetmap.org/copyright', imported: false }, { id: 'overture', name: 'Overture Maps', attribution: 'Overture Maps Foundation', url: 'https://docs.overturemaps.org/attribution/', imported: false }], stations: [dirStation] });
   if (/^\/api\/stations\/[^/]+$/.test(p) && method === 'GET') return send(200, [testStation, offlineStation, ...ownerStations()].find((s) => p.endsWith(s.id)) ?? null);
   if (auth === `Bearer ${OWNER_JWT}`) return ownerRoute(p, method, url, body, send);
   if (auth === `Bearer ${ADMIN_JWT}`) return controlRoute(p, method, url, body, send);
@@ -679,7 +679,8 @@ async function authPhase(ctx: Awaited<ReturnType<Awaited<ReturnType<typeof chrom
     await page.setViewportSize({ width, height: 844 });
     await page.goto(`${APP}${path}`);
     const list = path.includes('list') || width >= 768;
-    if (list) await page.getByRole('article').first().waitFor({ timeout: 10000 });
+    // The built-in stations show at once; ours follow when the Worker answers.
+    if (list) await page.getByText(/ stations, 2 on AChargeX/).waitFor({ timeout: 10000 });
     else await page.locator('.ax-pin').first().waitFor({ timeout: 10000 });
     if (list) check(await page.getByText(/ stations, 2 on AChargeX/).isVisible() && (await page.locator('article a[href*="/station/"]').count()) === 0, `one list with both kinds, and no way to start at an outside station (${path} ${width})`);
     check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `no sideways scroll at ${path} ${width}`);
@@ -693,6 +694,18 @@ async function authPhase(ctx: Awaited<ReturnType<Awaited<ReturnType<typeof chrom
     await shot(page, `ext-${path.includes('list') ? 'list' : 'map'}-${width}`);
   }
   await page.setViewportSize({ width: 390, height: 844 });
+
+  // open data: hundreds of stations, 40 at a time in the list
+  await page.goto(`${APP}/find?view=list`);
+  await page.getByRole('link', { name: 'Open Charge Map contributors (CC BY 4.0)' }).waitFor({ timeout: 10000 });
+  const before = await page.getByRole('article').count();
+  await page.getByRole('button', { name: 'Show more stations' }).click();
+  check(before > 0 && before <= 40 && (await page.getByRole('article').count()) > before, `the list opens in parts (${before} first)`);
+  await page.goto(`${APP}/find?view=list&q=sm+lanang`);
+  const lanang = page.getByRole('article').filter({ hasText: 'SM Lanang e-Vehicle Charging Station' });
+  await lanang.waitFor({ timeout: 10000 });
+  check(/Open Charge Map, updated 20/.test(await lanang.innerText()) && !/₱|PHP|free/i.test(await lanang.innerText()), 'an open-data station names its source and shows no price');
+  await shot(page, 'open-data-390');
 
   // the directory: a station its operator confirmed, reporting, suggesting, and the new filters
   await page.goto(`${APP}/find?view=list&q=volt+test`);
@@ -730,9 +743,9 @@ async function authPhase(ctx: Awaited<ReturnType<Awaited<ReturnType<typeof chrom
   check((await page.getByRole('article').count()) === 1 && await page.getByText('Test Confirmed Hub').isVisible(), 'the station type filter leaves only the confirmed station');
   await page.getByRole('button', { name: /^Filters/ }).click();
   await page.getByRole('button', { name: /All stations/ }).click();
-  await page.getByLabel('Operator (stations not on AChargeX)').selectOption('Tesla');
-  await page.getByRole('button', { name: 'Show 1 station', exact: true }).click();
-  check(await page.getByText('Tesla Supercharger').isVisible(), 'the operator filter works on the open data too');
+  await page.getByLabel('Operator (stations not on AChargeX)').selectOption('Tesla (Tesla-only charging)');
+  await page.getByRole('button', { name: /^Show \d+ stations$/ }).click();
+  check((await page.getByRole('article').allInnerTexts()).every((t) => t.includes('Tesla')), 'the operator filter works on the open data too');
   for (const width of [320, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 844 });
     await page.goto(`${APP}/find?view=list&q=volt+test`);

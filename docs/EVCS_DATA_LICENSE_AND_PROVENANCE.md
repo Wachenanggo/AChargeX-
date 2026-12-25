@@ -7,8 +7,8 @@
 | EV Industry PH (Department of Energy) | `doe-evindustry` | **None recorded** | – | – |
 | OpenStreetMap | `osm` | Public licence, ODbL 1.0 | <https://www.openstreetmap.org/copyright> | © OpenStreetMap contributors |
 | Overture Maps places | `overture` | Public licence, CDLA-Permissive-2.0 | <https://docs.overturemaps.org/attribution/> | Overture Maps Foundation |
+| Open Charge Map | `openchargemap` | Public licence, CC BY 4.0, stated on each of the 387 records we use | <https://creativecommons.org/licenses/by/4.0/> | Open Charge Map contributors (CC BY 4.0) |
 | AChargeX drivers | `drivers` | Sent in the app; an administrator approves each one | – | Suggested by AChargeX drivers |
-| Open Charge Map | – | Licence differs per station; needs a free key | Not used | – |
 | PlugShare | – | Commercial licence only | Not used | – |
 
 ## Rules
@@ -17,6 +17,7 @@
 - An FOI release is not by itself permission to republish. Ask for that in the same letter.
 - Taking back a permission removes that source from the map at once. The records stay for Control.
 - ODbL asks that changes to the data are shared under the same licence. Our changed copy is public in `data/evcs` and `apps/web/src/go/external-stations.json`.
+- CC BY asks for credit, a link to the licence and a note of changes. The changes are listed in [the import rules](research/EXTERNAL_STATIONS.md).
   OpenStreetMap records are not mixed with others: each record belongs to one source.
 - Exports carry the credit line of each record in `source_name`. Keep it when sharing a file.
 - Suggested stations: sending something copied from another map is not allowed. Reject such reports.

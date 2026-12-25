@@ -81,6 +81,20 @@ for r in read('theme=places/type=place', ['id', 'names', 'sources', 'bbox', 'bas
             s[key] = value
     if not any(metres(s, p) < 150 and name.split()[0] in p['name'] for p in out):
         out.append(s)
+# Open Charge Map is richer and newer: leave out our copy of a place it already lists. Within 50 m, or within 300 m with the same brand.
+with open(os.path.join(os.path.dirname(OUT), 'openchargemap-stations.json')) as f:
+    ocm = json.load(f)['stations']
+
+
+def listed(s):
+    brand = (s.get('operator') or s['name']).lower().split()[0]
+    same = brand not in ('charging', 'ev')
+    return any(metres(s, p) < (300 if same and brand in f"{p['name']} {p.get('operator', '')}".lower().split() else 50) for p in ocm)
+
+
+found = len(out)
+out = [s for s in out if not listed(s)]
+print(found - len(out), 'left out: already in Open Charge Map')
 out.sort(key=lambda s: s['id'])
 with open(OUT, 'w') as f:
     json.dump({'release': RELEASE, 'stations': out}, f, indent=1, ensure_ascii=False)

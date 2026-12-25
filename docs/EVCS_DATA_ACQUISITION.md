@@ -5,7 +5,7 @@ Related: [schema](EVCS_DATABASE_SCHEMA.md) · [licences](EVCS_DATA_LICENSE_AND_P
 
 ## Result
 
-The DOE list could not be read. **No DOE record is in this repository or any database.** We have 33 real stations from open data, and a pipeline that
+The DOE list could not be read. **No DOE record is in this repository or any database.** We have 398 real stations from open data, and a pipeline that
 can take the DOE list as soon as DOE sends a file or opens a feed, with permission to reuse it.
 
 ## The DOE map (EV Industry PH)
@@ -33,22 +33,25 @@ browser may read it, but copying its data still needs permission. Earlier findin
 
 ## Data we have
 
-From Overture Maps release 2026-12-16.0, read on 2026-12-25 by `scripts/external-stations.py` ([rules](research/EXTERNAL_STATIONS.md)). Files are in `data/evcs`.
+Read on 2026-12-25 from Open Charge Map (official API, free key) and from Overture Maps release 2026-12-16.0, which carries OpenStreetMap.
+[Rules and counts](research/EXTERNAL_STATIONS.md). Files are in `data/evcs`.
 
-| | OpenStreetMap | Overture places | Total |
+| | Open Charge Map | OpenStreetMap | Total |
 |---|---|---|---|
-| Stations | 25 | 8 | 33 |
-| Valid coordinates | 25 | 8 | 33 |
-| Operator | 22 | 0 | 22 |
-| Address or street | 4 | 8 | 12 |
-| City, region | 0 | 8 | 8 |
-| Plug types | 6 | 0 | 6 |
-| Number of charging points | 8 | 0 | 8 |
-| Opening hours | 1 | 0 | 1 |
-| Power, price, province | 0 | 0 | 0 |
+| Stations | 387 | 11 | 398 |
+| Valid coordinates | 387 | 11 | 398 |
+| Operator | 363 | 10 | 373 |
+| Address or street | 387 | 2 | 389 |
+| City | 384 | 0 | 384 |
+| Province | 383 | 0 | 383 |
+| Plug types | 386 | 2 | 388 |
+| Power | 381 | 0 | 381 |
+| Number of charging points | 387 | 3 | 390 |
+| Price, not confirmed and not shown to drivers | 349 | 0 | 349 |
+| Opening hours, region | 0 | 0 | 0 |
 
-Possible copies found: 0. This is a small part of the country: news reports in 2025 spoke of about 900 stations. The public OpenStreetMap query service
-(`overpass-api.de`) closed the connection from here, so the monthly Overture copy is used. Open Charge Map needs a free key.
+22 copies of the same place were left out of the smaller lists. The import marks 12 more pairs for a person to check; most are neighbouring buildings.
+This is not the DOE list and not the whole country: news reports in 2025 spoke of about 900 stations.
 
 ## How a list is read
 

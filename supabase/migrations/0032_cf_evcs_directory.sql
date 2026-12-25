@@ -137,6 +137,7 @@ insert into public.evcs_data_sources (id, source_name, source_url, license, lice
   ('doe-evindustry', 'EV Industry PH (Department of Energy)', 'https://evindustry.ph/evcs-locations', null, 'unknown', null, null),
   ('osm', 'OpenStreetMap', 'https://www.openstreetmap.org/copyright', 'ODbL 1.0', 'permitted', 'Public licence: https://www.openstreetmap.org/copyright', '© OpenStreetMap contributors'),
   ('overture', 'Overture Maps', 'https://docs.overturemaps.org/attribution/', 'CDLA-Permissive-2.0', 'permitted', 'Public licence: https://docs.overturemaps.org/attribution/', 'Overture Maps Foundation'),
+  ('openchargemap', 'Open Charge Map', 'https://creativecommons.org/licenses/by/4.0/', 'CC BY 4.0', 'permitted', 'Public licence, stated on each record: https://creativecommons.org/licenses/by/4.0/', 'Open Charge Map contributors (CC BY 4.0)'),
   ('drivers', 'AChargeX drivers', null, null, 'permitted', 'Suggested in the app, each one approved by an administrator', 'Suggested by AChargeX drivers')
 on conflict (id) do nothing;
 

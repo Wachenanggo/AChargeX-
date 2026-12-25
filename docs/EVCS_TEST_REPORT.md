@@ -5,13 +5,13 @@ Stations in the tests are made up and named "Test …". They are never stored ou
 
 | Check | Result |
 |---|---|
-| Unit tests, `npm test` | 124 passed, 0 failed |
+| Unit tests, `npm test` | 125 passed, 0 failed |
 | Worker tests, `npm run test:worker` | 98 + 137 + 10 passed, 0 failed |
 | Database tests, `supabase/tests/sql_check.sh` | 796 passed, 0 failed; 92 of them in `supabase/tests/evcs_test.sql` |
 | Row security, `supabase/tests/rls_check.sh` | 13 passed, 0 failed |
 | Backup and restore with the new tables | passed |
 | Real Worker with a real local database, `scripts/e2e/control-integration.sh` | 147 passed, 0 failed |
-| Browser test with a mocked Worker, `scripts/e2e/web-cloudflare-mode.ts` | 305 passed, 0 failed |
+| Browser test with a mocked Worker, `scripts/e2e/web-cloudflare-mode.ts` | 308 passed, 0 failed |
 | Type check and build | passed |
 
 ## What each asked-for area is covered by
@@ -28,8 +28,8 @@ Stations in the tests are made up and named "Test …". They are never stored ou
 
 ## Real data
 
-The 33 open-data stations were imported twice into a throwaway local database: first 33 new, then 33 the same and none new. 33 have coordinates and would be on the map;
-no possible copies. Missing: operator 11, address 21, plug types 27; and power on all 6 that list a plug.
+The 398 open-data stations were imported twice into a throwaway local database: first 398 new, then 398 the same and none new. All have coordinates and would be on
+the map, none with a price. 12 are marked as possible copies for a person to check. Missing: operator 25, address 9, plug types 10, power 7.
 
 ## Found and fixed while testing
 

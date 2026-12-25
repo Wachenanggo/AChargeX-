@@ -5,6 +5,7 @@
 import { useEffect, useState } from 'react';
 import type { ConnectorType, EvcsConnector, EvcsPublicPage, EvcsPublicSource, EvcsPublicStation, Vehicle } from '@achargex/shared';
 import data from '../external-stations.json';
+import openChargeMap from '../openchargemap-stations.json';
 import { api } from '../../lib/api';
 import { CHARGING_API_URL } from '../../lib/config';
 import { distanceKm } from '../../lib/format';
@@ -13,20 +14,27 @@ import type { Filters } from './station-utils';
 export type ExternalStation = Omit<EvcsPublicStation, 'confidence' | 'lat' | 'lng'> & { lat: number; lng: number; confidence?: number };
 
 const CURRENT: Partial<Record<ConnectorType, 'AC' | 'DC'>> = { CCS1: 'DC', CCS2: 'DC', CHAdeMO: 'DC', Type1: 'AC', Type2: 'AC' };
-type BuiltIn = { id: string; name: string; lat: number; lng: number; source: string; sourceUrl?: string; updated: string; operator?: string; address?: string; city?: string; region?: string; operatingHours?: string; chargingPoints?: number; status?: string; connectors?: { type: string; quantity?: number }[]; access?: string };
+type BuiltIn = { id: string; name: string; lat: number; lng: number; source: string; sourceUrl?: string; updated: string; operator?: string; address?: string; city?: string; province?: string; region?: string; operatingHours?: string; chargingPoints?: number; status?: string; connectors?: { type: string; current?: string; powerKw?: number; quantity?: number }[]; access?: string };
 
-/** The built-in copy (scripts/external-stations.py). */
-export const EXTERNAL_STATIONS: ExternalStation[] = (data.stations as BuiltIn[]).map(({ updated, connectors, access, status, ...s }) => ({
+const PLUGS = ['CCS1', 'CCS2', 'CHAdeMO', 'Type1', 'Type2', 'GBT'];
+
+/** The built-in copy (scripts/openchargemap.mts and scripts/external-stations.py). */
+export const EXTERNAL_STATIONS: ExternalStation[] = [...(openChargeMap.stations as BuiltIn[]), ...(data.stations as BuiltIn[])].map(({ updated, connectors, access, status, ...s }) => ({
   ...s,
   externalId: s.id,
   sourceUpdatedAt: updated,
-  connectors: (connectors ?? []).map((c): EvcsConnector => ({ ...c, type: c.type as ConnectorType, current: CURRENT[c.type as ConnectorType] })),
+  connectors: (connectors ?? []).map((c): EvcsConnector => ({
+    ...c,
+    ...(PLUGS.includes(c.type) ? { type: c.type as ConnectorType } : { type: 'Other', raw: c.type }),
+    current: CURRENT[c.type as ConnectorType] ?? (c.current as EvcsConnector['current']),
+  })),
   access: access === 'customers' ? access : undefined,
   is24h: s.operatingHours === '24/7' || undefined,
   state: status === 'active' ? 'active' : 'unknown',
   verification: 'source_listed',
 }));
 export const BUILT_IN_SOURCES: EvcsPublicSource[] = [
+  { id: 'openchargemap', name: 'Open Charge Map', attribution: 'Open Charge Map contributors (CC BY 4.0)', url: 'https://creativecommons.org/licenses/by/4.0/', imported: false },
   { id: 'osm', name: 'OpenStreetMap', attribution: '© OpenStreetMap contributors', url: 'https://www.openstreetmap.org/copyright', imported: false },
   { id: 'overture', name: 'Overture Maps', attribution: 'Overture Maps Foundation', url: 'https://docs.overturemaps.org/attribution/', imported: false },
 ];
