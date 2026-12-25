@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams, Link } from 'react-router-dom';
+import { savedKey } from '../saved';
+import { SaveButton } from '../components/SaveButton';
 import { ArrowLeft, Navigation, Clock, MapPin, Tag, Zap, Share2 } from 'lucide-react';
 import { can, canStartCharging, isOpenAt, type StationWithDetail } from '@achargex/shared';
 import { Button, Card, DemoBadge, Notice, Skeleton, Stat, EmptyState, IconButton, RadioGroup } from '../../ui';
@@ -82,11 +84,14 @@ export default function StationDetails() {
           title="Station details"
           onBack={() => nav(-1)}
           action={
-            navigator.share ? (
-              <IconButton label="Share station" onClick={() => navigator.share({ title: station.name, url: window.location.href }).catch(() => {})}>
-                <Share2 className="h-5 w-5" />
-              </IconButton>
-            ) : undefined
+            <span className="flex gap-2">
+              <SaveButton id={savedKey.ours(station)} name={station.name} />
+              {'share' in navigator && (
+                <IconButton label="Share station" onClick={() => navigator.share({ title: station.name, url: window.location.href }).catch(() => {})}>
+                  <Share2 className="h-5 w-5" />
+                </IconButton>
+              )}
+            </span>
           }
         />
 

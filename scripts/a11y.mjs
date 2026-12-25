@@ -13,7 +13,7 @@ const ROUTES = [
   ['welcome', '/welcome', null], ['signin', '/signin', null], ['signup', '/signup', null], ['privacy', '/privacy', null],
   ['home', '/', 'driver'], ['find', '/find', 'driver'], ['find-list', '/find?view=list', 'driver'], ['station', '/station/stn-matina', 'driver'],
   ['charge', '/charge/con-mtn-b131-1', 'driver'], ['sessions', '/sessions', 'driver'], ['garage', '/garage', 'driver'], ['wallet', '/wallet', 'driver'],
-  ['scan', '/scan', 'driver'], ['account', '/account', 'driver'],
+  ['scan', '/scan', 'driver'], ['account', '/account', 'driver'], ['trip', '/trip', 'driver'], ['costs', '/costs', 'driver'],
   ['network', '/network', 'owner'], ['network-stations', '/network/stations', 'owner'], ['network-station', '/network/stations/stn-matina', 'owner'],
   ['network-new', '/network/stations/new', 'owner'], ['network-sessions', '/network/sessions', 'owner'],
   ['control', '/control', 'admin'], ['control-chargers', '/control/chargers', 'admin'], ['control-charger', '/control/chargers/SIM-MTN-B131', 'admin'],

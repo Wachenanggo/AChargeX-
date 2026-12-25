@@ -755,6 +755,109 @@ async function authPhase(ctx: Awaited<ReturnType<Awaited<ReturnType<typeof chrom
   }
   await page.setViewportSize({ width: 390, height: 844 });
 
+  // saved stations, on this device only (AX-GO-008)
+  await page.goto(`${APP}/find?view=list&q=volt+test`);
+  await page.getByRole('button', { name: 'Save Test Confirmed Hub' }).click();
+  await page.goto(`${APP}/find?view=list`);
+  await page.getByText(/ stations, 2 on AChargeX/).waitFor({ timeout: 10000 });
+  await page.getByRole('button', { name: 'Saved', exact: true }).click();
+  check((await page.getByRole('article').count()) === 1 && await page.getByText('Test Confirmed Hub').isVisible(), 'a saved station is still there after a reload, and Saved shows only it');
+
+  // charging cost log
+  await page.goto(`${APP}/costs`);
+  await page.getByRole('button', { name: 'Add a past charge' }).click();
+  await page.getByLabel('Place').fill('Test home');
+  await page.getByLabel('Energy (kWh)').fill('20');
+  await page.getByLabel('Price per kWh').fill('12.5');
+  check((await page.getByLabel('Total paid').inputValue()) === '250', 'the total follows energy and price');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByText('Test home').waitFor({ timeout: 5000 });
+  await page.getByRole('button', { name: 'Time a charge' }).click();
+  await page.getByLabel('Power (kW)').fill('60');
+  await page.getByLabel('Price per kWh').fill('30');
+  await page.getByRole('button', { name: 'Start timer' }).click();
+  await page.getByText('This timer does not start or stop a charger.').waitFor({ timeout: 5000 });
+  await page.reload();
+  await page.getByRole('button', { name: 'Finish' }).click();
+  await page.getByLabel('Energy (kWh)').fill('10');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await page.waitForTimeout(400);
+  check(/2 charges|CHARGES\s*2/i.test(await page.innerText('main')) && /30\.0/.test(await page.innerText('main')), 'a timed charge survives a reload and its real amount is counted');
+  check((await page.getByRole('img', { name: /^Spending in/ }).count()) === 1, 'spending has a chart with its figures in words');
+  await page.getByRole('radio', { name: 'Year' }).click();
+  const [costCsv] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download all' }).click()]);
+  check(/^charging-costs-.*\.csv$/.test(costCsv.suggestedFilename()), 'the log can be downloaded');
+  await shot(page, 'costs-390');
+
+  // trip planner with a made-up straight road north, and the driving view
+  const routeCalls: string[] = [];
+  await ctx.route('https://nominatim.openstreetmap.org/**', (r) => r.fulfill({ json: [{ lat: '8.6', lon: '125.6131', display_name: 'Test Town North, Test Province' }], headers: { 'access-control-allow-origin': '*' } }));
+  await ctx.route('https://routing.openstreetmap.de/**', (r) => {
+    routeCalls.push(r.request().url());
+    const pts = new URL(r.request().url()).pathname.split('/').pop()!.split(';').map((x) => x.split(',').map(Number));
+    const legs = pts.slice(1).map((b, i) => {
+      const distance = Math.hypot(b[1] - pts[i][1], b[0] - pts[i][0]) * 111_195;
+      const step = (type: string, d: number, modifier?: string) => ({ distance: d, duration: d / 15, name: 'Test Highway', mode: 'driving', maneuver: { type, modifier } });
+      return { distance, duration: distance / 15, steps: [step('depart', distance / 2), step('turn', distance / 2, 'left'), step('arrive', 0)] };
+    });
+    const line = pts.slice(1).flatMap((b, i) => Array.from({ length: 200 }, (_, k) => [pts[i][0] + ((b[0] - pts[i][0]) * k) / 200, pts[i][1] + ((b[1] - pts[i][1]) * k) / 200]));
+    const distance = legs.reduce((a, l) => a + l.distance, 0);
+    return r.fulfill({ json: { code: 'Ok', routes: [{ distance, duration: distance / 15, legs, geometry: { coordinates: [...line, pts[pts.length - 1]] } }] }, headers: { 'access-control-allow-origin': '*' } });
+  });
+  await ctx.grantPermissions(['geolocation']);
+  await ctx.setGeolocation({ latitude: 6.5, longitude: 125.6131 });
+  await page.goto(`${APP}/trip`);
+  await page.getByLabel('Car', { exact: true }).selectOption('BYD Atto 3');
+  await page.getByRole('button', { name: 'Plan trip' }).click();
+  await page.getByText('Choose where you start.').waitFor({ timeout: 5000 });
+  await page.getByRole('button', { name: 'Use my location' }).click();
+  await page.getByLabel('To', { exact: true }).fill('Test Town');
+  await page.getByRole('button', { name: 'Search destination' }).click();
+  await page.getByRole('button', { name: /Test Town North/ }).click();
+  await page.getByLabel('Battery now (%)').fill('75');
+  check(routeCalls.length === 0, 'no place is sent before Plan trip');
+  await page.getByRole('button', { name: 'Plan trip' }).click();
+  await page.getByText('Battery at end').waitFor({ timeout: 10000 });
+  const stop = page.getByRole('article').first();
+  check(/Charge from \d+% to \d+%/.test(await stop.innerText()) && !/CF test station|Real station/.test(await stop.innerText()), 'a trip beyond the battery gets a charging stop at a real station');
+  const firstStop = await stop.getByRole('heading').innerText();
+  check(((await page.getByRole('link', { name: /Open this route in Google Maps/ }).getAttribute('href')) ?? '').includes('waypoints='), 'the map app link has the stop');
+  await shot(page, 'trip-390');
+  await page.getByRole('button', { name: 'Use another station' }).first().click();
+  await page.waitForTimeout(2500);
+  check((await page.getByRole('heading', { name: firstStop }).count()) === 0, 'another station can be asked for');
+  await page.getByRole('button', { name: 'Start driving' }).click();
+  const drive = page.getByRole('dialog', { name: /Driving to Test Town North/ });
+  // 0.05 degrees (5.6 km, about 2% of the battery) along the made-up line to the first point.
+  const [a, b] = new URL(routeCalls[routeCalls.length - 1]).pathname.split('/').pop()!.split(';').map((x) => x.split(',').map(Number));
+  const part = 0.05 / Math.hypot(b[0] - a[0], b[1] - a[1]);
+  await ctx.setGeolocation({ latitude: a[1] + (b[1] - a[1]) * part, longitude: a[0] + (b[0] - a[0]) * part });
+  await drive.getByText(/About 73% now/).waitFor({ timeout: 10000 });
+  check(/Turn left onto Test Highway/.test(await drive.innerText()), 'driving shows the next turn and the battery estimate');
+  await page.waitForTimeout(400);
+  await shot(page, 'drive-390');
+  const asked = routeCalls.length;
+  for (const lng of [125.5, 125.501, 125.502, 125.503]) {
+    await ctx.setGeolocation({ latitude: 6.56, longitude: lng });
+    await page.waitForTimeout(500);
+  }
+  await page.waitForTimeout(1500);
+  check(routeCalls.length === asked + 1, `leaving the route asks for one new route (${routeCalls.length - asked})`);
+  await drive.getByRole('button', { name: 'End' }).click();
+  await ctx.unroute('https://routing.openstreetmap.de/**');
+  await ctx.route('https://routing.openstreetmap.de/**', (r) => r.fulfill({ status: 503, body: 'busy' }));
+  await page.getByRole('button', { name: 'Plan trip' }).click();
+  await page.getByText('Road routes are not available right now.').waitFor({ timeout: 10000 });
+  check((await page.getByText('Battery at end').count()) === 0, 'no old plan stays when the route service fails');
+  await ctx.clearPermissions();
+
+  // directions in the driver's own map app
+  await page.goto(`${APP}/account`);
+  await page.getByLabel('Open directions in').selectOption('waze');
+  await page.goto(`${APP}/find?view=list&q=volt+test`);
+  await hub.waitFor({ timeout: 10000 });
+  check(((await hub.getByRole('link', { name: 'Directions' }).getAttribute('href')) ?? '').startsWith('https://waze.com/ul?ll=7.0735'), 'directions open in the chosen app');
+
   // honest offline status for a real station
   await page.goto(`${APP}/station/st-real-1?connector=co-r1`);
   await page.getByText('Real station (charger offline)').first().waitFor({ timeout: 10000 });
@@ -770,7 +873,7 @@ async function authPhase(ctx: Awaited<ReturnType<Awaited<ReturnType<typeof chrom
   // responsive screenshots
   for (const w of [320, 390, 768, 1024, 1440]) {
     await page.setViewportSize({ width: w, height: w < 768 ? 800 : 900 });
-    for (const [name, path] of [['home', '/'], ['station', '/station/st-cf-test-001'], ['setup', '/charge/co-cf-test-001-1'], ['find', '/find'], ['sessions', '/sessions'], ['receipt', '/session/sess-1'], ['wallet', '/wallet'], ['garage', '/garage'], ['account', '/account']] as const) {
+    for (const [name, path] of [['home', '/'], ['station', '/station/st-cf-test-001'], ['setup', '/charge/co-cf-test-001-1'], ['find', '/find'], ['sessions', '/sessions'], ['receipt', '/session/sess-1'], ['wallet', '/wallet'], ['garage', '/garage'], ['account', '/account'], ['trip', '/trip'], ['costs', '/costs']] as const) {
       await page.goto(`${APP}${path}`);
       await page.waitForTimeout(800);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

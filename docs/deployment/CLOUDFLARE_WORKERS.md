@@ -331,6 +331,7 @@ when `NOTIFICATION_JOBS=true`. Code: `apps/ocpp-worker/src/notifications.ts`.
 
 | Setting | Where | Value |
 |---|---|---|
+| `STATION_JOBS` | `wrangler.jsonc` var | `false`; with the secret `OPENCHARGEMAP_KEY`, see [monthly update](../EVCS_SYNC_OPERATIONS.md#monthly-update) |
 | `NOTIFICATION_JOBS` | `wrangler.jsonc` var | `false`; turning it on is AX-OPS-005 |
 | `EMAIL_PROVIDER` | var | `log` (default: logs domain + subject, sends nothing) or `resend` |
 | `RESEND_API_KEY` | `wrangler secret put RESEND_API_KEY` | from resend.com, restricted to sending |

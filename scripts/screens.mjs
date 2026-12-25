@@ -26,6 +26,8 @@ const ROUTES = [
   // Battery budget estimate panel open, with the custom amount it fills in.
   { name: 'charge-estimate', path: '/charge/con-mtn-b131-1', user: 'driver', click: ['button[aria-expanded="false"]', 'text=Use estimated budget'], scroll: 'text=Battery budget estimate' },
   { name: 'garage', path: '/garage', user: 'driver' },
+  { name: 'trip', path: '/trip', user: 'driver' },
+  { name: 'costs', path: '/costs', user: 'driver' },
   { name: 'wallet', path: '/wallet', user: 'driver' },
   { name: 'scan', path: '/scan', user: 'driver' },
   { name: 'network', path: '/network', user: 'owner' },

@@ -19,6 +19,8 @@ import { PrivacyPage, TermsPage } from './legal/LegalPages';
 import { Spinner, Notice, Button } from './ui';
 
 const Find = lazy(() => import('./go/pages/Find'));
+const Trip = lazy(() => import('./go/pages/Trip'));
+const Costs = lazy(() => import('./go/pages/Costs'));
 const NetworkApp = lazy(() => import('./network/NetworkApp'));
 const ControlApp = lazy(() => import('./control/ControlApp'));
 
@@ -125,6 +127,8 @@ export default function App() {
               <Route path="sessions" element={<Sessions />} />
               <Route path="garage" element={<Garage />} />
               <Route path="wallet" element={<Wallet />} />
+              <Route path="trip" element={<Trip />} />
+              <Route path="costs" element={<Costs />} />
               <Route path="scan" element={<Scan />} />
               <Route path="q/:token" element={<QrResolve />} />
               <Route path="account" element={<Account />} />

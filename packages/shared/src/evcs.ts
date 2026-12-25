@@ -392,7 +392,8 @@ export async function fetchEvcs(start: string, o: EvcsFetchOptions): Promise<Evc
       next = nextPage(undefined, res.headers.get('link'));
     } else {
       rows.push(...readRows(text, 'json'));
-      next = nextPage(JSON.parse(text), res.headers.get('link'));
+      // A plain list has no next link in it, so a large one is not read twice.
+      next = nextPage(/^\s*\[/.test(text) ? undefined : JSON.parse(text), res.headers.get('link'));
     }
     if (rows.length > EVCS_MAX_ROWS) throw new Error(`The feed has more than ${EVCS_MAX_ROWS} rows.`);
     log(`page ${visited.size}: ${rows.length} rows so far`);

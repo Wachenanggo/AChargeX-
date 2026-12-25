@@ -12,3 +12,4 @@ export * from './phone';
 export * from './web-worker-calls';
 export * from './opening-hours';
 export * from './evcs';
+export * from './openchargemap';

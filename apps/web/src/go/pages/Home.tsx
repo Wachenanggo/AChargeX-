@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Search, ScanLine, ChevronRight, Zap, Headset, UserRound, History, MapPin, ArrowUpRight } from 'lucide-react';
+import { Search, ScanLine, ChevronRight, Zap, Headset, UserRound, History, MapPin, ArrowUpRight, Route, Receipt } from 'lucide-react';
 import { can, CONNECTOR_LABEL, type ChargingSession } from '@achargex/shared';
 import { Logo, IconButton, SectionTitle, Card, Notice, ButtonLink, DemoBadge, Skeleton, EmptyState, LoadError } from '../../ui';
 import { VehicleArt, EmptyArt } from '../../assets/illustrations';
@@ -137,6 +137,16 @@ export default function Home() {
             </span>
             <ChevronRight className="h-5 w-5 shrink-0 text-ax-navy-sub transition-transform group-hover:translate-x-0.5" aria-hidden />
           </Link>
+
+          <div className="mt-3 grid grid-cols-2 gap-3 lg:hidden">
+            {([['/trip', Route, 'Trip planner', 'Battery and stops'], ['/costs', Receipt, 'Charging costs', 'Log and spending']] as const).map(([to, Icon, label, sub]) => (
+              <Link key={to} to={to} className="flex min-h-[72px] min-w-0 flex-col justify-center gap-1 rounded-[18px] border border-ax-border bg-white p-3.5 hover:shadow-card">
+                <Icon className="h-5 w-5 text-ax-green-text" aria-hidden />
+                <span className="text-[14px] font-bold leading-tight">{label}</span>
+                <span className="text-[12px] text-ax-muted">{sub}</span>
+              </Link>
+            ))}
+          </div>
 
           <SectionTitle className="mt-7" action={<Link to="/find" className="text-[13px] font-semibold text-ax-green-text">View all</Link>}>
             Nearby stations

@@ -46,7 +46,23 @@ export function fmtKm(km: number) {
   return km < 10 ? `${km.toFixed(1)} km` : `${Math.round(km)} km`;
 }
 
-export function directionsUrl(lat: number, lng: number) {
+export const MAP_APPS = { google: 'Google Maps', waze: 'Waze', apple: 'Apple Maps' } as const;
+export type MapApp = keyof typeof MAP_APPS;
+export const MAP_APP_KEY = 'ax.map-app';
+
+/** The app the driver chose in Account, kept on this device. */
+export function mapApp(): MapApp {
+  try {
+    const v = JSON.parse(localStorage.getItem(MAP_APP_KEY) ?? '""') as MapApp;
+    return v in MAP_APPS ? v : 'google';
+  } catch {
+    return 'google';
+  }
+}
+
+export function directionsUrl(lat: number, lng: number, app: MapApp = mapApp()) {
+  if (app === 'waze') return `https://waze.com/ul?ll=${lat},${lng}&navigate=yes`;
+  if (app === 'apple') return `https://maps.apple.com/?daddr=${lat},${lng}&dirflg=d`;
   return `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
 }
 

@@ -1,5 +1,5 @@
 import { NavLink, Outlet, Link, useLocation } from 'react-router-dom';
-import { Home, MapPin, ScanLine, Car, Wallet, History, Building2, Gauge, UserRound } from 'lucide-react';
+import { Home, MapPin, ScanLine, Car, Wallet, History, Building2, Gauge, UserRound, Route, Receipt } from 'lucide-react';
 import { can, ROLE_LABEL } from '@achargex/shared';
 import { Logo, DemoBadge } from '../ui';
 import { useAuth } from '../auth/AuthProvider';
@@ -61,7 +61,7 @@ function BottomNav() {
 
 function Sidebar() {
   const { user } = useAuth();
-  const items = [...NAV.slice(0, 2), { to: '/sessions', label: 'Sessions', icon: History }, ...NAV.slice(2)];
+  const items = [...NAV.slice(0, 2), { to: '/trip', label: 'Trip planner', icon: Route }, { to: '/sessions', label: 'Sessions', icon: History }, { to: '/costs', label: 'Charging costs', icon: Receipt }, ...NAV.slice(2)];
   return (
     <aside className="sticky top-0 hidden h-dvh w-[248px] shrink-0 flex-col border-r border-ax-border bg-white px-4 py-6 lg:flex">
       <Link to="/" className="px-2">

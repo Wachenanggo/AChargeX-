@@ -1,6 +1,8 @@
 import { BadgeCheck, ExternalLink, Flag, Navigation, Zap } from 'lucide-react';
 import { CONNECTOR_LABEL, type ConnectorType, type EvcsConnector } from '@achargex/shared';
 import { cx, directionsUrl, fmtKm } from '../../lib/format';
+import { savedKey } from '../saved';
+import { SaveButton } from './SaveButton';
 import type { ExternalStation } from './external-stations';
 
 const plug = (c: EvcsConnector) =>
@@ -31,11 +33,14 @@ export function ExternalStationCard({ station, sourceName, distance, onSelect, s
   );
   return (
     <article className={cx('rounded-[20px] border bg-white p-4', selected ? 'border-ax-navy ring-2 ring-ax-navy/20' : 'border-ax-border')}>
-      {onSelect ? (
-        <button type="button" onClick={onSelect} aria-pressed={selected} className="flex w-full items-start gap-3 text-left">{head}</button>
-      ) : (
-        <div className="flex items-start gap-3">{head}</div>
-      )}
+      <div className="flex items-start gap-2">
+        {onSelect ? (
+          <button type="button" onClick={onSelect} aria-pressed={selected} className="flex min-w-0 flex-1 items-start gap-3 text-left">{head}</button>
+        ) : (
+          <div className="flex min-w-0 flex-1 items-start gap-3">{head}</div>
+        )}
+        <SaveButton id={savedKey.external(station)} name={station.name} />
+      </div>
       <p className="mt-3 text-[13px]">{station.connectors.length ? station.connectors.map(plug).join(' / ') : 'Connector types not listed'}</p>
       {more && <p className="mt-1 break-words text-[13px] text-ax-muted">{more}</p>}
       {verified && (
