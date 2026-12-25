@@ -74,7 +74,7 @@ export async function registryRpc(env: Env, fn: string, args: Record<string, unk
 
   let res: Response;
   try {
-    res = await fetch(`${env.SUPABASE_URL!.replace(/\/+$/, '')}/rest/v1/rpc/${fn}`, {
+    res = await fetch(new URL(`/rest/v1/rpc/${fn}`, env.SUPABASE_URL), {
       method: 'POST',
       headers,
       body: JSON.stringify({ p_token: env.OCPP_LOOKUP_TOKEN, ...args }),
