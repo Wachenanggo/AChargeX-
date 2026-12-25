@@ -5,6 +5,7 @@ Paths and links inside them may be out of date.
 
 | Document | Why it is kept | Replaced by |
 |---|---|---|
+| [Task history, 2026-12-24](TASK_HISTORY_2026-12-24.md) | Full records and evidence of the tasks merged on 2026-12-23 and 2026-12-24 | [TASK.md](../../TASK.md) |
 | [Task history, 2026-12-23](TASK_HISTORY_2026-12-23.md) | Full records and evidence of the tasks merged that day | [TASK.md](../../TASK.md) |
 | [Task history to 2026-12-19](TASK_HISTORY_2026-12-19.md) | Per-milestone commits, CI runs and test counts | [TASK.md](../../TASK.md) |
 | [Completion state](PROJECT_COMPLETION_STATE.md) | Module status on 2026-12-19 | [PROJECT_STATUS.md](../../PROJECT_STATUS.md) |

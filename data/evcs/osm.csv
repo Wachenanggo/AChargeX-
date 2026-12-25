@@ -1,0 +1,12 @@
+station_id,station_name,operator,address,city,province,region,latitude,longitude,charger_type,connector_type,power_kw,charging_points,pricing,operating_hours,status,source_url,source_name,last_verified_at
+osm-n11953464116,Pasig City Electric Vehicle Charging Station,Pasig City LGU,East Bank Road,,,,14.58073,121.0985,,,,,,,,https://www.openstreetmap.org/node/11953464116,OpenStreetMap,2024-06-03
+osm-n12463388588,MG Philippines charging station,MG Philippines,,,,,10.71731,122.5472,,,,,,,,https://www.openstreetmap.org/node/12463388588,OpenStreetMap,2024-12-30
+osm-n12950633881,Megaworld Corporation charging station,Megaworld Corporation,,,,,14.57898,121.07683,,,,,,,,https://www.openstreetmap.org/node/12950633881,OpenStreetMap,2025-06-25
+osm-n13072158270,MG Super Charge,MG,,,,,14.60576,121.05706,,,,,,,,https://www.openstreetmap.org/node/13072158270,OpenStreetMap,2025-08-15
+osm-n13081283763,Charging station,,,,,,14.6181,121.05404,AC,2x Type2,,2,,,,https://www.openstreetmap.org/node/13081283763,OpenStreetMap,2025-08-19
+osm-n13294048269,MG charging station,MG,,,,,7.0597,125.58232,,,,,,,,https://www.openstreetmap.org/node/13294048269,OpenStreetMap,2025-11-10
+osm-n13449410011,Vinfast charging station,Vinfast,,,,,14.42599,120.89153,DC,6x CCS1,,6,,,,https://www.openstreetmap.org/node/13449410011,OpenStreetMap,2026-05-03
+osm-n14039750214,BYD charging station,BYD,,,,,10.71091,122.54844,,,,,,,,https://www.openstreetmap.org/node/14039750214,OpenStreetMap,2026-07-22
+osm-n14344961716,Vinfast charging station,Vinfast,,,,,14.63214,121.07396,,,,,,,,https://www.openstreetmap.org/node/14344961716,OpenStreetMap,2026-11-03
+osm-n9756145409,Shell Recharge,Shell Pilipinas,Nueve de Pebrero Street,,,,14.58449,121.04507,,,,,,,,https://www.openstreetmap.org/node/9756145409,OpenStreetMap,2022-05-20
+osm-w1446820338,MG Electric Park. Charge. Drive.,MG Electric Park. Charge. Drive.,,,,,7.06055,125.58707,,,,2,,,,https://www.openstreetmap.org/way/1446820338,OpenStreetMap,2026-07-24

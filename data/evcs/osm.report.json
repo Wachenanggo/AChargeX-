@@ -1,0 +1,44 @@
+{
+ "source": "osm",
+ "name": "OpenStreetMap",
+ "from": "external-stations.json",
+ "permission": "ODbL 1.0, https://www.openstreetmap.org/copyright",
+ "readAt": "2026-12-25T04:19:13.494Z",
+ "rows": 11,
+ "stations": 11,
+ "joinedRows": 0,
+ "rejected": [],
+ "changes": {
+  "new": 0,
+  "changed": 0,
+  "gone": 14
+ },
+ "filled": {
+  "coordinates": 11,
+  "operator": 10,
+  "address": 2,
+  "city": 0,
+  "province": 0,
+  "region": 0,
+  "connectors": 2,
+  "power": 0,
+  "chargingPoints": 3,
+  "pricing": 0,
+  "operatingHours": 0,
+  "sourceDate": 11
+ },
+ "issues": {},
+ "records": {
+  "osm-n11953464116": "{\"externalId\":\"osm-n11953464116\",\"name\":\"Pasig City Electric Vehicle Charging Station\",\"connectors\":[],\"state\":\"unknown\",\"issues\":[],\"operator\":\"Pasig City LGU\",\"address\":\"East Bank Road\",\"lat\":14.58073,\"lng\":121.0985,\"sourceUrl\":\"https://www.openstreetmap.org/node/11953464116\",\"sourceUpdatedAt\":\"2024-06-03\"}",
+  "osm-n12463388588": "{\"externalId\":\"osm-n12463388588\",\"name\":\"MG Philippines charging station\",\"connectors\":[],\"state\":\"unknown\",\"issues\":[],\"operator\":\"MG Philippines\",\"lat\":10.71731,\"lng\":122.5472,\"sourceUrl\":\"https://www.openstreetmap.org/node/12463388588\",\"sourceUpdatedAt\":\"2024-12-30\"}",
+  "osm-n12950633881": "{\"externalId\":\"osm-n12950633881\",\"name\":\"Megaworld Corporation charging station\",\"connectors\":[],\"state\":\"unknown\",\"issues\":[],\"operator\":\"Megaworld Corporation\",\"lat\":14.57898,\"lng\":121.07683,\"sourceUrl\":\"https://www.openstreetmap.org/node/12950633881\",\"sourceUpdatedAt\":\"2025-06-25\"}",
+  "osm-n13072158270": "{\"externalId\":\"osm-n13072158270\",\"name\":\"MG Super Charge\",\"connectors\":[],\"state\":\"unknown\",\"issues\":[],\"operator\":\"MG\",\"lat\":14.60576,\"lng\":121.05706,\"access\":\"customers\",\"sourceUrl\":\"https://www.openstreetmap.org/node/13072158270\",\"sourceUpdatedAt\":\"2025-08-15\"}",
+  "osm-n13081283763": "{\"externalId\":\"osm-n13081283763\",\"name\":\"Charging station\",\"connectors\":[{\"type\":\"Type2\",\"current\":\"AC\",\"quantity\":2}],\"state\":\"unknown\",\"issues\":[],\"chargingPoints\":2,\"lat\":14.6181,\"lng\":121.05404,\"access\":\"customers\",\"sourceUrl\":\"https://www.openstreetmap.org/node/13081283763\",\"sourceUpdatedAt\":\"2025-08-19\"}",
+  "osm-n13294048269": "{\"externalId\":\"osm-n13294048269\",\"name\":\"MG charging station\",\"connectors\":[],\"state\":\"unknown\",\"issues\":[],\"operator\":\"MG\",\"lat\":7.0597,\"lng\":125.58232,\"sourceUrl\":\"https://www.openstreetmap.org/node/13294048269\",\"sourceUpdatedAt\":\"2025-11-10\"}",
+  "osm-n13449410011": "{\"externalId\":\"osm-n13449410011\",\"name\":\"Vinfast charging station\",\"connectors\":[{\"type\":\"CCS1\",\"current\":\"DC\",\"quantity\":6}],\"state\":\"unknown\",\"issues\":[],\"operator\":\"Vinfast\",\"chargingPoints\":6,\"lat\":14.42599,\"lng\":120.89153,\"sourceUrl\":\"https://www.openstreetmap.org/node/13449410011\",\"sourceUpdatedAt\":\"2026-05-03\"}",
+  "osm-n14039750214": "{\"externalId\":\"osm-n14039750214\",\"name\":\"BYD charging station\",\"connectors\":[],\"state\":\"unknown\",\"issues\":[],\"operator\":\"BYD\",\"lat\":10.71091,\"lng\":122.54844,\"sourceUrl\":\"https://www.openstreetmap.org/node/14039750214\",\"sourceUpdatedAt\":\"2026-07-22\"}",
+  "osm-n14344961716": "{\"externalId\":\"osm-n14344961716\",\"name\":\"Vinfast charging station\",\"connectors\":[],\"state\":\"unknown\",\"issues\":[],\"operator\":\"Vinfast\",\"lat\":14.63214,\"lng\":121.07396,\"sourceUrl\":\"https://www.openstreetmap.org/node/14344961716\",\"sourceUpdatedAt\":\"2026-11-03\"}",
+  "osm-n9756145409": "{\"externalId\":\"osm-n9756145409\",\"name\":\"Shell Recharge\",\"connectors\":[],\"state\":\"unknown\",\"issues\":[],\"operator\":\"Shell Pilipinas\",\"address\":\"Nueve de Pebrero Street\",\"lat\":14.58449,\"lng\":121.04507,\"sourceUrl\":\"https://www.openstreetmap.org/node/9756145409\",\"sourceUpdatedAt\":\"2022-05-20\"}",
+  "osm-w1446820338": "{\"externalId\":\"osm-w1446820338\",\"name\":\"MG Electric Park. Charge. Drive.\",\"connectors\":[],\"state\":\"unknown\",\"issues\":[],\"operator\":\"MG Electric Park. Charge. Drive.\",\"chargingPoints\":2,\"lat\":7.06055,\"lng\":125.58707,\"sourceUrl\":\"https://www.openstreetmap.org/way/1446820338\",\"sourceUpdatedAt\":\"2026-07-24\"}"
+ }
+}

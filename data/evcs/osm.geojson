@@ -1,0 +1,244 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "id": "osm-n11953464116",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     121.0985,
+     14.58073
+    ]
+   },
+   "properties": {
+    "station_id": "osm-n11953464116",
+    "station_name": "Pasig City Electric Vehicle Charging Station",
+    "operator": "Pasig City LGU",
+    "address": "East Bank Road",
+    "latitude": 14.58073,
+    "longitude": 121.0985,
+    "source_url": "https://www.openstreetmap.org/node/11953464116",
+    "source_name": "OpenStreetMap",
+    "last_verified_at": "2024-06-03"
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "osm-n12463388588",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     122.5472,
+     10.71731
+    ]
+   },
+   "properties": {
+    "station_id": "osm-n12463388588",
+    "station_name": "MG Philippines charging station",
+    "operator": "MG Philippines",
+    "latitude": 10.71731,
+    "longitude": 122.5472,
+    "source_url": "https://www.openstreetmap.org/node/12463388588",
+    "source_name": "OpenStreetMap",
+    "last_verified_at": "2024-12-30"
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "osm-n12950633881",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     121.07683,
+     14.57898
+    ]
+   },
+   "properties": {
+    "station_id": "osm-n12950633881",
+    "station_name": "Megaworld Corporation charging station",
+    "operator": "Megaworld Corporation",
+    "latitude": 14.57898,
+    "longitude": 121.07683,
+    "source_url": "https://www.openstreetmap.org/node/12950633881",
+    "source_name": "OpenStreetMap",
+    "last_verified_at": "2025-06-25"
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "osm-n13072158270",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     121.05706,
+     14.60576
+    ]
+   },
+   "properties": {
+    "station_id": "osm-n13072158270",
+    "station_name": "MG Super Charge",
+    "operator": "MG",
+    "latitude": 14.60576,
+    "longitude": 121.05706,
+    "source_url": "https://www.openstreetmap.org/node/13072158270",
+    "source_name": "OpenStreetMap",
+    "last_verified_at": "2025-08-15"
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "osm-n13081283763",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     121.05404,
+     14.6181
+    ]
+   },
+   "properties": {
+    "station_id": "osm-n13081283763",
+    "station_name": "Charging station",
+    "latitude": 14.6181,
+    "longitude": 121.05404,
+    "charger_type": "AC",
+    "connector_type": "2x Type2",
+    "charging_points": 2,
+    "source_url": "https://www.openstreetmap.org/node/13081283763",
+    "source_name": "OpenStreetMap",
+    "last_verified_at": "2025-08-19"
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "osm-n13294048269",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     125.58232,
+     7.0597
+    ]
+   },
+   "properties": {
+    "station_id": "osm-n13294048269",
+    "station_name": "MG charging station",
+    "operator": "MG",
+    "latitude": 7.0597,
+    "longitude": 125.58232,
+    "source_url": "https://www.openstreetmap.org/node/13294048269",
+    "source_name": "OpenStreetMap",
+    "last_verified_at": "2025-11-10"
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "osm-n13449410011",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     120.89153,
+     14.42599
+    ]
+   },
+   "properties": {
+    "station_id": "osm-n13449410011",
+    "station_name": "Vinfast charging station",
+    "operator": "Vinfast",
+    "latitude": 14.42599,
+    "longitude": 120.89153,
+    "charger_type": "DC",
+    "connector_type": "6x CCS1",
+    "charging_points": 6,
+    "source_url": "https://www.openstreetmap.org/node/13449410011",
+    "source_name": "OpenStreetMap",
+    "last_verified_at": "2026-05-03"
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "osm-n14039750214",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     122.54844,
+     10.71091
+    ]
+   },
+   "properties": {
+    "station_id": "osm-n14039750214",
+    "station_name": "BYD charging station",
+    "operator": "BYD",
+    "latitude": 10.71091,
+    "longitude": 122.54844,
+    "source_url": "https://www.openstreetmap.org/node/14039750214",
+    "source_name": "OpenStreetMap",
+    "last_verified_at": "2026-07-22"
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "osm-n14344961716",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     121.07396,
+     14.63214
+    ]
+   },
+   "properties": {
+    "station_id": "osm-n14344961716",
+    "station_name": "Vinfast charging station",
+    "operator": "Vinfast",
+    "latitude": 14.63214,
+    "longitude": 121.07396,
+    "source_url": "https://www.openstreetmap.org/node/14344961716",
+    "source_name": "OpenStreetMap",
+    "last_verified_at": "2026-11-03"
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "osm-n9756145409",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     121.04507,
+     14.58449
+    ]
+   },
+   "properties": {
+    "station_id": "osm-n9756145409",
+    "station_name": "Shell Recharge",
+    "operator": "Shell Pilipinas",
+    "address": "Nueve de Pebrero Street",
+    "latitude": 14.58449,
+    "longitude": 121.04507,
+    "source_url": "https://www.openstreetmap.org/node/9756145409",
+    "source_name": "OpenStreetMap",
+    "last_verified_at": "2022-05-20"
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "osm-w1446820338",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     125.58707,
+     7.06055
+    ]
+   },
+   "properties": {
+    "station_id": "osm-w1446820338",
+    "station_name": "MG Electric Park. Charge. Drive.",
+    "operator": "MG Electric Park. Charge. Drive.",
+    "latitude": 7.06055,
+    "longitude": 125.58707,
+    "charging_points": 2,
+    "source_url": "https://www.openstreetmap.org/way/1446820338",
+    "source_name": "OpenStreetMap",
+    "last_verified_at": "2026-07-24"
+   }
+  }
+ ]
+}

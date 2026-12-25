@@ -39,6 +39,7 @@ import { gatewayAdapter } from './payments';
 import { toCentavos } from './payments/gateway';
 import { registryRpc } from './registry';
 import { controlApiEnabled, operatorRoute } from './operator-api';
+import { evcsRoute } from './evcs-api';
 import { reservationRoute } from './reservations';
 import { normalizePhMobile } from '@achargex/shared';
 
@@ -289,6 +290,8 @@ async function route(request: Request, env: Env, path: string): Promise<unknown>
     const control = await operatorRoute(request, env, path);
     if (control !== undefined) return control;
   }
+  const directory = await evcsRoute(request, env, path);
+  if (directory !== undefined) return directory;
   if (path === '/api/config' && m === 'GET') {
     const cfg = (await rest(env, 'rpc/cf_public_config', { method: 'POST', body: {} })) as { allowDemoOnLive?: boolean; reservationFeePhp?: unknown; reservationMinutes?: unknown };
     const host = new URL(request.url).host;

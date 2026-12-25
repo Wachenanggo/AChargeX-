@@ -115,6 +115,44 @@ check(r.status === 200 && JSON.stringify(r.data).includes(ids.owner), 'admin see
 r = await call('admin', 'POST', `/api/admin/owner-applications/${ids.owner}`, { approve: true });
 check(r.status === 200 && r.data.status === 'approved', `admin approves the owner (${r.status})`);
 
+// 1b. Directory of stations not on AChargeX (0032): real Worker, PostgREST and SQL together. The station is made up.
+{
+  const dir = '/api/control/directory';
+  const file = { source: 'osm', format: 'csv', filename: 'test.csv', text: 'id,name,operator,latitude,longitude,connector_type,power_kw\nt1,Test Directory Hub,Volt Test,7.08,125.62,CCS2,60\nt2,,,,,,\n' };
+  r = await call('operator', 'POST', `${dir}/import`, file);
+  check(r.status === 403, `operator cannot import a list (${r.status})`);
+  r = await call('admin', 'POST', `${dir}/import`, { ...file, source: 'doe-evindustry' });
+  check(r.status === 409 && /permission/.test(r.data.error), `the DOE source is refused without permission (${r.status})`);
+  r = await call('admin', 'POST', `${dir}/import`, file);
+  check(r.status === 200 && r.data.dryRun === true && r.data.created === 1 && r.data.rejected === 1, `an import is only a check by default (${r.status})`);
+  r = await call('driver', 'GET', '/api/directory');
+  check(r.status === 200 && r.data.stations.length === 0 && r.data.sources.some((x) => x.id === 'osm' && x.imported === false), 'the check saved nothing');
+  r = await call('admin', 'POST', `${dir}/import`, { ...file, dryRun: false });
+  check(r.status === 200 && r.data.created === 1, `admin imports the list (${r.status})`);
+  r = await call('driver', 'GET', '/api/directory');
+  const hub = r.data.stations?.[0];
+  check(hub?.name === 'Test Directory Hub' && hub.connectors[0].powerKw === 60 && hub.verification === 'source_listed', 'a driver sees the listed station');
+  r = await call('driver', 'GET', '/api/stations');
+  check(r.status === 200 && !JSON.stringify(r.data).includes('Test Directory Hub'), 'it is not among the AChargeX stations');
+  r = await call('driver', 'POST', '/api/directory/reports', { kind: 'correction', stationId: hub.id, fields: { city: 'Davao City' }, message: 'City was missing' });
+  check(r.status === 200 && r.data.status === 'pending', `driver sends a correction (${r.status})`);
+  r = await call('operator', 'GET', dir);
+  const rep = r.data.reports?.[0];
+  check(r.status === 200 && rep?.fields.city === 'Davao City' && r.data.logs.length === 1, 'operator sees the report and the import log');
+  r = await call('admin', 'POST', `${dir}/reports/${rep.id}`, { approve: true });
+  check(r.status === 200, `admin approves it (${r.status})`);
+  r = await call('operator', 'GET', `${dir}/stations?q=davao&source=osm&offset=0&limit=50`);
+  check(r.status === 200 && r.data.total === 1 && r.data.rows[0].city === 'Davao City', 'the correction is applied and found by search');
+  r = await call('admin', 'POST', `${dir}/stations/${hub.id}`, { action: 'verify', note: 'Operator confirmed by letter in a test' });
+  check(r.status === 200 && r.data.verification === 'operator_verified', `admin marks it as confirmed (${r.status})`);
+  r = await call('admin', 'POST', `${dir}/sync`, { source: 'osm' });
+  check(r.status === 409, `a source without a feed cannot be synced (${r.status})`);
+  r = await call('admin', 'POST', `${dir}/sources`, { id: 'osm', name: 'OpenStreetMap', licenseStatus: 'denied' });
+  check(r.status === 200, `admin takes back a permission (${r.status})`);
+  r = await call('driver', 'GET', '/api/directory');
+  check(r.status === 200 && r.data.stations.length === 0, 'and its stations leave the map');
+}
+
 // 2. Station onboarding: server-generated identity and one-time password.
 r = await call('owner', 'POST', '/api/stations', STATION);
 check(r.status === 200 || r.status === 201, `approved owner creates the station (${r.status})`);

@@ -1,29 +1,32 @@
-import { ExternalLink, Navigation, Zap } from 'lucide-react';
-import { CONNECTOR_LABEL } from '@achargex/shared';
+import { BadgeCheck, ExternalLink, Flag, Navigation, Zap } from 'lucide-react';
+import { CONNECTOR_LABEL, type ConnectorType, type EvcsConnector } from '@achargex/shared';
 import { cx, directionsUrl, fmtKm } from '../../lib/format';
 import type { ExternalStation } from './external-stations';
 
-const SOURCE = {
-  osm: { name: 'OpenStreetMap', url: (s: ExternalStation) => `https://www.openstreetmap.org/${s.ref}` },
-  overture: { name: 'Overture Maps', url: () => 'https://docs.overturemaps.org/attribution/' },
-};
+const plug = (c: EvcsConnector) =>
+  [c.quantity && `${c.quantity}×`, c.type === 'BatterySwap' ? 'Battery swap' : c.type === 'Other' ? (c.raw ?? 'Other plug') : CONNECTOR_LABEL[c.type as ConnectorType], c.powerKw && `${c.powerKw} kW`].filter(Boolean).join(' ');
 
-/** A station that is not on AChargeX: where it is and who says so. No price, live status or start. */
-export function ExternalStationCard({ station, distance, onSelect, selected }: { station: ExternalStation; distance: number; onSelect?: () => void; selected?: boolean }) {
-  const src = SOURCE[station.source];
+/** A station that is not on AChargeX: where it is and who says so. No live status and no start. */
+export function ExternalStationCard({ station, sourceName, distance, onSelect, selected, onReport }: { station: ExternalStation; sourceName: string; distance: number; onSelect?: () => void; selected?: boolean; onReport?: () => void }) {
+  const verified = station.verification === 'operator_verified';
+  const operator = station.operator && !station.name.includes(station.operator) ? station.operator : undefined;
+  const place = [station.address, station.city].filter(Boolean).join(', ');
+  const more = [station.operatingHours, station.access === 'customers' && 'customers only', station.pricing].filter(Boolean).join(' · ');
+  const source = `${sourceName}${station.sourceUpdatedAt ? `, updated ${station.sourceUpdatedAt.slice(0, 4)}` : ''}`;
   const head = (
     <>
-      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] border border-ax-navy bg-white">
-        <Zap className="h-[22px] w-[22px] text-ax-navy" aria-hidden />
+      <span className={cx('flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] border bg-white', verified ? 'border-ax-green-text' : 'border-ax-navy')}>
+        <Zap className={cx('h-[22px] w-[22px]', verified ? 'text-ax-green-text' : 'text-ax-navy')} aria-hidden />
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="truncate text-[16px] font-bold">{station.name}</span>
+        <span className="line-clamp-2 text-[16px] font-bold leading-snug">{station.name}</span>
         <span className="flex min-w-0 text-[13px] text-ax-muted">
-          {station.operator && <span className="truncate">{station.operator}</span>}
-          <span className="shrink-0 whitespace-pre">{station.operator ? ' · ' : ''}{fmtKm(distance)}</span>
+          {operator && <span className="truncate">{operator}</span>}
+          <span className="shrink-0 whitespace-pre">{operator ? ' · ' : ''}{fmtKm(distance)}</span>
         </span>
+        {place && <span className="line-clamp-2 text-[13px] text-ax-muted">{place}</span>}
+        <span className="mt-1 self-start rounded-md bg-ax-surface px-1.5 py-1 text-[11px] font-semibold text-ax-navy">Not on AChargeX</span>
       </span>
-      <span className="shrink-0 self-start rounded-md bg-ax-surface px-1.5 py-1 text-[11px] font-semibold text-ax-navy">Not on AChargeX</span>
     </>
   );
   return (
@@ -33,16 +36,32 @@ export function ExternalStationCard({ station, distance, onSelect, selected }: {
       ) : (
         <div className="flex items-start gap-3">{head}</div>
       )}
-      <p className="mt-3 text-[13px]">
-        {station.connectors ? station.connectors.map((c) => CONNECTOR_LABEL[c]).join(' / ') : 'Connector types not listed'}
-        {station.access === 'customers' ? ' · customers only' : ''}
-      </p>
+      <p className="mt-3 text-[13px]">{station.connectors.length ? station.connectors.map(plug).join(' / ') : 'Connector types not listed'}</p>
+      {more && <p className="mt-1 break-words text-[13px] text-ax-muted">{more}</p>}
+      {verified && (
+        <p className="mt-1 flex items-center gap-1 text-[13px] font-semibold text-ax-green-text">
+          <BadgeCheck className="h-4 w-4 shrink-0" aria-hidden />
+          Details confirmed by the operator
+        </p>
+      )}
       <div className="mt-2 flex items-center justify-between gap-3 border-t border-ax-border pt-2">
-        <a href={src.url(station)} target="_blank" rel="noreferrer" className="inline-flex min-h-[44px] items-center gap-1 text-[12px] text-ax-muted underline">
-          {src.name}, updated {station.updated.slice(0, 4)}
-          <ExternalLink className="h-3 w-3 shrink-0" aria-hidden />
-        </a>
-        <a href={directionsUrl(station.lat, station.lng)} target="_blank" rel="noreferrer" className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-ax-border px-4 text-[13px] font-semibold">
+        <span className="flex min-w-0 flex-col text-[12px] text-ax-muted">
+          {station.sourceUrl ? (
+            <a href={station.sourceUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-[44px] items-center gap-1 underline">
+              {source}
+              <ExternalLink className="h-3 w-3 shrink-0" aria-hidden />
+            </a>
+          ) : (
+            <span className="flex min-h-[44px] items-center">{source}</span>
+          )}
+          {onReport && (
+            <button type="button" onClick={onReport} className="-mt-1 inline-flex min-h-[44px] items-center gap-1 text-left underline">
+              <Flag className="h-3 w-3 shrink-0" aria-hidden />
+              Report wrong information
+            </button>
+          )}
+        </span>
+        <a href={directionsUrl(station.lat, station.lng)} target="_blank" rel="noreferrer" className="inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-full border border-ax-border px-4 text-[13px] font-semibold">
           <Navigation className="h-4 w-4" aria-hidden />
           Directions
         </a>

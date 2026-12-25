@@ -76,6 +76,19 @@ const settlements: any = {
     { id: '44444444-5555-4666-8777-888888888889', ownerId: OWNER, name: 'Mine EV', amount: 700, state: 'draft', account: 'BPI 1234', createdAt: now, mine: true },
   ],
 };
+// Directory of stations not on AChargeX (0032). Made up for this test.
+const DIR_ID = '99999999-9999-4999-8999-000000000001';
+const dirStation = { id: DIR_ID, source: 'osm', externalId: 'test-1', name: 'Test Confirmed Hub', operator: 'Volt Test Co', address: '1 Sample Street', city: 'Davao City', lat: 7.0735, lng: 125.6131, state: 'active', is24h: true, operatingHours: '24/7', pricing: 'PHP 25 per kWh', verification: 'operator_verified', confidence: 100, sourceUpdatedAt: '2026-11-02', sourceUrl: 'https://www.openstreetmap.org/node/1', connectors: [{ type: 'CCS2', current: 'DC', powerKw: 120, quantity: 2 }, { type: 'Type2', current: 'AC', powerKw: 22 }] };
+const dirAdmin = { ...dirStation, hidden: false, flags: [], duplicateState: 'none', updatedAt: '2026-12-20T00:00:00Z' };
+const dirCopy = { ...dirAdmin, id: '99999999-9999-4999-8999-000000000002', externalId: 'test-2', name: 'Test Confirmed Hub (copy with a long name to wrap)', source: 'overture', operator: undefined, address: undefined, pricing: undefined, verification: 'source_listed', confidence: 40, connectors: [], flags: ['missing_operator', 'missing_address', 'missing_connectors'], duplicateState: 'suspected', duplicateOf: { id: DIR_ID, name: 'Test Confirmed Hub', onAchargex: false } };
+const dirSources: any[] = [
+  { id: 'doe-evindustry', name: 'EV Industry PH (Department of Energy)', url: 'https://evindustry.ph/evcs-locations', licenseStatus: 'unknown', syncStatus: 'never', stations: 0 },
+  { id: 'osm', name: 'OpenStreetMap', license: 'ODbL 1.0', licenseStatus: 'permitted', licenseEvidence: 'Public licence: https://www.openstreetmap.org/copyright', attribution: '© OpenStreetMap contributors', lastSyncAt: '2026-12-20T00:00:00Z', syncStatus: 'partial', stations: 1 },
+];
+const dirReports: any[] = [{ id: '99999999-9999-4999-8999-0000000000aa', at: '2026-12-21T00:00:00Z', kind: 'suggestion', fields: { name: 'Test Suggested Place', lat: 8.48, lng: 124.65 }, message: 'Two chargers near the gate', status: 'pending' }];
+const dirCalls: { path: string; body: any }[] = [];
+const dirImport = { processed: 3, created: 1, updated: 1, unchanged: 0, rejected: 1, missing: 0, suspected: 1, withCoordinates: 2, errors: [{ row: 3, reason: 'no station name' }] };
+
 const settlementCalls: { path: string; body: any }[] = [];
 const line = (id: number, kind: string, amount: number, isDemo = false) => ({ id, kind, amount, isDemo, station: 'Owner live station', at: now, availableAt: now });
 const earnings = {
@@ -121,10 +134,15 @@ async function cfRoute(route: Route) {
   const p = url.pathname;
   if (p === '/api/config') return send(200, { demoMode: false, supabaseConfigured: true, backend: 'cloudflare', ocppUrl: 'wss://cf.test/ocpp', demoOnLive: false, paymentProviders: [{ id: 'demo', name: 'DEMO payment (no real money)', short: 'DEMO', enabled: true, isDemo: true }] });
   if (p === '/api/stations' && method === 'GET' && url.searchParams.get('scope') !== 'mine') return send(200, [testStation, offlineStation]);
+  if (p === '/api/directory' && method === 'GET') return send(200, { sources: [{ id: 'openchargemap', name: 'Open Charge Map', attribution: 'Open Charge Map contributors (CC BY 4.0)', url: 'https://creativecommons.org/licenses/by/4.0/', imported: false }, { id: 'osm', name: 'OpenStreetMap', attribution: '© OpenStreetMap contributors', url: 'https://www.openstreetmap.org/copyright', imported: false }, { id: 'overture', name: 'Overture Maps', attribution: 'Overture Maps Foundation', url: 'https://docs.overturemaps.org/attribution/', imported: false }], stations: [dirStation] });
   if (/^\/api\/stations\/[^/]+$/.test(p) && method === 'GET') return send(200, [testStation, offlineStation, ...ownerStations()].find((s) => p.endsWith(s.id)) ?? null);
   if (auth === `Bearer ${OWNER_JWT}`) return ownerRoute(p, method, url, body, send);
   if (auth === `Bearer ${ADMIN_JWT}`) return controlRoute(p, method, url, body, send);
   if (auth !== `Bearer ${JWT}`) return send(401, { error: 'Sign in to continue.', code: 'unauthenticated' });
+  if (p === '/api/directory/reports' && method === 'POST') {
+    dirCalls.push({ path: p, body });
+    return send(200, { id: DIR_ID, status: 'pending' });
+  }
   if (p === '/api/sessions' && method === 'POST') {
     payment = { id: 'pay-1', userId: USER, sessionId: 'sess-1', provider: 'demo', state: 'authorized', holdAmount: body.limitPhp, idempotencyKey: 'u:x', isDemo: true, createdAt: now, updatedAt: now };
     session = { id: 'sess-1', userId: USER, stationId: testStation.id, connectorId: body.connectorId, chargerIdentity: 'CF-TEST-001', state: 'starting', limitPhp: body.limitPhp, pricePerKwh: 20, paymentTransactionId: 'pay-1', energyWh: 0, powerW: 0, costPhp: 0, isSimulated: false, createdAt: now };
@@ -265,6 +283,18 @@ let ctlCommand: any = null;
 let ctlPolls = 0;
 const ctlCharger = { id: 'chg-ctl', stationId: 'stn-e2e-live', ocppIdentity: CTL_ID, vendor: 'E2E', model: 'Scripted-1', ocppVersion: '1.6', isSimulated: false, connected: true, commissioned: true };
 function controlRoute(p: string, method: string, url: URL, body: any, send: (s: number, d: unknown) => Promise<void>) {
+  if (p === '/api/control/directory' && method === 'GET') return send(200, { sources: dirSources, counts: { total: 2, published: 2, withCoordinates: 2, verified: 1, duplicates: 1, pendingReports: 1 }, flags: { missing_operator: 1, missing_address: 1, missing_connectors: 1 }, reports: dirReports,
+    logs: [{ id: 'l1', at: '2026-12-20T00:00:00Z', source: 'osm', origin: 'osm.csv', ...dirImport, errors: dirImport.errors }] });
+  if (p === '/api/control/directory/stations' && method === 'GET') {
+    const rows = [dirAdmin, dirCopy].filter((x) => (!url.searchParams.get('q') || x.name.toLowerCase().includes(url.searchParams.get('q')!.toLowerCase())) && (url.searchParams.get('flag') !== 'duplicate' || x.duplicateState === 'suspected'));
+    return send(200, { total: rows.length, rows });
+  }
+  if (p.startsWith('/api/control/directory/')) {
+    dirCalls.push({ path: p, body });
+    if (p.endsWith('/import')) return send(200, { ...dirImport, dryRun: body.dryRun });
+    if (p.includes('/reports/')) dirReports[0].status = body.approve ? 'approved' : 'rejected';
+    return send(200, { id: DIR_ID });
+  }
   if (p === '/api/control/account-deletions') return send(200, deletionRequests);
   if (p === '/api/control/notifications') return send(200, { counts: { sent: 4, failed: 1 }, oldestQueuedAt: null, recentFailures: [{ id: 'f1', event: 'welcome', attempts: 6, error: 'resend HTTP 422', emailDomain: 'example.ph', createdAt: now }] });
   const dm = p.match(/^\/api\/control\/account-deletions\/([^/]+)\/complete$/);
@@ -649,7 +679,8 @@ async function authPhase(ctx: Awaited<ReturnType<Awaited<ReturnType<typeof chrom
     await page.setViewportSize({ width, height: 844 });
     await page.goto(`${APP}${path}`);
     const list = path.includes('list') || width >= 768;
-    if (list) await page.getByRole('article').first().waitFor({ timeout: 10000 });
+    // The built-in stations show at once; ours follow when the Worker answers.
+    if (list) await page.getByText(/ stations, 2 on AChargeX/).waitFor({ timeout: 10000 });
     else await page.locator('.ax-pin').first().waitFor({ timeout: 10000 });
     if (list) check(await page.getByText(/ stations, 2 on AChargeX/).isVisible() && (await page.locator('article a[href*="/station/"]').count()) === 0, `one list with both kinds, and no way to start at an outside station (${path} ${width})`);
     check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `no sideways scroll at ${path} ${width}`);
@@ -661,6 +692,66 @@ async function authPhase(ctx: Awaited<ReturnType<Awaited<ReturnType<typeof chrom
     }
     await page.waitForTimeout(500);
     await shot(page, `ext-${path.includes('list') ? 'list' : 'map'}-${width}`);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  // open data: hundreds of stations, 40 at a time in the list
+  await page.goto(`${APP}/find?view=list`);
+  await page.getByRole('link', { name: 'Open Charge Map contributors (CC BY 4.0)' }).waitFor({ timeout: 10000 });
+  const before = await page.getByRole('article').count();
+  await page.getByRole('button', { name: 'Show more stations' }).click();
+  check(before > 0 && before <= 40 && (await page.getByRole('article').count()) > before, `the list opens in parts (${before} first)`);
+  await page.goto(`${APP}/find?view=list&q=sm+lanang`);
+  const lanang = page.getByRole('article').filter({ hasText: 'SM Lanang e-Vehicle Charging Station' });
+  await lanang.waitFor({ timeout: 10000 });
+  check(/Open Charge Map, updated 20/.test(await lanang.innerText()) && !/₱|PHP|free/i.test(await lanang.innerText()), 'an open-data station names its source and shows no price');
+  await shot(page, 'open-data-390');
+
+  // the directory: a station its operator confirmed, reporting, suggesting, and the new filters
+  await page.goto(`${APP}/find?view=list&q=volt+test`);
+  const hub = page.getByRole('article').filter({ hasText: 'Test Confirmed Hub' });
+  await hub.waitFor({ timeout: 10000 });
+  check(await hub.getByText('Details confirmed by the operator').isVisible() && await hub.getByText('2× CCS2 120 kW / Type 2 22 kW').isVisible() && await hub.getByText(/PHP 25 per kWh/).isVisible() && await hub.getByText('Not on AChargeX').isVisible(), 'found by operator name; shows plugs, power, confirmed price, and that it is not on AChargeX');
+  check(!/available|start charging/i.test(await hub.innerText()), 'no live status or start is offered there');
+  await shot(page, 'directory-card-390');
+  await hub.getByRole('button', { name: 'Report wrong information' }).click();
+  await page.getByRole('button', { name: 'Wrong place' }).click();
+  await page.getByRole('button', { name: 'Send' }).click();
+  await page.getByRole('alert').waitFor({ timeout: 5000 });
+  check(dirCalls.length === 0, 'a wrong place without coordinates is not sent');
+  await page.getByLabel('Coordinates').fill('7.0801, 125.6200');
+  await page.waitForTimeout(400);
+  await shot(page, 'directory-report-390');
+  await page.getByRole('button', { name: 'Send' }).click();
+  await page.getByText('We check it before anything changes on the map.').waitFor({ timeout: 5000 });
+  check(JSON.stringify(dirCalls[0]?.body) === JSON.stringify({ kind: 'correction', stationId: DIR_ID, fields: { lat: 7.0801, lng: 125.62 } }), 'the correction goes to the Worker with only what changed');
+  await page.getByRole('button', { name: 'Close' }).last().click();
+  await page.getByRole('button', { name: 'Suggest a station' }).click();
+  await page.getByLabel('Station name').fill('Test New Place');
+  await page.getByLabel('Coordinates').fill('8.48, 124.65');
+  await page.getByRole('button', { name: 'Send' }).click();
+  await page.getByText('We check it before anything changes on the map.').waitFor({ timeout: 5000 });
+  check(dirCalls[1]?.body.kind === 'suggestion' && dirCalls[1].body.fields.name === 'Test New Place' && dirCalls[1].body.fields.lat === 8.48, 'a suggested station is sent for review');
+  await page.getByRole('button', { name: 'Close' }).last().click();
+  await page.goto(`${APP}/find?view=list`);
+  await page.getByRole('article').first().waitFor({ timeout: 10000 });
+  await page.getByRole('button', { name: /^Filters/ }).click();
+  await page.getByRole('button', { name: /Confirmed by the operator/ }).click();
+  await page.waitForTimeout(400);
+  await shot(page, 'directory-filters-390');
+  await page.getByRole('button', { name: 'Show 1 station', exact: true }).click();
+  check((await page.getByRole('article').count()) === 1 && await page.getByText('Test Confirmed Hub').isVisible(), 'the station type filter leaves only the confirmed station');
+  await page.getByRole('button', { name: /^Filters/ }).click();
+  await page.getByRole('button', { name: /All stations/ }).click();
+  await page.getByLabel('Operator (stations not on AChargeX)').selectOption('Tesla (Tesla-only charging)');
+  await page.getByRole('button', { name: /^Show \d+ stations$/ }).click();
+  check((await page.getByRole('article').allInnerTexts()).every((t) => t.includes('Tesla')), 'the operator filter works on the open data too');
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(`${APP}/find?view=list&q=volt+test`);
+    await hub.waitFor({ timeout: 10000 });
+    check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `no sideways scroll with a full directory card at ${width}`);
+    if (width !== 390) await shot(page, `directory-card-${width}`);
   }
   await page.setViewportSize({ width: 390, height: 844 });
 
@@ -894,6 +985,50 @@ async function authPhase(ctx: Awaited<ReturnType<Awaited<ReturnType<typeof chrom
     await cp.setViewportSize({ width, height: 900 });
     check(await cp.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `no horizontal overflow on Settlements at ${width}`);
     await shot(cp, `control-settlements-${width}`);
+  }
+  // Station directory
+  await cp.setViewportSize({ width: 1440, height: 900 });
+  dirCalls.length = 0;
+  await cp.goto(`${APP}/control/directory`);
+  await cp.getByText('Looks like Test Confirmed Hub').waitFor({ timeout: 10000 });
+  await shot(cp, 'control-directory-1440', true);
+  await cp.getByRole('button', { name: /^Same station:/ }).click();
+  await cp.getByRole('dialog').getByRole('button', { name: 'Same station' }).click();
+  await cp.getByText('(copy with a long name to wrap) updated.').waitFor({ timeout: 5000 });
+  check(dirCalls[0]?.body.action === 'duplicate', 'a possible copy is decided by a person');
+  await cp.getByRole('button', { name: 'Edit: Test Confirmed Hub', exact: true }).click();
+  await cp.getByLabel('City').fill('Tagum City');
+  await cp.getByLabel('Where do you know this from?').fill('Seen on site');
+  await cp.getByRole('button', { name: 'Save', exact: true }).click();
+  await cp.getByText('Test Confirmed Hub updated.').waitFor({ timeout: 5000 });
+  check(JSON.stringify(dirCalls[1]?.body) === JSON.stringify({ action: 'edit', fields: { city: 'Tagum City' }, note: 'Seen on site' }), 'an edit sends only what changed, with its source');
+  const [file] = await Promise.all([cp.waitForEvent('download'), cp.getByRole('button', { name: 'Export csv' }).click()]);
+  check(file.suggestedFilename() === 'evcs-directory.csv', 'the list is exported as CSV');
+  await cp.getByRole('radio', { name: /Reports/ }).click();
+  await cp.getByRole('button', { name: 'Approve' }).click();
+  await cp.getByRole('dialog').getByRole('button', { name: 'Approve' }).click();
+  await cp.getByText('Report approved. The map is updated.').waitFor({ timeout: 5000 });
+  await cp.getByRole('radio', { name: 'Sources' }).click();
+  check(await cp.getByText('Nothing can be imported or shown until its permission is recorded.').isVisible(), 'the DOE source says that its permission is missing');
+  await shot(cp, 'control-directory-sources-1440', true);
+  await cp.getByRole('radio', { name: 'Imports' }).click();
+  check((await cp.getByLabel(/^Source/).locator('option').allInnerTexts()).join() === 'Choose a source,OpenStreetMap', 'only a source with permission can be imported');
+  await cp.getByLabel(/^Source/).selectOption('osm');
+  await cp.getByLabel(/^File/).setInputFiles({ name: 'list.csv', mimeType: 'text/csv', buffer: Buffer.from('id,name\n1,Test\n') });
+  await cp.getByRole('button', { name: 'Check file' }).click();
+  await cp.getByText('Checked, nothing saved yet').waitFor({ timeout: 5000 });
+  check(dirCalls.at(-1)?.body.dryRun === true, 'the file is checked first');
+  await shot(cp, 'control-directory-import-1440', true);
+  await cp.getByRole('button', { name: 'Import 2 stations' }).click();
+  await cp.getByText('Imported: 1 new, 1 changed, 1 refused.').waitFor({ timeout: 5000 });
+  check(dirCalls.at(-1)?.body.dryRun === false && dirCalls.at(-1)?.body.source === 'osm', 'then imported');
+  for (const tab of [/Imports/, /Sources/, /Reports/, /Stations/]) {
+    await cp.getByRole('radio', { name: tab }).click();
+    for (const width of [320, 390, 768, 1024]) {
+      await cp.setViewportSize({ width, height: 900 });
+      check(await cp.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `no sideways scroll in the directory (${tab.source}) at ${width}`);
+      if (width === 390) await shot(cp, `control-directory-${tab.source.toLowerCase()}-390`);
+    }
   }
   const controlOnNode = nodeHits.filter((p) => /^\/api\/(control|stations)/.test(p));
   check(controlOnNode.length === 0, `no Control call went to Node (node hits: ${[...new Set(nodeHits)].join(', ') || 'none'})`);

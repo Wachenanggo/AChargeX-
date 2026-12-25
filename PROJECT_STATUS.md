@@ -51,8 +51,9 @@ Everything below is merged and deployed to the test systems, but live only the g
 | GitHub Pages | Online, browse only, no backend address. Published from `claude/nice-meitner-26a3s1` at `a085685`, so it does **not** show the Cloudflare work | 2026-12-23 |
 | Cloudflare Pages previews | On for every branch, with the test backend variables. The integration-branch address loads and answers; the Worker allows only that preview address | 2026-12-23 |
 | Cloudflare Pages production, `achargex.pages.dev` | Off; never deployed, so the address shows no site | 2026-12-23 |
-| Test Worker `achargex-ocpp` | Version `f1791cdc` from `ac468a0`, `test` mode, test console on, jobs off; variables equal the repository | 2026-12-23 |
+| Test Worker `achargex-ocpp` | Version `950ffd78` from `7eb6701`, `test` mode, test console on, jobs off; variables equal the repository | 2026-12-24 |
 | Production Worker | Configured in the repository, not deployed | 2026-12-23 |
+| Station directory (AX-GO-007) | Built and tested locally. Migration 0032 is not applied and the Worker is not deployed. 398 open-data stations are built into the website of the branch. No DOE data | 2026-12-25 |
 | Supabase test project | Schema equals repository migrations 0001–0031 on every kind. Gateways and payouts off. Database requests timed out five times earlier that day, then worked; cause unknown | 2026-12-23 |
 | Render | No AChargeX service | 2026-12-23 |
 
@@ -83,4 +84,4 @@ All on 2026-12-23. The first column is `1a6c3df` (PRs #4 to #14). The second is 
 | Browser E2E in Worker mode; real stack | 212/212; 130/130 | Passed in CI; 130/130 |
 | Screens; accessibility | 119 without overflow or errors; 174 checks, 0 problems | Passed in CI |
 | Runtime dependency advisories | 0 high or critical | Passed in CI |
-| Live Worker route probe, not signed in | 64/64 on v12, 2026-12-19 | 71/71 on `f1791cdc` (`ac468a0`) |
+| Live Worker route probe, not signed in | 64/64 on v12, 2026-12-19 | 71/71 on `950ffd78` (`7eb6701`), 2026-12-24 |

@@ -210,3 +210,15 @@ Rollback: version `cb512eec-0141-4dee-b693-c55297e7e0c5`.
 `VITE_OWNER_API_ON_WORKER`, `VITE_CONTROL_API_ON_WORKER`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (the publishable key).
 Production deployments stay off and production variables were not changed.
 Rollback: remove the five variables and rebuild.
+
+## 7. Deploy of 2026-12-24, approved by the maintainer
+
+**Worker.** Version `950ffd78-a725-4c26-abc2-a362671a702e` from `7eb6701`, uploaded through the Cloudflare connector. Source SHA-256
+`2c239f3f6a49d50435dda2297399a9a877c1e8dad3c9e70c69f954f2474f87fb`. The code is version `f1791cdc` with one change, the charger address rule
+(AX-OCPP-005); a fresh build of both commits differs only there. Variables and secrets are unchanged.
+Checked live with an ID nobody registered: `/ocpp/<ID>` and `/ocpp/<ID>/<ID>` both answer "Unknown charger", two different IDs answer "Not Found".
+The route probe gives 71 passed, 0 failed. Rollback: version `f1791cdc-3125-4035-bc45-e25b1e4f3a5d`.
+
+**Website.** The integration-branch address serves the new logo, the new icon and the open-data stations.
+
+**Database.** Migration 0031 was applied on 2026-12-23. The live function equals the file and its permissions did not change.

@@ -2,19 +2,21 @@
 
 **Purpose:** where the last session stopped and what to do next. Rewrite it at the end of each session; Git keeps the old versions.
 
-**Updated:** 2026-12-23
+**Updated:** 2026-12-25
 
 ## Last session
 
-- PRs #4 to #17 were merged into `migration/cloudflare` (`ac468a0`) with the maintainer's approval.
-- The maintainer reported that the site does not work, and approved the three steps that fix it. All three are done on the **test** systems:
-  migrations 0025–0030, the Worker in `test` mode, and the website preview connected to it.
-- Working address: `https://migration-cloudflare.achargex.pages.dev`. Checked as a guest only. It shows no stations, because none is approved.
-- Exact versions, checks and rollbacks: [live state](deployment/LIVE_STATE_VERIFICATION.md) section 6.
+- PRs #18 to #22 were merged into `migration/cloudflare` (`7eb6701`) with the maintainer's approval: car and password settings, open-data
+  stations on Find, Gold Cable charger setup, and the new logo.
+- The Worker was deployed to the test account and migration 0031 applied to the test project.
+- Working address: `https://migration-cloudflare.achargex.pages.dev`. No signed-in live run yet.
+- AX-GO-007 (station directory) is built on `feat/evcs-directory` and waits for review in PR #24. Nothing of it is live. Its 398 open-data stations are built into the website, so merging alone shows them; reports and Control need migration 0032 and the Worker. The maintainer disconnected Supabase and Cloudflare for now.
+- Exact versions, checks and rollbacks: [live state](deployment/LIVE_STATE_VERIFICATION.md) sections 6 and 7.
 
 ## Next action
 
-1. AX-OCPP-005 (in review): with approval, merge the PR and deploy the Worker to the test account. Ask Gold Cable the four questions in `docs/deployment/GOLD_CABLE_CHARGER.md`.
+0. AX-GO-007: merge, then with approval and reconnected accounts follow "Turn it on" in `docs/EVCS_SYNC_OPERATIONS.md`. The maintainer sends the DOE request letter.
+1. AX-OCPP-002: the maintainer asks Gold Cable the four questions in `docs/deployment/GOLD_CABLE_CHARGER.md`. The answers decide if the charger can connect.
 2. AX-OPS-002: the maintainer has signed up. Two accounts exist, both drivers. They must say which one becomes admin and approve it.
 3. AX-QA-001: the signed-in live run with that admin, an owner and a driver. It also closes AX-DEP-007.
 
