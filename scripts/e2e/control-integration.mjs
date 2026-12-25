@@ -541,8 +541,9 @@ check(r.status === 200 && r.data.active === false, 'admin switches it off');
 const cmdUrl = `/api/control/chargers/${identity}/commands`;
 const now = () => new Date().toISOString();
 await cp2.send('StatusNotification', { connectorId: 1, errorCode: 'NoError', status: 'Available', timestamp: now() });
-r = await call('driver', 'POST', '/api/id-tags', { tag: '04E2E202' });
-r = await call('driver', 'POST', '/api/sessions', { connectorId, limitPhp: 100, provider: 'demo', idempotencyKey: 'e2e-ctl-0001', startMode: 'card', idTagId: r.data?.id });
+r = await call('driver', 'POST', '/api/id-tags', { tag: '04E2E203' }); // 04E2E202 belongs to web-payments-sandbox.mjs, which runs next
+const ctlCard = r.data;
+r = await call('driver', 'POST', '/api/sessions', { connectorId, limitPhp: 100, provider: 'demo', idempotencyKey: 'e2e-ctl-0001', startMode: 'card', idTagId: ctlCard?.id });
 const waits = r.data;
 check(waits?.state === 'starting', `a driver's charge waits for the card (${r.status} ${waits?.state})`);
 r = await call('driver', 'POST', cmdUrl, { command: 'startSession', params: { sessionId: waits.id } });
@@ -563,6 +564,8 @@ await cp2.send('StopTransaction', { transactionId: otx[2].transactionId, meterSt
 d = await detailOf(waits.id);
 check(d?.session?.state === 'completed' && d.payment?.capturedAmount === 24, `the driver pays ₱24 for 1 kWh from the meter (${d?.session?.state} ${d?.payment?.capturedAmount})`);
 
+r = await call('driver', 'DELETE', `/api/id-tags/${ctlCard.id}`);
+check(r.status === 200, `the card can be removed after the charge (${r.status})`);
 await cp2.send('StatusNotification', { connectorId: 1, errorCode: 'NoError', status: 'Available', timestamp: now() });
 r = await call('operator', 'POST', cmdUrl, { command: 'testCharge', params: { connectorId: 1, limitPhp: 20 } });
 check(r.status === 403, `an operator cannot start a test charge (${r.status})`);

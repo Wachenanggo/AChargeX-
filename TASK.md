@@ -131,7 +131,7 @@ These get the full template record when the blocker is removed.
 - **Database migration impact:** 0034, after 0033. Not applied anywhere.
 - **Deployment impact:** migrations 0032 to 0034, then the Worker. Until then the new parts of Control show an error on the test site; the rest is unchanged.
 - **Rollback:** deploy the previous Worker, revert the PR, then the SQL steps in the header of 0034.
-- **Evidence:** 2026-12-25, local only: SQL 888, RLS 13, Worker 98 + 151 + 10, unit 145, real Worker with real database 173, browser 376; 0 failed.
+- **Evidence:** 2026-12-25, local only: SQL 888, RLS 13, Worker 98 + 151 + 10, unit 145, real Worker with real database 174, browser 376; 0 failed.
 - **Limits:** no real charger has sent a file. Chargers that send files only by FTP cannot do it here; Control then says that it failed. No phone push. The charger-offline alert needs `NOTIFICATION_JOBS`.
 
 ### AX-GO-009 — Monthly station update inside the app
