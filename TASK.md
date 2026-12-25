@@ -34,6 +34,8 @@ A task without a named owner belongs to the next session, or to the maintainer w
 | AX-OCPP-005 | Prepare for Gold Cable chargers | P2 | OCPP | DONE | Merged in PR #21, `12b9b5d`; on the test systems since 2026-12-24. Real test: AX-OCPP-002 |
 | AX-GO-005 | Open-data stations on the Find map and list | P2 | UI | DONE | Merged in PR #20, `84352be`; on the test site since 2026-12-24 |
 | AX-GO-007 | Directory of stations not on AChargeX: import, map, reports, Control | P1 | DATA | IN_REVIEW | Maintainer: merge, then approve migration 0032 and the Worker deploy |
+| AX-GO-008 | Trip planner, driving view, charging cost log, saved stations | P2 | UI | IN_REVIEW | Maintainer: merge after PR #24 |
+| AX-GO-009 | Monthly station update inside the app | P2 | DATA | IN_REVIEW | Maintainer: merge, then approve migration 0033, the key and the Worker deploy |
 | AX-GO-003 | DOE external station layer | P2 | DATA | BLOCKED | DOE data file and written reuse permission |
 | AX-OPS-005 | Turn on email notifications | P2 | DEPLOY | BLOCKED | Sender domain, provider key, approval |
 | AX-GO-006 | New AChargeX logo and app icon | P2 | UI | DONE | Merged in PR #22, `7eb6701`; on the test site since 2026-12-24 |
@@ -88,6 +90,53 @@ A task without a named owner belongs to the next session, or to the maintainer w
 ## Blocked records: what unblocks each one
 
 These get the full template record when the blocker is removed.
+
+### AX-GO-008 — Trip planner, driving view, charging cost log, saved stations
+
+- **Status:** IN_REVIEW
+- **Module:** Go
+- **Priority:** P2
+- **Risk:** UI
+- **Owner:** Claude Code session; maintainer approves
+- **Business requirement:** maintainer requests of 2026-12-24 and 25: the useful features of another charging app, and trip planning as in ABRP
+- **User story:** As a driver, I want to know if my battery lasts, where to charge on the way and what I spend, so that I can plan.
+- **Dependencies:** AX-GO-007 (stations). Before a public launch, AX-GO-002: our own or a paid route server, set with `VITE_ROUTING_URL`
+- **Technical design:** `trip.ts` picks stops on a road route from an OSRM server (`routing.ts`); `DriveMode.tsx` follows it on GPS; `charging-log.ts` and `saved.ts` keep data in the browser only. Reuses the station directory, the map, place search and the design system. No text, picture or design of another app was copied
+- **Acceptance criteria:**
+  - [x] Stops are real listed fast chargers with the right plug, reachable with the reserve; DEMO and customers-only places are left out
+  - [x] Every battery, time and cost figure from the app is called an estimate
+  - [x] DEMO sessions are not counted as spending; the timer says it does not control a charger
+  - [x] A place is sent to the route server only after Plan trip, and the page and privacy notice say so
+  - [ ] A drive with a real phone
+- **Test cases:** `charging-log.test.ts`, `trip.test.ts`, browser E2E, accessibility and screenshot scripts
+- **Security impact:** no new API, role or secret. Start, stops and destination go to a third party without name or account
+- **Database migration impact:** None
+- **Deployment impact:** website only
+- **Rollback:** revert the pull request; data in browsers is ignored
+- **Evidence:** pull request checks. A Manila to Baguio route from the real server was planned and followed with a simulated position on 2026-12-25
+
+### AX-GO-009 — Monthly station update inside the app
+
+- **Status:** IN_REVIEW
+- **Module:** Worker, database, shared
+- **Priority:** P2
+- **Risk:** DATA
+- **Owner:** Claude Code session; maintainer approves
+- **Business requirement:** maintainer request of 2026-12-25: update the stations every month, done by the app
+- **User story:** As a driver, I want the map to stay current, so that I do not drive to a closed charger.
+- **Dependencies:** AX-GO-007 applied (migration 0032)
+- **Technical design:** `station-jobs.ts` in the existing cron, off by default; 0033 decides when it is due and uses the same import as Control; the converter is shared with `scripts/openchargemap.mts`
+- **Acceptance criteria:**
+  - [x] Runs a month after the last good update; a failed one is tried again a day later
+  - [x] A failed or incomplete list (under 80%) changes nothing and shows in Control
+  - [x] Approved corrections stay; stations that are gone leave the map and keep their record
+  - [ ] First run watched on the test Worker
+- **Test cases:** `station-jobs.test.ts`, `supabase/tests/evcs_test.sql`
+- **Security impact:** two functions behind the Worker token; the key is a Worker secret, sent only to api.openchargemap.io
+- **Database migration impact:** 0033, after 0032. Not applied
+- **Deployment impact:** `STATION_JOBS` stays `false` until the maintainer approves. Risk: reading the list took 11 to 27 ms of computing time here, which can be above the limit of the free Workers plan
+- **Rollback:** `STATION_JOBS=false`; the SQL rollback is at the top of 0033
+- **Evidence:** pull request checks
 
 ### AX-QA-003 — Screen-reader check by a person
 

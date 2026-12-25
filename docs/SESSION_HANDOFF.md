@@ -11,11 +11,13 @@
 - The Worker was deployed to the test account and migration 0031 applied to the test project.
 - Working address: `https://migration-cloudflare.achargex.pages.dev`. No signed-in live run yet.
 - AX-GO-007 (station directory) is built on `feat/evcs-directory` and waits for review in PR #24. Nothing of it is live. Its 398 open-data stations are built into the website, so merging alone shows them; reports and Control need migration 0032 and the Worker. The maintainer disconnected Supabase and Cloudflare for now.
+- AX-GO-008 (trip planner, driving view, cost log, saved stations) and AX-GO-009 (monthly station update) are on `feat/charging-costs`, which contains PR #24. AX-GO-008 works as soon as the website is built. AX-GO-009 is off.
 - Exact versions, checks and rollbacks: [live state](deployment/LIVE_STATE_VERIFICATION.md) sections 6 and 7.
 
 ## Next action
 
 0. AX-GO-007: merge, then with approval and reconnected accounts follow "Turn it on" in `docs/EVCS_SYNC_OPERATIONS.md`. The maintainer sends the DOE request letter.
+   Then review the pull request of `feat/charging-costs`. For the monthly update follow "Monthly update" in the same document and watch the first run.
 1. AX-OCPP-002: the maintainer asks Gold Cable the four questions in `docs/deployment/GOLD_CABLE_CHARGER.md`. The answers decide if the charger can connect.
 2. AX-OPS-002: the maintainer has signed up. Two accounts exist, both drivers. They must say which one becomes admin and approve it.
 3. AX-QA-001: the signed-in live run with that admin, an owner and a driver. It also closes AX-DEP-007.
@@ -34,6 +36,7 @@ Exact decisions are in the blocked records of [TASK.md](../TASK.md). Besides the
 
 ## Good to know
 
+- The trip planner uses `routing.openstreetmap.de`: one request a second, no heavy use, credit required. Tests use a made-up route.
 - PayMongo has never been called. Its answers in the tests are written from its documentation.
 - The first database requests to Supabase can time out. On 2026-12-23 they worked after a few calls to its public REST address.
 - Hosted sessions cannot delete branches (HTTP 403). They can open the test site and Worker since 2026-12-23. For Node scripts set `NODE_USE_ENV_PROXY=1`.

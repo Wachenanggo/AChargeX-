@@ -192,7 +192,7 @@ function Result({ plan, stuck, busy, onSkip, onReset, onDrive }: { plan: Planned
           <SectionTitle>Charging stops</SectionTitle>
           <ol className="mt-3 flex flex-col gap-3">
             {b.stops.map((s, i) => (
-              <Card key={s.station.id} as="article" className="p-4">
+              <li key={s.station.id}><Card as="article" className="p-4">
                 <div className="flex items-start gap-3">
                   <span className="num flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ax-green text-[14px] font-bold text-ax-navy">{i + 1}</span>
                   <div className="min-w-0 flex-1">
@@ -208,7 +208,7 @@ function Result({ plan, stuck, busy, onSkip, onReset, onDrive }: { plan: Planned
                     <Button variant="secondary" size="sm" className="mt-3 min-h-[44px]" disabled={busy} onClick={() => onSkip(s.station.id)}>Use another station</Button>
                   </div>
                 </div>
-              </Card>
+              </Card></li>
             ))}
           </ol>
         </div>

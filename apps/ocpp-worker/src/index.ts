@@ -10,7 +10,8 @@
  *   POST /api/payments/webhook/:gateway  signed gateway notifications (payments/webhook.ts; no CORS)
  *   GET|POST /pay/sandbox/:ref     sandbox checkout page, development only (payments/sandbox.ts)
  *   scheduled()                    payment jobs every 5 minutes when PAYMENT_JOBS = "true" (payments/jobs.ts),
- *                                  notification delivery when NOTIFICATION_JOBS = "true" (notifications.ts)
+ *                                  notification delivery when NOTIFICATION_JOBS = "true" (notifications.ts),
+ *                                  monthly station list when STATION_JOBS = "true" (station-jobs.ts)
  */
 import { type Env, checkConfig, registryMode } from './env';
 import { CLOSE_UNSUPPORTED_SUBPROTOCOL, H_AUTHENTICATED, H_IDENTITY, H_OFFERED, H_PROTOCOL } from './charger-do';
@@ -26,6 +27,7 @@ import { sandboxCheckout } from './payments/sandbox';
 import { sandboxGateway } from './payments';
 import { runPaymentJobs } from './payments/jobs';
 import { runNotificationJobs } from './notifications';
+import { runStationJobs } from './station-jobs';
 import { allowedReturnUrl } from './customer-api';
 
 export { ChargerDO } from './charger-do';
@@ -192,9 +194,10 @@ async function handle(request: Request, env: Env): Promise<Response> {
 
 export default {
   fetch: (request: Request, env: Env) => handle(request, env),
-  async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext) {
+  async scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext) {
     if (!checkConfig(env).ok) return;
     ctx.waitUntil(runPaymentJobs(env).then(() => undefined));
     ctx.waitUntil(runNotificationJobs(env).then(() => undefined));
+    ctx.waitUntil(runStationJobs(env, controller.scheduledTime).then((r) => { if (r.ran || r.error) console.log('station update', JSON.stringify(r)); }));
   },
 } satisfies ExportedHandler<Env>;

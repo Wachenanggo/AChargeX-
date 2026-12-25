@@ -46,6 +46,10 @@ export interface Env {
   PAYMENT_JOBS?: string;
   /** "true" lets the scheduled() handler send queued notifications (src/notifications.ts). */
   NOTIFICATION_JOBS?: string;
+  /** "true" lets the scheduled() handler update the outside stations once a month (src/station-jobs.ts). Needs migration 0033. */
+  STATION_JOBS?: string;
+  /** Worker secret: free key for api.openchargemap.io. */
+  OPENCHARGEMAP_KEY?: string;
   /** "log" (default: records, sends nothing) or "resend" (needs RESEND_API_KEY and EMAIL_FROM). */
   EMAIL_PROVIDER?: string;
   /** Worker secret for the Resend email API. */

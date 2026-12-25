@@ -139,6 +139,41 @@ select pg_temp.chk('and waits 15 minutes before the next', pg_temp.run('AD', 'cf
 select pg_temp.run('AD', 'cf_admin_evcs_sync_end', '''osm'', ''HTTP 403''');
 select pg_temp.chk('a failed sync is recorded', (select d.sync_status || ' ' || (l.error_summary -> 0 ->> 'reason') from public.evcs_data_sources d, public.evcs_import_logs l where d.id = 'osm' and l.origin = 'sync'), 'failed HTTP 403');
 
+-- Monthly update by the Worker (0033) ------------------------------------------------------
+create function pg_temp.job(p_fn text, p_args text default '') returns text language sql as $$
+  select pg_temp.try_as('anon', null, format('select public.%I(%L%s)::text', p_fn, pg_temp.c('T'), p_args)) $$;
+create function pg_temp.recs(p_from integer, p_to integer) returns text language sql as $$
+  select jsonb_agg(jsonb_build_object('externalId', 'm' || n, 'name', 'Monthly test ' || n, 'lat', 9 + n * 0.05, 'lng', 125.5, 'state', 'active', 'issues', '[]'::jsonb, 'connectors', '[]'::jsonb))::text from generate_series(p_from, p_to) n $$;
+create function pg_temp.monthly(p_from integer, p_to integer) returns text language sql as $$
+  select pg_temp.job('ocpp_worker_evcs_update_end', format(', %L::jsonb, ''[]''::jsonb, 10, ''e1'', null', pg_temp.recs(p_from, p_to))) $$;
+create function pg_temp.months() returns text language sql as $$ select string_agg(e ->> 'name', ',' order by e ->> 'name') from jsonb_array_elements(pg_temp.pub() -> 'stations') e where e ->> 'name' like 'Monthly%' $$;
+select pg_temp.chk('the update needs the Worker token', pg_temp.try_as('anon', null, format('select public.%I(%L%s)::text', f, repeat('x', 40), a)), 'ERR %')
+  from (values ('ocpp_worker_evcs_update_begin', ''), ('ocpp_worker_evcs_update_end', ', null, null, null, null, null')) v(f, a);
+select pg_temp.chk('no browser role reaches the shared import', pg_temp.try_as(r, pg_temp.c('AD'), 'select ocpp_private.evcs_import(''openchargemap'',''[]'',''[]'',0,''x'',true,false,null,0)::text'), 'ERR 42501%') from unnest(array['anon','authenticated']) r;
+select pg_temp.chk('never imported: due', pg_temp.job('ocpp_worker_evcs_update_begin'), '{"due": true}');
+select pg_temp.chk('claimed, so a second run does not start', pg_temp.job('ocpp_worker_evcs_update_begin'), '{"due": false}');
+select pg_temp.chk('the list is saved', pg_temp.monthly(1, 10), '%"created": 10%');
+select pg_temp.chk('the audit log says the system did it', (select actor_id || ' ' || actor_role from public.audit_logs where action = 'evcs.import' and target = 'openchargemap'), 'system system');
+update public.evcs_data_sources set last_attempt_at = now() - interval '20 days', last_sync_at = now() - interval '20 days' where id = 'openchargemap';
+select pg_temp.chk('not due after 20 days', pg_temp.job('ocpp_worker_evcs_update_begin'), '{"due": false}');
+update public.evcs_data_sources set last_attempt_at = now() - interval '32 days', last_sync_at = now() - interval '32 days' where id = 'openchargemap';
+select pg_temp.chk('due after a month, with the etag', pg_temp.job('ocpp_worker_evcs_update_begin'), '%"e1"%');
+select pg_temp.chk('a list with 7 of 10 stations is refused', pg_temp.monthly(1, 7), '%looks incomplete%');
+select pg_temp.chk('and all 10 stay', (select count(*)::text from public.evcs_stations where source = 'openchargemap' and missing_since is null), '10');
+select pg_temp.chk('Control sees the failure', (select d.sync_status || ' ' || (l.error_summary -> 0 ->> 'reason') from public.evcs_data_sources d, public.evcs_import_logs l where d.id = 'openchargemap' and l.origin = 'monthly update' and l.error_summary <> '[]'), 'failed %looks incomplete%');
+select pg_temp.chk('no new try on the same day', pg_temp.job('ocpp_worker_evcs_update_begin'), '{"due": false}');
+update public.evcs_data_sources set last_attempt_at = now() - interval '25 hours' where id = 'openchargemap';
+select pg_temp.chk('a new try the next day', pg_temp.job('ocpp_worker_evcs_update_begin'), '%"due": true%');
+select pg_temp.run('AD', 'cf_admin_evcs_station_set', format('%L, ''edit'', ''{"city":"Butuan City"}'', ''Seen on site''', pg_temp.sid('m3')));
+select pg_temp.chk('9 of 10 with one new', pg_temp.monthly(2, 11), '%"created": 1%"missing": 1%');
+select pg_temp.chk('the one that is gone leaves the map', (pg_temp.months() ~ 'Monthly test 1(,|$)')::text || ' ' || (pg_temp.months() ~ 'Monthly test 11')::text, 'false true');
+select pg_temp.chk('its record is kept', (select (missing_since is not null)::text from public.evcs_stations where external_source_id = 'm1'), 'true');
+select pg_temp.chk('an approved correction stays', (select city from public.evcs_stations where external_source_id = 'm3'), 'Butuan City');
+select pg_temp.chk('no change is a good result', pg_temp.job('ocpp_worker_evcs_update_end', ', null, null, null, null, null') || (select sync_status from public.evcs_data_sources where id = 'openchargemap'), '{"unchanged": true}ok');
+select pg_temp.run('AD', 'cf_admin_evcs_source_set', '''openchargemap'',''Open Charge Map'',null,null,''denied'',null,null,null');
+update public.evcs_data_sources set last_attempt_at = null, last_sync_at = null where id = 'openchargemap';
+select pg_temp.chk('never without permission', pg_temp.job('ocpp_worker_evcs_update_begin'), '{"due": false}');
+
 -- Size -------------------------------------------------------------------------------------
 select set_config('test.t0', clock_timestamp()::text, true);
 select pg_temp.chk('5,000 stations import', pg_temp.imp((select jsonb_agg(jsonb_build_object('externalId', 'big' || n, 'name', 'Load test ' || n, 'operator', 'Op ' || n % 50, 'lat', 6 + n * 0.002, 'lng', 121 + n % 70 * 0.05, 'state', 'active', 'issues', '[]'::jsonb,

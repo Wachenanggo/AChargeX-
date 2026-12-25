@@ -26,10 +26,23 @@ A feed that needs a key is not supported yet. Never put a key in the address.
 ## Sync
 
 - Started by an administrator, at most once every 15 minutes for each source. It reads the whole feed and uses its version tag (ETag) to skip an unchanged one.
-- There is **no automatic schedule**, because no source with a permitted feed exists. Refresh open data by hand every three months:
+- Only Open Charge Map has an automatic schedule, see below. Refresh OpenStreetMap by hand every three months:
   follow "Refresh" in [the import rules](research/EXTERNAL_STATIONS.md), then import the files.
 - The Worker reads and checks at most 5,000 rows per run. The free Workers plan allows little computing time per request, so a large list may need the paid plan.
   This was not measured on Cloudflare. If an import stops, split the file and leave "whole list" unticked.
+
+## Monthly update
+
+The Worker can update the Open Charge Map stations by itself once a month. It is off. To turn it on, with the maintainer's approval:
+
+1. Apply migration 0033 after 0032.
+2. Save the free key: `npx wrangler secret put OPENCHARGEMAP_KEY` in `apps/ocpp-worker`, typed by its owner, or in the Cloudflare dashboard. Never in a file or a chat.
+3. Set `STATION_JOBS` to `true` in `wrangler.jsonc` and deploy.
+4. The first run starts at the next full hour if the last import is more than a month old or there was none. Check Imports in Control for "monthly update".
+   No line after two hours: read the Worker log. The free Workers plan may stop the run for using too much computing time.
+
+A month after a good update the next one runs. After a failure it tries again a day later. It refuses a list with under 80% of our stations and keeps the old one.
+Approved corrections stay. The copy built into the website changes only with a new build. To stop, set `STATION_JOBS` to `false`.
 
 ## Reports from drivers
 

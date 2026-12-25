@@ -46,6 +46,9 @@
     "PAYMENT_JOBS": "false",
     // Notification delivery in the same cron (needs migration 0017). "log" sends nothing.
     "NOTIFICATION_JOBS": "false",
+    // Monthly update of the stations not on AChargeX, in the same cron. Needs migrations 0032 and 0033 and the
+    // secret OPENCHARGEMAP_KEY. Stays "false" until the maintainer approves all three.
+    "STATION_JOBS": "false",
     "EMAIL_PROVIDER": "log",
     // Browser origins allowed to call /api. Exact origins only, comma-separated.
     "ALLOWED_ORIGINS": "https://wachenanggo.github.io,https://migration-cloudflare.achargex.pages.dev,https://achargex.pages.dev"
@@ -77,6 +80,7 @@
         "CONTROL_API": "false",
         "PAYMENT_JOBS": "false",
         "NOTIFICATION_JOBS": "false",
+        "STATION_JOBS": "false",
         "EMAIL_PROVIDER": "log",
         "ALLOWED_ORIGINS": "https://achargex.pages.dev"
       },
