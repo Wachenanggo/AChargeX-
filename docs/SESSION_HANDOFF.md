@@ -11,7 +11,7 @@
 - The Worker was deployed to the test account and migration 0031 applied to the test project.
 - Working address: `https://migration-cloudflare.achargex.pages.dev`. No signed-in live run yet.
 - PRs #24 and #25 were merged (`903e711`): 398 open-data stations, trip planner, driving view, cost log, saved stations. All work on the test site. Not live: station reports and Control's directory (migration 0032 and Worker), and the monthly update (0033, key, `STATION_JOBS`). The maintainer disconnected Supabase and Cloudflare for now.
-- AX-CTL-002 built on `feat/control-tools`: start from Control, diagnostic files, alert emails, roles (migration 0034). Tested locally, not merged, not live. The branch also carries the notes of `docs/after-pr-25`, so that branch is no longer needed.
+- AX-CTL-002 built on `feat/control-tools`: start from Control, diagnostic files, alert emails, roles (migration 0034). Tested locally, not merged, not live. The branch also carries the notes made after PR #25.
 - Exact versions, checks and rollbacks: [live state](deployment/LIVE_STATE_VERIFICATION.md) sections 6 and 7.
 
 ## Next action
