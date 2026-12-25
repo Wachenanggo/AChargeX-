@@ -7,6 +7,7 @@
  *   GET  /api/control/chargers
  *   GET  /api/control/chargers/:identity            + live state from the charger's DO
  *   POST /api/control/chargers/:identity/commands   { command, params?, id? }
+ *   GET  /api/control/chargers/:identity/diagnostics  (admin) the last diagnostic file (0034, diagnostics.ts)
  *   GET  /api/control/commands/:id
  *   GET  /api/control/sessions
  *   GET  /api/control/payments                      (admin) with refunds and the refundable amount
@@ -19,6 +20,9 @@
  *   GET  /api/control/account-deletions             (admin) open deletion requests (0018)
  *   POST /api/control/account-deletions/:id/complete (admin) remove personal data, keep financial records
  *   GET/POST /api/control/vouchers, POST /api/control/vouchers/off   (admin) (0016)
+ *   GET/POST /api/control/alert-email              own choice of alerts by email { level } (0034)
+ *   GET  /api/control/users?q=                      (super admin) staff, or people found by name or email (0034)
+ *   POST /api/control/users/:id/role                (super admin) { role, reason }
  *   GET  /api/control/alerts
  *   POST /api/control/alerts/:id/ack
  *   /api/control/directory…                         stations of others (evcs-api.ts)
@@ -35,8 +39,10 @@ import type { ConnectionInfo } from './charger-do';
 import { evcsControlRoute } from './evcs-api';
 import type { CommandRecord } from './commands16';
 import type { Env } from './env';
+import type { DiagnosticsInfo } from './diagnostics';
 import type { LoggedFrame } from './frame-log';
-import { registryCommandResult, registryWritable } from './registry';
+import { registryCommandResult, registryStartFailed, registryWritable } from './registry';
+import { notificationJobsEnabled } from './notifications';
 
 export function controlApiEnabled(env: Env): boolean {
   return env.CONTROL_API === 'true';
@@ -82,9 +88,12 @@ function mapStationRef(s: Json): Json {
   return { id: s.id, name: s.name, city: s.city, listingStatus: s.listing_status };
 }
 
+/** Commands whose result is what the session did, written by the database. */
+const SETTLED_BY_SESSION = new Set(['stopSession', 'startSession', 'testCharge']);
+
 /** The DO's view of a command, copied into Supabase when the database still says pending. */
 async function reconcile(env: Env, row: Json): Promise<Json> {
-  if (row.status !== 'pending' || row.command === 'stopSession' || !registryWritable(env)) return row;
+  if (row.status !== 'pending' || SETTLED_BY_SESSION.has(String(row.command)) || !registryWritable(env)) return row;
   let rec: CommandRecord | null = null;
   try {
     rec = (await chargerStub(env, String(row.chargerIdentity)).getCommand(String(row.id))) as unknown as CommandRecord | null;
@@ -96,6 +105,20 @@ async function reconcile(env: Env, row: Json): Promise<Json> {
   return r.ok ? (r.result as Json) : { ...row, status: rec.status, detail: rec.detail, completedAt: rec.completedAt };
 }
 
+/** Sends the start the database prepared. A start that was not sent fails the session, which settles the command. */
+async function sendStart(env: Env, caller: Caller, identity: string, id: string, send: Json, row: Json): Promise<Json> {
+  let sent: { ok: boolean; detail?: string };
+  try {
+    sent = await chargerStub(env, identity).remoteStart(String(send.sessionId), String(send.idTag), Number(send.ocppConnectorId));
+  } catch {
+    sent = { ok: false, detail: 'Charger connection unavailable' };
+  }
+  if (sent.ok) return row;
+  const f = await registryStartFailed(env, identity, String(send.sessionId), sent.detail ?? 'Start not sent');
+  if (!f.ok) console.error(`[control] start_failed for ${identity} failed: ${f.detail}`);
+  return (await rpc(env, 'cf_control_command', caller, { p_command_id: id })) as Json;
+}
+
 async function runCommand(env: Env, request: Request, caller: Caller, identity: string): Promise<Json> {
   if (!registryWritable(env)) throw new ApiError(503, 'Control service is not configured.', 'not_configured');
   const body = await readBody(request);
@@ -104,13 +127,14 @@ async function runCommand(env: Env, request: Request, caller: Caller, identity: 
   const params = body.params && typeof body.params === 'object' && !Array.isArray(body.params) ? (body.params as Json) : {};
 
   // 1. The durable row, written before anything is sent. SQL checks role and params.
-  const row = (await rpc(env, 'cf_control_command_create', caller, {
+  const { send, ...row } = (await rpc(env, 'cf_control_command_create', caller, {
     p_command_id: id,
     p_identity: identity,
     p_command: command,
     p_params: params,
-  })) as Json & { created: boolean };
+  })) as Json & { created: boolean; send?: Json };
   if (!row.created) return reconcile(env, row);
+  if (send) return sendStart(env, caller, identity, id, send, row);
   const saved = row.params as Json;
 
   // 2. Dispatch. Each outcome is reported to SQL; only the charger's answer is success.
@@ -136,7 +160,17 @@ async function runCommand(env: Env, request: Request, caller: Caller, identity: 
     return report('Accepted', null); // cancelled before charging started; settled from the session
   }
 
-  return dispatchToCharger(env, row, identity, id, command, saved);
+  // The charger uploads to this Worker, at the address this request came to.
+  return dispatchToCharger(env, row, identity, id, command, command === 'diagnostics' ? { ...saved, origin: new URL(request.url).origin } : saved);
+}
+
+async function diagnosticsFile(env: Env, caller: Caller, identity: string): Promise<Response> {
+  await rpc(env, 'cf_control_diagnostics_open', caller, { p_identity: identity });
+  const file = (await chargerStub(env, identity).readDiagnostics()) as { fileName: string; bytes: Uint8Array } | null;
+  if (!file) throw new ApiError(404, 'There is no diagnostic file for this charger.', 'not_found');
+  return new Response(file.bytes, {
+    headers: { 'Content-Type': 'application/octet-stream', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store', 'Content-Disposition': `attachment; filename="${file.fileName}"` },
+  });
 }
 
 /**
@@ -166,10 +200,12 @@ async function chargerDetail(env: Env, caller: Caller, identity: string): Promis
   const r = (await rpc(env, 'cf_control_charger', caller, { p_identity: identity })) as Json;
   let live: ConnectionInfo | null = null;
   let log: LoggedFrame[] | undefined;
+  let diagnostics: DiagnosticsInfo | null = null;
   try {
     const stub = chargerStub(env, identity);
     live = (await stub.connectionInfo()) as unknown as ConnectionInfo;
     log = (await stub.frameLog()) as LoggedFrame[];
+    diagnostics = (await stub.diagnosticsInfo()) as DiagnosticsInfo | null;
   } catch {
     live = null; // unknown, never "online"
   }
@@ -183,6 +219,7 @@ async function chargerDetail(env: Env, caller: Caller, identity: string): Promis
     connectors: ((r.connectors as Json[]) ?? []).map((k) => mapConnector(k, connected)),
     sessions: ((r.sessions as Json[]) ?? []).map(mapSession),
     commands,
+    diagnostics: diagnostics ?? undefined,
     log: log?.map((l) => ({ ...l, chargerIdentity: identity })),
   };
 }
@@ -215,6 +252,20 @@ export async function operatorRoute(request: Request, env: Env, path: string): P
   }
   if ((p = path.match(/^\/api\/control\/chargers\/([^/]+)$/)) && m === 'GET') return chargerDetail(env, caller, identityFrom(p[1]));
   if ((p = path.match(/^\/api\/control\/chargers\/([^/]+)\/commands$/)) && m === 'POST') return runCommand(env, request, caller, identityFrom(p[1]));
+  if ((p = path.match(/^\/api\/control\/chargers\/([^/]+)\/diagnostics$/)) && m === 'GET') return diagnosticsFile(env, caller, identityFrom(p[1]));
+  if (path === '/api/control/alert-email' && (m === 'GET' || m === 'POST')) {
+    const out = m === 'GET'
+      ? await rpc(env, 'cf_control_alert_email', caller, {})
+      : await rpc(env, 'cf_control_alert_email_set', caller, { p_level: String((await readBody(request)).level ?? '').slice(0, 20) });
+    // Say it when this server does not send email yet, instead of letting people wait for one.
+    return { ...(out as Json), sending: notificationJobsEnabled(env) && env.EMAIL_PROVIDER === 'resend' && Boolean(env.RESEND_API_KEY && env.EMAIL_FROM) };
+  }
+  if (path === '/api/control/users' && m === 'GET') return rpc(env, 'cf_admin_users', caller, { p_search: (url.searchParams.get('q') ?? '').slice(0, 100) });
+  if ((p = path.match(/^\/api\/control\/users\/([^/]+)\/role$/)) && m === 'POST') {
+    if (!UUID.test(p[1])) throw new ApiError(404, 'Person not found.', 'not_found');
+    const b = await readBody(request);
+    return rpc(env, 'cf_admin_user_role', caller, { p_user: p[1], p_role: String(b.role ?? '').slice(0, 20), p_reason: String(b.reason ?? '').slice(0, 201) });
+  }
   if ((p = path.match(/^\/api\/control\/commands\/([^/]+)$/)) && m === 'GET') {
     if (!UUID.test(p[1])) throw new ApiError(404, 'Command not found.', 'not_found');
     return reconcile(env, (await rpc(env, 'cf_control_command', caller, { p_command_id: p[1] })) as Json);

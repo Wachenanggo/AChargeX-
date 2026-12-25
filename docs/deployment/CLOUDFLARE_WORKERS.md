@@ -324,6 +324,13 @@ To use the service key instead: `npx wrangler secret put SUPABASE_SERVICE_ROLE_K
 - Hibernation and eviction were not exercised by the tests. The tests check that state is
   persisted in DO storage, not a real eviction.
 
+### Diagnostic files (migration 0034, not live)
+
+Control → Chargers → a charger → Diagnostic file sends `GetDiagnostics`. The charger uploads with HTTPS PUT or POST to
+`/ocpp-files/<identity>/<one-time token>/` on this Worker (no Basic auth; the token is the key: one file, one hour, 5 MB).
+The file stays in the charger's Durable Object for 7 days, or until the next request. Code: `apps/ocpp-worker/src/diagnostics.ts`.
+FTP is not supported: a charger that can only use FTP reports `UploadFailed`, and Control shows it.
+
 ### Notifications (migration 0017, live on the test project since 2026-12-19; delivery off)
 
 The database queues notifications (`public.notifications`); the Worker's 5-minute cron sends them
@@ -336,6 +343,9 @@ when `NOTIFICATION_JOBS=true`. Code: `apps/ocpp-worker/src/notifications.ts`.
 | `EMAIL_PROVIDER` | var | `log` (default: logs domain + subject, sends nothing) or `resend` |
 | `RESEND_API_KEY` | `wrangler secret put RESEND_API_KEY` | from resend.com, restricted to sending |
 | `EMAIL_FROM` | `wrangler secret put EMAIL_FROM` (or var) | e.g. `AChargeX <no-reply@mail.your-domain.ph>`, on a domain verified in Resend (SPF/DKIM DNS records) |
+
+Staff (migration 0034): each person chooses alerts by email under Control → Alerts: critical (default), all or none.
+The same job then also raises an alert when a commissioned charger has been offline for 10 minutes. With the job off there is no such alert.
 
 Activation (each step needs the maintainer): confirm 0017 is applied → deploy with `NOTIFICATION_JOBS=true`,
 `EMAIL_PROVIDER=log` and watch `notification.log` lines in Workers logs → verify a sender domain →

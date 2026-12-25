@@ -73,8 +73,10 @@ export function render(event: string, data: Data, name: string | null): { subjec
       const by = Number.isNaN(until.getTime()) ? 'within 3 days' : `before ${until.toLocaleString('en-PH', { timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short' })}`;
       return { subject: `Claim your ${php(data.amountPhp)} refund`, text: `${hi}\n\nYour ${php(data.amountPhp)} refund is ready. Open AChargeX, go to Wallet and choose where to receive it ${by}. We never ask for your PIN or OTP.${demo}${sign}` };
     }
-    case 'maintenance_alert':
-      return { subject: `${data.severity === 'critical' ? 'Critical' : 'Warning'}: ${station}`, text: `${hi}\n\n${station}${data.charger ? ` (charger ${clean(data.charger, 48)})` : ''}: ${clean(data.message, 200)}\n\nOpen AChargeX Network for details.${sign}` };
+    case 'maintenance_alert': {
+      const where = clean(data.station) || 'AChargeX';
+      return { subject: `${data.severity === 'critical' ? 'Critical' : 'Warning'}: ${where}`, text: `${hi}\n\n${where}${data.charger ? ` (charger ${clean(data.charger, 48)})` : ''}: ${clean(data.message, 200)}\n\n${data.staff === true ? 'Open AChargeX Control, page Alerts. You can choose which alerts you get there.' : 'Open AChargeX Network for details.'}${sign}` };
+    }
     default:
       return null;
   }
@@ -138,6 +140,9 @@ export async function runNotificationJobs(env: Env, provider: EmailProvider | nu
   const report: NotificationReport = { ran: false, sent: 0, failed: 0, errors: [] };
   if (!notificationJobsEnabled(env)) return report;
   report.ran = true;
+  // First, so that a charger that just went silent is in this run's emails.
+  const sweep = await registryRpc(env, 'ocpp_worker_offline_sweep', {});
+  if (!sweep.ok) report.errors.push(`offline_sweep: ${sweep.detail}`);
   const due = await registryRpcList(env, 'ocpp_worker_notifications_due', { p_limit: 20 });
   if (!due.ok) {
     report.errors.push(`notifications_due: ${due.detail}`);

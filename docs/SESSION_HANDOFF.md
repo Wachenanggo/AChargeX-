@@ -10,14 +10,15 @@
   stations on Find, Gold Cable charger setup, and the new logo.
 - The Worker was deployed to the test account and migration 0031 applied to the test project.
 - Working address: `https://migration-cloudflare.achargex.pages.dev`. No signed-in live run yet.
-- AX-GO-007 (station directory) is built on `feat/evcs-directory` and waits for review in PR #24. Nothing of it is live. Its 398 open-data stations are built into the website, so merging alone shows them; reports and Control need migration 0032 and the Worker. The maintainer disconnected Supabase and Cloudflare for now.
-- AX-GO-008 (trip planner, driving view, cost log, saved stations) and AX-GO-009 (monthly station update) are on `feat/charging-costs`, which contains PR #24. AX-GO-008 works as soon as the website is built. AX-GO-009 is off.
+- PRs #24 and #25 were merged (`903e711`): 398 open-data stations, trip planner, driving view, cost log, saved stations. All work on the test site. Not live: station reports and Control's directory (migration 0032 and Worker), and the monthly update (0033, key, `STATION_JOBS`). The maintainer disconnected Supabase and Cloudflare for now.
+- AX-CTL-002 built on `feat/control-tools`: start from Control, diagnostic files, alert emails, roles (migration 0034). Tested locally, not merged, not live. The branch also carries the notes made after PR #25.
 - Exact versions, checks and rollbacks: [live state](deployment/LIVE_STATE_VERIFICATION.md) sections 6 and 7.
 
 ## Next action
 
-0. AX-GO-007: merge, then with approval and reconnected accounts follow "Turn it on" in `docs/EVCS_SYNC_OPERATIONS.md`. The maintainer sends the DOE request letter.
-   Then review the pull request of `feat/charging-costs`. For the monthly update follow "Monthly update" in the same document and watch the first run.
+0. AX-CTL-002: merge its PR when the maintainer says so. With approval and reconnected accounts apply 0032, 0033 and 0034 in order, then deploy the Worker, then open Control as a super administrator and try each tool on a `CF-TEST-*` charger.
+   AX-GO-007 and AX-GO-009: with approval and reconnected accounts follow "Turn it on" in `docs/EVCS_SYNC_OPERATIONS.md`. The maintainer sends the DOE request letter.
+   For the monthly update follow "Monthly update" in the same document and watch the first run.
 1. AX-OCPP-002: the maintainer asks Gold Cable the four questions in `docs/deployment/GOLD_CABLE_CHARGER.md`. The answers decide if the charger can connect.
 2. AX-OPS-002: the maintainer has signed up. Two accounts exist, both drivers. They must say which one becomes admin and approve it.
 3. AX-QA-001: the signed-in live run with that admin, an owner and a driver. It also closes AX-DEP-007.

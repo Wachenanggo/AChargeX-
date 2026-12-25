@@ -45,6 +45,7 @@ describe('runNotificationJobs', () => {
 
   it('claims with the Worker token, sends through the provider, reports each answer', async () => {
     seen.length = 0;
+    sb('POST', '/rest/v1/rpc/ocpp_worker_offline_sweep', { offline: 0, back: 0 }, { body: withToken });
     sb('POST', '/rest/v1/rpc/ocpp_worker_notifications_due', [
       row('n1', 'charging_completed'),
       row('n2', 'welcome', { email: 'not-an-address' }),
@@ -66,6 +67,7 @@ describe('runNotificationJobs', () => {
 
   it('a throwing provider is a retryable failure, not a crash', async () => {
     seen.length = 0;
+    sb('POST', '/rest/v1/rpc/ocpp_worker_offline_sweep', { offline: 0, back: 0 }, { body: withToken });
     sb('POST', '/rest/v1/rpc/ocpp_worker_notifications_due', [row('n5', 'welcome')], { body: withToken });
     sb('POST', '/rest/v1/rpc/ocpp_worker_notification_result', { status: 'queued' }, { body: withToken });
     const boom: EmailProvider = { name: 'boom', send: async () => { throw new TypeError('x'); } };
@@ -75,6 +77,7 @@ describe('runNotificationJobs', () => {
   });
 
   it('reports a database failure without sending', async () => {
+    sb('POST', '/rest/v1/rpc/ocpp_worker_offline_sweep', { offline: 0, back: 0 }, { body: withToken });
     sb('POST', '/rest/v1/rpc/ocpp_worker_notifications_due', { message: 'down' }, { status: 503 });
     const rep = await runNotificationJobs(on, logProvider);
     expect(rep.sent).toBe(0);

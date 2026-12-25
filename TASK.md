@@ -33,9 +33,10 @@ A task without a named owner belongs to the next session, or to the maintainer w
 | AX-PAY-001 | Real payment gateway | P0 | PAYMENT | BLOCKED | Maintainer: choose provider, merchant account, credentials |
 | AX-OCPP-005 | Prepare for Gold Cable chargers | P2 | OCPP | DONE | Merged in PR #21, `12b9b5d`; on the test systems since 2026-12-24. Real test: AX-OCPP-002 |
 | AX-GO-005 | Open-data stations on the Find map and list | P2 | UI | DONE | Merged in PR #20, `84352be`; on the test site since 2026-12-24 |
-| AX-GO-007 | Directory of stations not on AChargeX: import, map, reports, Control | P1 | DATA | IN_REVIEW | Maintainer: merge, then approve migration 0032 and the Worker deploy |
-| AX-GO-008 | Trip planner, driving view, charging cost log, saved stations | P2 | UI | IN_REVIEW | Maintainer: merge after PR #24 |
-| AX-GO-009 | Monthly station update inside the app | P2 | DATA | IN_REVIEW | Maintainer: merge, then approve migration 0033, the key and the Worker deploy |
+| AX-GO-007 | Directory of stations not on AChargeX: import, map, reports, Control | P1 | DATA | IN_REVIEW | Merged in PR #24, `50bee0e`. Maintainer: reconnect the accounts, approve migration 0032 and the Worker deploy |
+| AX-GO-008 | Trip planner, driving view, charging cost log, saved stations | P2 | UI | DONE | Merged in PR #25, `903e711`; on the test site since 2026-12-25 |
+| AX-GO-009 | Monthly station update inside the app | P2 | DATA | IN_REVIEW | Merged in PR #25, `903e711`. Maintainer: approve migration 0033, the key and the Worker deploy |
+| AX-CTL-002 | Control tools: start a charge, diagnostic file, alert emails, roles | P1 | SECURITY | IN_REVIEW | Maintainer: merge the PR, then approve migration 0034 and the Worker deploy |
 | AX-GO-003 | DOE external station layer | P2 | DATA | BLOCKED | DOE data file and written reuse permission |
 | AX-OPS-005 | Turn on email notifications | P2 | DEPLOY | BLOCKED | Sender domain, provider key, approval |
 | AX-GO-006 | New AChargeX logo and app icon | P2 | UI | DONE | Merged in PR #22, `7eb6701`; on the test site since 2026-12-24 |
@@ -93,7 +94,7 @@ These get the full template record when the blocker is removed.
 
 ### AX-GO-008 — Trip planner, driving view, charging cost log, saved stations
 
-- **Status:** IN_REVIEW
+- **Status:** DONE
 - **Module:** Go
 - **Priority:** P2
 - **Risk:** UI
@@ -107,13 +108,31 @@ These get the full template record when the blocker is removed.
   - [x] Every battery, time and cost figure from the app is called an estimate
   - [x] DEMO sessions are not counted as spending; the timer says it does not control a charger
   - [x] A place is sent to the route server only after Plan trip, and the page and privacy notice say so
-  - [ ] A drive with a real phone
+  - [ ] A drive with a real phone (follow-up, by the maintainer)
 - **Test cases:** `charging-log.test.ts`, `trip.test.ts`, browser E2E, accessibility and screenshot scripts
 - **Security impact:** no new API, role or secret. Start, stops and destination go to a third party without name or account
 - **Database migration impact:** None
 - **Deployment impact:** website only
 - **Rollback:** revert the pull request; data in browsers is ignored
-- **Evidence:** pull request checks. A Manila to Baguio route from the real server was planned and followed with a simulated position on 2026-12-25
+- **Evidence:** pull request checks. A Manila to Baguio route from the real server was planned and followed with a simulated position on 2026-12-25. After the merge the same trip was planned on the test site
+
+### AX-CTL-002 — Control tools: start a charge, diagnostic file, alert emails, roles
+
+- **Status:** IN_REVIEW · **Module:** Control, Worker, database · **Priority:** P1 · **Risk:** SECURITY, OCPP, DATA · **Owner:** Claude session
+- **Business requirement:** staff run chargers and staff access from the screen, without SQL and without visiting the site.
+- **User story:** as an operator I start a waiting charge when a driver's card does not work; as an administrator I test a charger, read its log and hear about faults; as a super administrator I give and take staff roles.
+- **Dependencies:** AX-OPS-005 for real emails (sending domain, provider key, `NOTIFICATION_JOBS`). AX-OPS-002 for the first administrator. Migrations 0032 and 0033 come first.
+- **Technical design:** migration `0034_cf_control_tools.sql`; `apps/ocpp-worker/src/diagnostics.ts` (one-time upload address, file kept by the charger's Durable Object); new calls in `operator-api.ts`; `ChargerDetail.tsx` and `Ops.tsx` in Control.
+  A start is settled by the session, not by the charger's first answer. A driver's charge can be started only when it already has its payment hold and waits for the card.
+  A test charge is DEMO, in the administrator's own name, ₱1 to ₱200, and only where DEMO charges are allowed on real chargers or on `CF-TEST-*`.
+- **Acceptance criteria:** no charge without a hold; pending until the charger starts; roles only by a super administrator, never their own, with a reason in the audit log; the upload address works once, for an hour, and appears in no log; the screen says when emails are not sent; no overflow from 320 to 1440 px.
+- **Test cases:** `supabase/tests/control_tools_test.sql`, `apps/ocpp-worker/test/registry/control-tools.test.ts`, section 13 of `scripts/e2e/control-integration.mjs`, the Control part of `scripts/e2e/web-cloudflare-mode.ts`.
+- **Security impact:** a new public upload route. It answers 404 unless the 128-bit token matches a request of the last hour, checked before the body is read; 5 MB limit; one file. Files are not scanned for viruses and are only downloaded, never shown. Role changes and downloads are audited. Independent review is still missing.
+- **Database migration impact:** 0034, after 0033. Not applied anywhere.
+- **Deployment impact:** migrations 0032 to 0034, then the Worker. Until then the new parts of Control show an error on the test site; the rest is unchanged.
+- **Rollback:** deploy the previous Worker, revert the PR, then the SQL steps in the header of 0034.
+- **Evidence:** 2026-12-25, local only: SQL 888, RLS 13, Worker 98 + 151 + 10, unit 145, real Worker with real database 174, browser 376; 0 failed.
+- **Limits:** no real charger has sent a file. Chargers that send files only by FTP cannot do it here; Control then says that it failed. No phone push. The charger-offline alert needs `NOTIFICATION_JOBS`.
 
 ### AX-GO-009 — Monthly station update inside the app
 

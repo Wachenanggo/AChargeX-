@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, RotateCcw, Unlock, Settings2, Square, Download, ArrowDownLeft, ArrowUpRight, Loader2 } from 'lucide-react';
+import { ArrowLeft, RotateCcw, Unlock, Settings2, Square, Download, Play, FileText, ArrowDownLeft, ArrowUpRight, Loader2 } from 'lucide-react';
 import { can, CONNECTOR_LABEL, type Charger, type Connector, type ChargingSession, type OcppLogEntry, type CommandResult } from '@achargex/shared';
 import { useApi } from '../../lib/hooks';
 import { useLive, useRefreshOn } from '../../lib/live';
-import { api } from '../../lib/api';
+import { api, apiFile } from '../../lib/api';
 import { CONTROL_API_ON_WORKER } from '../../lib/config';
 import { useAuth } from '../../auth/AuthProvider';
 import { ConfirmDialog, Notice, Sheet, Input, TableScroll } from '../../ui';
@@ -20,7 +20,16 @@ interface Detail {
   /** Absent when the charger's connection object could not be reached. On the Worker: the last messages, read with the page. */
   log?: OcppLogEntry[];
   commands: CommandResult[];
+  /** The last diagnostic file asked for (migration 0034, Worker only). */
+  diagnostics?: { state: 'asked' | 'uploading' | 'uploaded' | 'failed' | 'received'; requestedAt: string; fileName?: string; size?: number; receivedAt?: string };
 }
+
+const DIAG_TEXT = {
+  asked: 'Asked. Waiting for the charger to send the file.',
+  uploading: 'The charger is sending the file.',
+  uploaded: 'The charger says it sent the file, but nothing arrived here.',
+  failed: 'The charger could not send a file. Some chargers can only use FTP, which is not supported.',
+} as const;
 
 type Pending = { command: string; params?: Record<string, unknown>; title: string; body: string; danger?: boolean } | null;
 
@@ -33,6 +42,8 @@ export default function ChargerDetail() {
   const [cfgKey, setCfgKey] = useState('HeartbeatInterval');
   const [cfgVal, setCfgVal] = useState('60');
   const [err, setErr] = useState<string>();
+  const [test, setTest] = useState<{ connectorId: number; limit: string }>();
+  const [days, setDays] = useState('1');
   const [busy, setBusy] = useState(false);
 
   useRefreshOn(['chargers', 'connectors', 'charging_sessions'], q.reload, (e) => !e.stationId || e.stationId === q.data?.station.id);
@@ -73,6 +84,16 @@ export default function ChargerDetail() {
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingIds, pollTick]);
+
+  // A diagnostic file can take minutes: look again every 10 s, for 15 minutes at most.
+  const diag = q.data?.diagnostics;
+  const waiting = diag && diag.state !== 'received' && diag.state !== 'failed' && Date.now() - Date.parse(diag.requestedAt) < 15 * 60_000;
+  useEffect(() => {
+    if (!waiting) return;
+    const t = setInterval(q.reload, 10_000);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [waiting]);
 
   const d = q.data;
   if (!d) return q.error ? <Notice dark tone="error">{q.error.message}</Notice> : <p className="text-ctl-sub">Loading…</p>;
@@ -135,13 +156,18 @@ export default function ChargerDetail() {
                 <li key={k.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
                   <Dot status={k.status} online={online} />
                   <span className="num w-8 text-[13px] text-ctl-sub">#{k.ocppConnectorId}</span>
-                  <span className="min-w-0 flex-1 text-[13px]">
+                  <span className="min-w-[180px] flex-1 text-[13px]">
                     <span className="font-semibold text-white">{online ? k.status : 'Offline'}</span>
                     <span className="text-ctl-sub">
                       {' '}
                       · {CONNECTOR_LABEL[k.type]} {k.current} {k.powerKw} kW · {timeAgo(k.statusUpdatedAt)}
                     </span>
                   </span>
+                  {CONTROL_API_ON_WORKER && canReset && (
+                    <CtlButton disabled={!online || busy || !['Available', 'Preparing'].includes(k.status)} onClick={() => setTest({ connectorId: k.ocppConnectorId, limit: '50' })}>
+                      <Play className="h-3.5 w-3.5" /> Test charge
+                    </CtlButton>
+                  )}
                   {canReset && (
                     <CtlButton disabled={!online} onClick={() => setConfirm({ command: 'unlock', params: { connectorId: k.ocppConnectorId }, title: `Unlock connector #${k.ocppConnectorId}?`, body: 'Releases the cable lock. Use only when a driver cannot unplug and no session is active on this connector.', danger: true })}>
                       <Unlock className="h-3.5 w-3.5" /> Unlock
@@ -198,7 +224,7 @@ export default function ChargerDetail() {
                     {c.status === 'pending' && <Loader2 className="h-3 w-3 animate-spin" />} {c.status}
                   </CtlBadge>
                   <span className="text-ctl-sub">{timeAgo(c.issuedAt)}</span>
-                  {c.status === 'pending' && <span className="text-ctl-sub">· {c.command === 'stopSession' ? 'awaiting the charger to end the session' : 'awaiting charger CALLRESULT'}</span>}
+                  {c.status === 'pending' && <span className="text-ctl-sub">· {c.command === 'stopSession' ? 'awaiting the charger to end the session' : c.command === 'startSession' || c.command === 'testCharge' ? 'waiting for the charger to start charging' : 'awaiting charger CALLRESULT'}</span>}
                   {c.status === 'Accepted' && (c.detail as { charger?: string } | null)?.charger === 'Scheduled' && <span className="text-ctl-sub">· scheduled: applies after the running session</span>}
                   {c.status !== 'pending' && c.status !== 'Accepted' && detailMessage(c.detail) && <span className="text-ctl-sub">· {detailMessage(c.detail)}</span>}
                 </li>
@@ -206,6 +232,44 @@ export default function ChargerDetail() {
               {d.commands.length === 0 && <li className="text-[12px] text-ctl-sub">No commands sent yet.</li>}
             </ul>
           </Panel>
+
+          {CONTROL_API_ON_WORKER && canCfg && (
+            <Panel title="Diagnostic file">
+              <p className="text-[12px] text-ctl-sub">The charger's own log, for the manufacturer or for finding a fault. It is kept for 7 days and replaced by the next one.</p>
+              <div className="mt-3 flex flex-wrap items-end gap-3">
+                <label className="flex flex-col gap-1 text-[12px]">
+                  <span className="text-ctl-sub">Period</span>
+                  <select value={days} onChange={(e) => setDays(e.target.value)} className="min-h-[36px] rounded-[10px] border border-ctl-line bg-ctl-bg px-3 text-white">
+                    <option value="1">Last day</option>
+                    <option value="3">Last 3 days</option>
+                    <option value="7">Last 7 days</option>
+                  </select>
+                </label>
+                <CtlButton disabled={!online || busy} onClick={async () => { await run('diagnostics', { days: Number(days) }); q.reload(); }}>
+                  <FileText className="h-3.5 w-3.5" /> Ask for the file
+                </CtlButton>
+                {diag?.state === 'received' && (
+                  <CtlButton tone="primary" disabled={busy} onClick={async () => {
+                    setErr(undefined);
+                    try {
+                      await apiFile(`/api/control/chargers/${encodeURIComponent(identity)}/diagnostics`, diag.fileName ?? 'diagnostics.bin');
+                    } catch (e) {
+                      setErr((e as Error).message);
+                    }
+                  }}>
+                    <Download className="h-3.5 w-3.5" /> Download
+                  </CtlButton>
+                )}
+              </div>
+              {diag && (
+                <p role="status" className={cx('mt-3 break-words text-[12px]', diag.state === 'failed' ? 'text-ax-deal' : 'text-ctl-sub')}>
+                  {diag.state === 'received'
+                    ? <><span className="num text-white">{diag.fileName ?? 'diagnostics.bin'}</span> · {Math.max(1, Math.round((diag.size ?? 0) / 1024)).toLocaleString('en-PH')} KB · arrived {timeAgo(diag.receivedAt)}. It comes from the charger and is not checked for viruses.</>
+                    : `${DIAG_TEXT[diag.state]} Asked ${timeAgo(diag.requestedAt)}.`}
+                </p>
+              )}
+            </Panel>
+          )}
 
           {lastConfig && (
             <Panel title="Configuration (from charger)" pad={false}>
@@ -247,6 +311,11 @@ export default function ChargerDetail() {
                       </td>
                       <td className={cx(td, 'num text-right')}>{formatPhp(s.costPhp)}</td>
                       <td className={cx(td, 'text-right')}>
+                        {CONTROL_API_ON_WORKER && s.state === 'starting' && s.startMode === 'card' && canCmd && (
+                          <CtlButton disabled={!online || busy} onClick={() => setConfirm({ command: 'startSession', params: { sessionId: s.id }, title: 'Start this charge for the driver?', body: `The driver has paid the hold and the charger waits for their card. Start it only when the driver asks for it and the cable is plugged in. They pay for the energy used, up to ${formatPhp(s.limitPhp)}. If the charger refuses, the charge ends and nothing is paid.` })}>
+                            <Play className="h-3 w-3" /> Start
+                          </CtlButton>
+                        )}
                         {s.state === 'charging' && canCmd && (
                           <CtlButton tone="danger" onClick={() => setConfirm({ command: 'stopSession', params: { sessionId: s.id }, title: 'Remote stop this session?', body: 'Sends a remote stop to the charger. The driver is billed for energy delivered so far.', danger: true })}>
                             <Square className="h-3 w-3" /> Stop
@@ -290,6 +359,29 @@ export default function ChargerDetail() {
       </div>
 
       <ConfirmDialog dark open={!!confirm} title={confirm?.title ?? ''} body={confirm?.body ?? ''} confirmLabel="Send to charger" danger={confirm?.danger} busy={busy} onCancel={() => setConfirm(null)} onConfirm={() => confirm && run(confirm.command, confirm.params)} />
+      <Sheet dark open={!!test} onClose={() => setTest(undefined)} title={`Test charge on connector #${test?.connectorId ?? ''}`}>
+        <div className="flex flex-col gap-3">
+          <p className="text-[13px] text-ctl-sub">
+            Starts a DEMO charge in your own name to check the charger. <strong className="text-white">Real power flows and nobody pays.</strong> Plug in a car first. It stops at the limit, or when you press Stop under Sessions.
+          </p>
+          <div className="text-ax-navy">
+            <Input label="Stop at (PHP, 1 to 200)" inputMode="decimal" value={test?.limit ?? ''} onChange={(e) => setTest((t) => t && { ...t, limit: e.target.value })} className="[&_label]:text-ctl-text" />
+          </div>
+          <CtlButton
+            tone="primary"
+            className="h-11"
+            disabled={busy || !(Number(test?.limit) >= 1 && Number(test?.limit) <= 200)}
+            onClick={async () => {
+              const t = test!;
+              setTest(undefined);
+              await run('testCharge', { connectorId: t.connectorId, limitPhp: Number(t.limit) });
+              q.reload();
+            }}
+          >
+            Start test charge
+          </CtlButton>
+        </div>
+      </Sheet>
       <Sheet dark open={cfgOpen} onClose={() => setCfgOpen(false)} title="Change configuration">
         <div className="flex flex-col gap-3">
           <p className="text-[13px] text-ctl-sub">Sent as ChangeConfiguration (1.6) or SetVariables (2.0.1). The charger decides whether to accept.</p>

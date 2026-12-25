@@ -9,6 +9,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { CALL, CALLRESULT, OcppError, encodeError, encodeResult, parseFrame } from '@achargex/shared';
 import { FRAME_LOG_SIZE, type LoggedFrame, maskFrame } from './frame-log';
+import { CHUNK_BYTES, type DiagnosticsInfo, type DiagnosticsRecord, FILE_RETENTION_MS, UPLOAD_WINDOW_MS, safeFileName, tokenHash } from './diagnostics';
 import { type Env, heartbeatInterval } from './env';
 import { type ChargerState, handleCall16 } from './ocpp16';
 import { type RegistryKind, type ReservationEventKind, registryCall, registryCommandResult, registryReservationEvent, registryStartFailed, registryWritable } from './registry';
@@ -116,6 +117,8 @@ interface Attachment {
 const STATE_KEY = 'state';
 const LOG_KEY = 'log';
 const AUTH_KEY = 'auth';
+const DIAG_KEY = 'diag';
+const DIAG_CHUNK = 'diagf:';
 
 /**
  * Failed-login throttle, per charger identity. After AUTH_MAX_FAILURES failed
@@ -421,7 +424,14 @@ export class ChargerDO extends DurableObject<Env> {
     if (existing) return existing;
 
     let call: { action: string; payload: Record<string, unknown> };
+    let upload: DiagnosticsRecord | null = null;
     try {
+      if (command === 'diagnostics') {
+        const token = crypto.randomUUID().replace(/-/g, '');
+        const identity = (await this.ctx.storage.get<ChargerState>(STATE_KEY))?.identity ?? '';
+        upload = { state: 'asked', requestedAt: new Date().toISOString(), expiresAt: Date.now() + UPLOAD_WINDOW_MS, tokenHash: await tokenHash(token) };
+        params = { ...params, location: `${String(params.origin)}/ocpp-files/${encodeURIComponent(identity)}/${token}/` };
+      }
       call = buildCall16(command, params ?? {});
     } catch (e) {
       return { error: (e as Error).message };
@@ -438,7 +448,8 @@ export class ChargerDO extends DurableObject<Env> {
     }
 
     const pending: PendingCall = { action: 'Command', commandId, command, sentAt: now, expiresAt: now + CALL_TIMEOUT_MS };
-    await this.ctx.storage.put({ [CMD_PREFIX + commandId]: record, [CALL_PREFIX + commandId]: pending });
+    if (upload) await this.dropDiagnostics(); // one file per charger: a new request replaces the old one
+    await this.ctx.storage.put({ [CMD_PREFIX + commandId]: record, [CALL_PREFIX + commandId]: pending, ...(upload ? { [DIAG_KEY]: upload } : {}) });
     await this.ensureAlarm(pending.expiresAt);
     try {
       this.transmit(ws, JSON.stringify([CALL, commandId, call.action, call.payload]));
@@ -447,6 +458,62 @@ export class ChargerDO extends DurableObject<Env> {
       return this.finishCommand(commandId, 'offline', { message: 'Charger connection lost before sending' });
     }
     return record;
+  }
+
+  private async dropDiagnostics(): Promise<void> {
+    const keys = [...(await this.ctx.storage.list({ prefix: DIAG_CHUNK })).keys()];
+    if (keys.length) await this.ctx.storage.delete(keys);
+    await this.ctx.storage.delete(DIAG_KEY);
+  }
+
+  private async uploadRecord(token: string): Promise<DiagnosticsRecord | null> {
+    const d = await this.ctx.storage.get<DiagnosticsRecord>(DIAG_KEY);
+    return d?.tokenHash && d.expiresAt > Date.now() && d.tokenHash === (await tokenHash(token)) ? d : null;
+  }
+
+  /** Whether this one-time address still waits for its file. */
+  async uploadOpen(token: string): Promise<boolean> {
+    return (await this.uploadRecord(token)) !== null;
+  }
+
+  /** Keeps the file and closes the address. False when the address was used meanwhile. */
+  async saveDiagnostics(token: string, bytes: Uint8Array, fileName?: string): Promise<boolean> {
+    const d = await this.uploadRecord(token);
+    if (!d) return false;
+    const now = Date.now();
+    const chunks = Math.ceil(bytes.byteLength / CHUNK_BYTES);
+    for (let i = 0; i < chunks; i++) {
+      void this.ctx.storage.put(`${DIAG_CHUNK}${String(i).padStart(4, '0')}`, bytes.slice(i * CHUNK_BYTES, (i + 1) * CHUNK_BYTES));
+    }
+    await this.ctx.storage.put<DiagnosticsRecord>(DIAG_KEY, {
+      state: 'received', requestedAt: d.requestedAt, expiresAt: now + FILE_RETENTION_MS, fileName: d.fileName ?? fileName, size: bytes.byteLength, receivedAt: new Date(now).toISOString(), chunks,
+    });
+    await this.ensureAlarm(now + FILE_RETENTION_MS);
+    return true;
+  }
+
+  async diagnosticsInfo(): Promise<DiagnosticsInfo | null> {
+    const d = await this.ctx.storage.get<DiagnosticsRecord>(DIAG_KEY);
+    return d ? { state: d.state, requestedAt: d.requestedAt, fileName: d.fileName, size: d.size, receivedAt: d.receivedAt } : null;
+  }
+
+  async readDiagnostics(): Promise<{ fileName: string; bytes: Uint8Array } | null> {
+    const d = await this.ctx.storage.get<DiagnosticsRecord>(DIAG_KEY);
+    if (d?.state !== 'received') return null;
+    const bytes = new Uint8Array(d.size ?? 0);
+    let at = 0;
+    for (const part of (await this.ctx.storage.list<Uint8Array>({ prefix: DIAG_CHUNK })).values()) {
+      bytes.set(part, at);
+      at += part.byteLength;
+    }
+    return at === bytes.byteLength ? { fileName: d.fileName ?? 'diagnostics.bin', bytes } : null;
+  }
+
+  /** What the charger says about the file. Our own copy, once it is here, has the last word. */
+  private async diagnosticsUpdate(change: Partial<DiagnosticsRecord>): Promise<void> {
+    const d = await this.ctx.storage.get<DiagnosticsRecord>(DIAG_KEY);
+    if (!d) return;
+    await this.ctx.storage.put<DiagnosticsRecord>(DIAG_KEY, { ...d, ...(d.state === 'received' ? { fileName: change.fileName ?? d.fileName } : change) });
   }
 
   /** The durable record of an operator command, if this charger has it. */
@@ -644,6 +711,9 @@ export class ChargerDO extends DurableObject<Env> {
       if (pending.action === 'Command') {
         if (frame.type === CALLRESULT) {
           const r = resultStatus16(pending.command, frame.payload as Record<string, unknown>);
+          if (pending.command === 'diagnostics') {
+            await this.diagnosticsUpdate(r.status === 'Accepted' ? { fileName: safeFileName((r.detail as { fileName: string }).fileName) } : { state: 'failed' });
+          }
           await this.finishCommand(pending.commandId, r.status, r.detail);
         } else {
           await this.finishCommand(pending.commandId, 'error', { code: frame.code, message: frame.description.slice(0, 200) });
@@ -698,6 +768,10 @@ export class ChargerDO extends DurableObject<Env> {
         await this.ctx.storage.put<ChargerState>(STATE_KEY, { ...state, lastMessageAt: at });
         const out = await handleTx16(frame.action, frame.payload, (kind, data) => this.registryOrThrow(att.identity, kind, data));
         this.transmit(ws, encodeResult(frame.id, out.result));
+        if (frame.action === 'DiagnosticsStatusNotification') {
+          const state = ({ Uploading: 'uploading', Uploaded: 'uploaded', UploadFailed: 'failed' } as const)[String((frame.payload as { status?: unknown }).status) as 'Uploaded'];
+          if (state) await this.diagnosticsUpdate({ state });
+        }
         if (out.remoteStopTransactionId !== undefined) await this.sendRemoteStop(ws, out.remoteStopTransactionId);
         return;
       }
@@ -765,6 +839,12 @@ export class ChargerDO extends DurableObject<Env> {
       } else {
         next = Math.min(next, r.expiresAt);
       }
+    }
+
+    const diag = await this.ctx.storage.get<DiagnosticsRecord>(DIAG_KEY);
+    if (diag?.state === 'received') {
+      if (diag.expiresAt <= now) await this.dropDiagnostics();
+      else next = Math.min(next, diag.expiresAt);
     }
 
     if (state?.connected) {
