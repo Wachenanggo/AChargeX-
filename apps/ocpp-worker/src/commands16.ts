@@ -10,7 +10,7 @@
  */
 import { OcppError, type CommandStatus } from '@achargex/shared';
 
-export const OPERATOR_COMMANDS = ['reset', 'unlock', 'getConfig', 'setConfig', 'availability'] as const;
+export const OPERATOR_COMMANDS = ['reset', 'unlock', 'getConfig', 'setConfig', 'availability', 'diagnostics'] as const;
 export type OperatorCommand = (typeof OPERATOR_COMMANDS)[number];
 
 export interface CommandRecord {
@@ -64,6 +64,13 @@ export function buildCall16(command: OperatorCommand, params: Record<string, unk
       if (type !== 'Operative' && type !== 'Inoperative') throw new OcppError('PropertyConstraintViolation', 'type must be Operative or Inoperative');
       return { action: 'ChangeAvailability', payload: { connectorId, type } };
     }
+    case 'diagnostics': {
+      // `location` is made by the charger's Durable Object, never by the browser.
+      const { location, days } = params;
+      if (typeof location !== 'string' || !location) throw new OcppError('PropertyConstraintViolation', 'location is required');
+      const now = Date.now();
+      return { action: 'GetDiagnostics', payload: { location, retries: 1, startTime: new Date(now - (typeof days === 'number' ? days : 1) * 86_400_000).toISOString(), stopTime: new Date(now).toISOString() } };
+    }
   }
 }
 
@@ -79,6 +86,11 @@ export function resultStatus16(command: OperatorCommand, payload: Record<string,
     });
     const unknownKey = Array.isArray(payload.unknownKey) ? payload.unknownKey.filter((k) => typeof k === 'string').slice(0, 50) : [];
     return { status: 'Accepted', detail: { configurationKey: keys, unknownKey, truncated: list.length > MAX_CONFIG_KEYS } };
+  }
+  if (command === 'diagnostics') {
+    // OCPP 1.6 §5.7: no fileName means that the charger has nothing to send.
+    const fileName = typeof payload.fileName === 'string' && payload.fileName ? payload.fileName.slice(0, 255) : null;
+    return fileName ? { status: 'Accepted', detail: { fileName } } : { status: 'Rejected', detail: { message: 'The charger has no diagnostic file' } };
   }
   const s = typeof payload.status === 'string' ? payload.status : '';
   // ChangeAvailability "Scheduled": the charger accepted and applies it after the running transaction.

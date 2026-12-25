@@ -20,6 +20,7 @@ import { registryUnregistered } from './registry';
 import { runTestSession, testConsoleEnabled, testConsolePage } from './test-console';
 import { simBridge } from './sim-bridge';
 import { simPage } from './sim-page';
+import { isUploadPath, receiveUpload } from './diagnostics';
 import { customerApi, customerApiEnabled } from './customer-api';
 import { handleTrigger, isTriggerPath } from './test-triggers';
 import { paymentWebhook, webhookGateway } from './payments/webhook';
@@ -112,6 +113,11 @@ async function handle(request: Request, env: Env): Promise<Response> {
     if (url.pathname === '/test' && request.method === 'GET') return testConsolePage();
     if (url.pathname === '/test/run' && request.method === 'POST') return runTestSession(request, env, handle);
     return text(405, 'Method Not Allowed');
+  }
+
+  if (isUploadPath(url.pathname)) {
+    if (url.protocol !== 'https:' && !cfg.devMode) return text(400, 'HTTPS required');
+    return receiveUpload(request, env, url.pathname, IDENTITY_RE);
   }
 
   // Some chargers add their ID to a URL that already has it, so /ocpp/<ID>/<ID> is the same charger.

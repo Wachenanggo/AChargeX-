@@ -136,8 +136,8 @@ async function cfRoute(route: Route) {
   if (p === '/api/stations' && method === 'GET' && url.searchParams.get('scope') !== 'mine') return send(200, [testStation, offlineStation]);
   if (p === '/api/directory' && method === 'GET') return send(200, { sources: [{ id: 'openchargemap', name: 'Open Charge Map', attribution: 'Open Charge Map contributors (CC BY 4.0)', url: 'https://creativecommons.org/licenses/by/4.0/', imported: false }, { id: 'osm', name: 'OpenStreetMap', attribution: '© OpenStreetMap contributors', url: 'https://www.openstreetmap.org/copyright', imported: false }, { id: 'overture', name: 'Overture Maps', attribution: 'Overture Maps Foundation', url: 'https://docs.overturemaps.org/attribution/', imported: false }], stations: [dirStation] });
   if (/^\/api\/stations\/[^/]+$/.test(p) && method === 'GET') return send(200, [testStation, offlineStation, ...ownerStations()].find((s) => p.endsWith(s.id)) ?? null);
-  if (auth === `Bearer ${OWNER_JWT}`) return ownerRoute(p, method, url, body, send);
-  if (auth === `Bearer ${ADMIN_JWT}`) return controlRoute(p, method, url, body, send);
+  if (auth === `Bearer ${OWNER_JWT}`) return ownerRoute(p, method, url, body, send, () => route.fulfill({ status: 200, contentType: 'application/octet-stream', headers: { 'access-control-allow-origin': '*' }, body: 'charger log' }));
+  if (auth === `Bearer ${ADMIN_JWT}`) return controlRoute(p, method, url, body, send, () => route.fulfill({ status: 200, contentType: 'application/octet-stream', headers: { 'access-control-allow-origin': '*' }, body: 'charger log' }));
   if (auth !== `Bearer ${JWT}`) return send(401, { error: 'Sign in to continue.', code: 'unauthenticated' });
   if (p === '/api/directory/reports' && method === 'POST') {
     dirCalls.push({ path: p, body });
@@ -281,8 +281,17 @@ function ownerRoute(p: string, method: string, url: URL, body: any, send: (s: nu
 const CTL_ID = 'AX-E2ECTL01';
 let ctlCommand: any = null;
 let ctlPolls = 0;
+let ctlDiag: any;
+let alertLevel = 'critical';
+const ctlCommands: any[] = [];
+const roleBodies: any[] = [];
+const people: any[] = [
+  { id: ADMIN, email: 'root@example.test', name: 'Root', role: 'super_admin', you: true, confirmed: true },
+  { id: '77777777-0000-4000-8000-000000000001', email: 'operator@example.test', name: null, role: 'operator', you: false, confirmed: true },
+  { id: '77777777-0000-4000-8000-000000000002', email: 'new.colleague.with.a.long.address@example.test', name: 'New Colleague', role: 'driver', you: false, confirmed: true },
+];
 const ctlCharger = { id: 'chg-ctl', stationId: 'stn-e2e-live', ocppIdentity: CTL_ID, vendor: 'E2E', model: 'Scripted-1', ocppVersion: '1.6', isSimulated: false, connected: true, commissioned: true };
-function controlRoute(p: string, method: string, url: URL, body: any, send: (s: number, d: unknown) => Promise<void>) {
+function controlRoute(p: string, method: string, url: URL, body: any, send: (s: number, d: unknown) => Promise<void>, file: () => Promise<void>) {
   if (p === '/api/control/directory' && method === 'GET') return send(200, { sources: dirSources, counts: { total: 2, published: 2, withCoordinates: 2, verified: 1, duplicates: 1, pendingReports: 1 }, flags: { missing_operator: 1, missing_address: 1, missing_connectors: 1 }, reports: dirReports,
     logs: [{ id: 'l1', at: '2026-12-20T00:00:00Z', source: 'osm', origin: 'osm.csv', ...dirImport, errors: dirImport.errors }] });
   if (p === '/api/control/directory/stations' && method === 'GET') {
@@ -340,7 +349,8 @@ function controlRoute(p: string, method: string, url: URL, body: any, send: (s: 
       live: { connected: true, version: '1.6', since: now, bootedThisConnection: true },
       station: { id: 'stn-e2e-live', name: 'Owner live station', city: 'Davao City', listingStatus: 'approved' },
       connectors: [{ id: 'con-ctl-1', chargerId: 'chg-ctl', ocppConnectorId: 1, type: 'Type2', current: 'AC', powerKw: 22, status: 'Available', statusUpdatedAt: now }],
-      sessions: [],
+      sessions: [{ id: 'aaaaaaaa-0000-4000-8000-000000000034', userId: USER, stationId: 'stn-e2e-live', connectorId: 'con-ctl-1', chargerIdentity: CTL_ID, state: 'starting', startMode: 'card', limitPhp: 300, pricePerKwh: 20, energyWh: 0, powerW: 0, costPhp: 0, isSimulated: false, createdAt: now }],
+      diagnostics: ctlDiag,
       commands: ctlCommand ? [ctlCommand] : [],
       log: [
         { id: 'l1', at: now, chargerIdentity: CTL_ID, direction: 'in', frame: '[2,"b1","BootNotification",{"chargePointVendor":"V","chargePointModel":"M"}]' },
@@ -348,8 +358,26 @@ function controlRoute(p: string, method: string, url: URL, body: any, send: (s: 
       ],
     });
   }
+  if (p === `/api/control/chargers/${CTL_ID}/diagnostics`) return file();
+  if (p === '/api/control/alert-email') {
+    if (method === 'POST') alertLevel = body.level;
+    return send(200, { level: alertLevel, emailOff: false, sending: false });
+  }
+  if (p === '/api/control/users') {
+    const q = url.searchParams.get('q') ?? '';
+    return send(200, people.filter((x) => (q ? x.email.includes(q) : x.role !== 'driver')));
+  }
+  if (/^\/api\/control\/users\/[^/]+\/role$/.test(p)) {
+    roleBodies.push(body);
+    const who = people.find((x) => p.includes(x.id))!;
+    who.role = body.role;
+    return send(200, { id: who.id, role: who.role });
+  }
   if (p === `/api/control/chargers/${CTL_ID}/commands` && method === 'POST') {
-    ctlCommand = { id: '0c0c0c0c-0000-4000-8000-000000000001', chargerIdentity: CTL_ID, command: body.command, status: 'pending', issuedAt: new Date().toISOString() };
+    ctlCommands.push(body);
+    if (body.command === 'diagnostics') ctlDiag = { state: 'received', requestedAt: now, receivedAt: now, fileName: 'charger-log-with-a-rather-long-name-2026-12-25.tar.gz', size: 250_000 };
+    ctlPolls = 0;
+    ctlCommand = { id: `0c0c0c0c-0000-4000-8000-00000000000${ctlCommands.length}`, chargerIdentity: CTL_ID, command: body.command, status: 'pending', issuedAt: new Date().toISOString() };
     return send(200, ctlCommand);
   }
   if (p === `/api/control/commands/${ctlCommand?.id}` && method === 'GET') {
@@ -390,7 +418,7 @@ async function scriptRealtime(page: Page) {
   });
 }
 
-async function setup(page: Page, as: 'driver' | 'owner' | 'admin' = 'driver') {
+async function setup(page: Page, as: 'driver' | 'owner' | 'admin' | 'super_admin' = 'driver') {
   await scriptRealtime(page);
   await page.route(`${CF}/**`, cfRoute);
   await page.route(`${NODE}/**`, (r) => {
@@ -404,7 +432,7 @@ async function setup(page: Page, as: 'driver' | 'owner' | 'admin' = 'driver') {
       access_token: jwt, token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: 'r',
       user: { id: user, aud: 'authenticated', role: 'authenticated', email: `${role}@example.test`, app_metadata: { role }, user_metadata: { full_name: `Test ${role}` } },
     }));
-  }, as === 'owner' ? [OWNER_JWT, OWNER, 'owner'] : as === 'admin' ? [ADMIN_JWT, ADMIN, 'admin'] : [JWT, USER, 'driver']);
+  }, as === 'owner' ? [OWNER_JWT, OWNER, 'owner'] : as === 'admin' || as === 'super_admin' ? [ADMIN_JWT, ADMIN, as] : [JWT, USER, 'driver']);
 }
 
 /** Sign-up for a known address, an unconfirmed sign-in, a reset link and a password change, against a fake Supabase Auth. */
@@ -1012,6 +1040,42 @@ async function authPhase(ctx: Awaited<ReturnType<Awaited<ReturnType<typeof chrom
   await shot(cp, `control-reset-accepted-1440`);
   check(realtime.get(cp)?.token === ADMIN_JWT, 'console Realtime channel joined with the admin token');
 
+  // Start from Control, diagnostic file, alert emails (migration 0034)
+  await cp.getByRole('button', { name: 'Start', exact: true }).click();
+  check(await cp.getByText(/They pay for the energy used, up to ₱300\.00/).isVisible() && ctlCommands.length === 1, 'starting a driver\'s charge explains who pays, and sends nothing yet');
+  await cp.waitForTimeout(400);
+  await shot(cp, 'control-start-1440');
+  await cp.getByRole('button', { name: 'Send to charger' }).click();
+  await cp.getByText('waiting for the charger to start charging').waitFor({ timeout: 5000 });
+  check(ctlCommands[1]?.command === 'startSession' && ctlCommands[1].params.sessionId === 'aaaaaaaa-0000-4000-8000-000000000034', 'the waiting charge is started by its id');
+  await cp.getByRole('button', { name: 'Test charge' }).click();
+  await cp.getByLabel('Stop at (PHP, 1 to 200)').fill('201');
+  check(await cp.getByRole('button', { name: 'Start test charge' }).isDisabled(), 'a test charge above the limit cannot be sent');
+  await cp.getByLabel('Stop at (PHP, 1 to 200)').fill('20');
+  await cp.waitForTimeout(400);
+  await shot(cp, 'control-test-charge-1440');
+  await cp.getByRole('button', { name: 'Start test charge' }).click();
+  await cp.waitForTimeout(500);
+  check(ctlCommands[2]?.command === 'testCharge' && JSON.stringify(ctlCommands[2].params) === JSON.stringify({ connectorId: 1, limitPhp: 20 }), 'the test charge is sent with its connector and limit');
+  await cp.getByLabel('Period').selectOption('3');
+  await cp.getByRole('button', { name: 'Ask for the file' }).click();
+  await cp.getByText(/244 KB · arrived/).waitFor({ timeout: 5000 });
+  check(ctlCommands[3]?.command === 'diagnostics' && ctlCommands[3].params.days === 3, 'the diagnostic file is asked for the chosen period');
+  const [diagFile] = await Promise.all([cp.waitForEvent('download'), cp.getByRole('button', { name: 'Download', exact: true }).click()]);
+  check(/^charger-log-with.*\.tar\.gz$/.test(diagFile.suggestedFilename()), 'and downloaded under its own name');
+  for (const width of [320, 390, 768, 1440]) {
+    await cp.setViewportSize({ width, height: 900 });
+    check(await cp.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `no sideways scroll on a charger at ${width}`);
+    await shot(cp, `control-charger-${width}`, true);
+  }
+  await cp.goto(`${APP}/control/alerts`);
+  await cp.getByRole('radio', { name: 'Critical' }).waitFor({ timeout: 10000 });
+  check(await cp.getByText('This server does not send email yet. Your choice is saved for when it does.').isVisible(), 'the alert setting says when no email is sent');
+  await cp.getByRole('radiogroup', { name: 'Email me' }).getByRole('radio', { name: 'All' }).click();
+  await cp.waitForTimeout(300);
+  check(alertLevel === 'all', 'the choice is saved');
+  await shot(cp, 'control-alerts-1440');
+
   // Payments & reconciliation (migration 0012): new kinds, refunds column, two-step admin refund.
   await cp.goto(`${APP}/control/access`);
   await cp.getByText('leaving@example.test · Leaving Driver').waitFor({ timeout: 10000 });
@@ -1133,6 +1197,35 @@ async function authPhase(ctx: Awaited<ReturnType<Awaited<ReturnType<typeof chrom
       if (width === 390) await shot(cp, `control-directory-${tab.source.toLowerCase()}-390`);
     }
   }
+  // Roles: a super administrator only
+  await cp.setViewportSize({ width: 1440, height: 900 });
+  await cp.goto(`${APP}/control/access`);
+  await cp.getByRole('heading', { name: 'Charging cards' }).waitFor({ timeout: 10000 });
+  check((await cp.getByText('People and roles').count()) === 1, 'an administrator sees no role editor, only the note about it');
+  const sctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const sp = await sctx.newPage();
+  sp.on('pageerror', (e) => errors.push(e.message));
+  await setup(sp, 'super_admin');
+  await sp.goto(`${APP}/control/access`);
+  await sp.getByText('operator@example.test').waitFor({ timeout: 15000 });
+  check((await sp.getByRole('button', { name: /^Change role/ }).count()) === 1 && await sp.getByText('You', { exact: true }).isVisible(), 'staff are listed, and nobody can change their own role');
+  await sp.getByLabel(/^Name or email/).fill('new.colleague');
+  await sp.getByRole('button', { name: 'Find' }).click();
+  await sp.getByRole('button', { name: /^Change role: new\.colleague/ }).click();
+  await sp.getByRole('radio', { name: /^Station operator/ }).check();
+  check(await sp.getByRole('button', { name: 'Make Station operator' }).isDisabled(), 'a role is not changed without a reason');
+  await sp.getByLabel('Reason (audit log)').last().fill('Joined support');
+  await sp.waitForTimeout(400);
+  await shot(sp, 'control-role-1440');
+  await sp.getByRole('button', { name: 'Make Station operator' }).click();
+  await sp.getByText(/is now Station operator\. They must sign out/).waitFor({ timeout: 5000 });
+  check(JSON.stringify(roleBodies) === JSON.stringify([{ role: 'operator', reason: 'Joined support' }]), 'the role is sent once, with its reason');
+  for (const width of [320, 390, 768, 1440]) {
+    await sp.setViewportSize({ width, height: 900 });
+    check(await sp.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `no sideways scroll on Access at ${width}`);
+    await shot(sp, `control-people-${width}`);
+  }
+  await sctx.close();
   const controlOnNode = nodeHits.filter((p) => /^\/api\/(control|stations)/.test(p));
   check(controlOnNode.length === 0, `no Control call went to Node (node hits: ${[...new Set(nodeHits)].join(', ') || 'none'})`);
   check(errors.length === 0, `no page errors in the control phase ${errors.join(' | ')}`);

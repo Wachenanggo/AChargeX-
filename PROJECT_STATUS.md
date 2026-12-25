@@ -3,7 +3,7 @@
 **Purpose:** the only statement of how ready AChargeX is. Tasks are in [TASK.md](TASK.md).
 Evidence levels (IMPLEMENTED, TESTED, VERIFIED, ACCEPTED) are defined in [SDLC.md](SDLC.md) section 5.
 
-**Last updated:** 2026-12-23
+**Last updated:** 2026-12-25
 
 ## Summary
 
@@ -56,6 +56,7 @@ Everything below is merged and deployed to the test systems, but live only the g
 | Station directory (AX-GO-007) | Built and tested locally. Migration 0032 is not applied and the Worker is not deployed. 398 open-data stations are built into the test site since 2026-12-25. No DOE data | 2026-12-25 |
 | Trip planner, cost log (AX-GO-008) | On the test site. Uses the public route server of FOSSGIS, which is for light use: choose another before a public launch (AX-GO-002) | 2026-12-25 |
 | Monthly station update (AX-GO-009) | Built and tested locally, off. Migration 0033 not applied, no key on the Worker | 2026-12-25 |
+| Control tools (AX-CTL-002) | Built and tested locally. Migration 0034 not applied, Worker not deployed. Emails also need a sending domain and provider (AX-OPS-005) | 2026-12-25 |
 | Supabase test project | Schema equals repository migrations 0001–0031 on every kind. Gateways and payouts off. Database requests timed out five times earlier that day, then worked; cause unknown | 2026-12-23 |
 | Render | No AChargeX service | 2026-12-23 |
 

@@ -21,6 +21,7 @@ No version has been released or tagged. Everything below is on `migration/cloudf
 - Trip planner: battery on arrival, charging stops on the way, and a driving view with the next turn (AX-GO-008).
 - Charging costs: a log of charging anywhere with spending by week, month and year; saved stations; directions in Google Maps, Waze or Apple Maps (AX-GO-008).
 - Monthly station update from Open Charge Map in the Worker, switched off (migration 0033) (AX-GO-009).
+- Control, not live yet (migration 0034): start a driver's waiting charge, run a DEMO test charge, get a charger's diagnostic file, choose alerts by email, and change staff roles on screen (AX-CTL-002).
 - Station directory, not live yet (migration 0032): import lists of other stations with their permission and source, filter them in Find by operator, plug, power and type, report wrong information or suggest a station, and review it all in Control (AX-GO-007).
 - Charger setup shows which detail goes in which field of a Gold Cable charger, and chargers that repeat their ID in the address can connect (AX-OCPP-005).
 - Control on the Worker shows a charger's last 100 OCPP messages, with card numbers and passwords masked, and lists chargers refused because nobody registered them (migration 0029) (AX-CTL-001).

@@ -14,7 +14,8 @@ const MAX_TEXT = 600;
 
 function mask(value: unknown, key = ''): unknown {
   if (/^(idTag|parentIdTag)$/i.test(key) && typeof value === 'string') return value.length > 8 ? `…${value.slice(-4)}` : '…';
-  if (typeof value === 'string') return value.replace(/\/\/[^/@\s]*@/g, '//…@'); // user and password in a file address
+  // User and password in a file address, and the one-time part of our own upload address.
+  if (typeof value === 'string') return value.replace(/\/\/[^/@\s]*@/g, '//…@').replace(/(\/ocpp-files\/[^/]+\/)[0-9a-f]{32}/g, '$1…');
   if (Array.isArray(value)) return value.map((v) => mask(v));
   if (!value || typeof value !== 'object') return value;
   const o = value as Record<string, unknown>;

@@ -1,13 +1,13 @@
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, X, BadgeCheck } from 'lucide-react';
-import { ALL_ROLES, ROLE_LABEL, can, CONNECTOR_LABEL, type Alert, type AuditLog, type ChargingSession, type PaymentRefund, type PaymentTransaction, type StationWithDetail, type Permission } from '@achargex/shared';
+import { ALL_ROLES, ROLE_LABEL, can, CONNECTOR_LABEL, type Alert, type AuditLog, type ChargingSession, type PaymentRefund, type PaymentTransaction, type StationWithDetail, type Permission, type Role } from '@achargex/shared';
 import { useApi } from '../../lib/hooks';
 import { useLive, useRefreshOn } from '../../lib/live';
 import { api, idempotencyKey } from '../../lib/api';
 import { CONTROL_API_ON_WORKER } from '../../lib/config';
 import { useAuth } from '../../auth/AuthProvider';
-import { ConfirmDialog, Notice, Segmented, TableScroll, LoadError } from '../../ui';
+import { ConfirmDialog, Notice, Segmented, Sheet, TableScroll, LoadError } from '../../ui';
 import { Panel, PageHead, CtlBadge, CtlButton, th, td } from '../ui';
 import { dateTime, formatPhp, kwh, timeAgo, cx } from '../../lib/format';
 
@@ -216,6 +216,7 @@ export function Alerts() {
     <div className="flex flex-col gap-5">
       <PageHead title="Alerts" action={<Segmented dark label="Show" value={showAck ? 'all' : 'open'} onChange={(v) => setShowAck(v === 'all')} options={[{ value: 'open', label: 'Open' }, { value: 'all', label: 'All' }]} />} />
       <LoadError dark what="alerts" of={[q]} />
+      {CONTROL_API_ON_WORKER && <AlertEmail />}
       <Panel pad={false}>
         <ul className="divide-y divide-ctl-line">
           {rows.map((a) => (
@@ -248,6 +249,35 @@ export function Alerts() {
         </ul>
       </Panel>
     </div>
+  );
+}
+
+/** Which alerts this person gets by email (0034). Everyone chooses for themselves. */
+function AlertEmail() {
+  const q = useApi<{ level: 'critical' | 'all' | 'none'; emailOff: boolean; sending: boolean }>('/api/control/alert-email');
+  const [err, setErr] = useState<string>();
+  const set = async (level: 'critical' | 'all' | 'none') => {
+    setErr(undefined);
+    try {
+      const r = await api<NonNullable<typeof q.data>>('/api/control/alert-email', { method: 'POST', body: { level } });
+      q.setData(() => r);
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  };
+  const d = q.data;
+  return (
+    <Panel title="Alerts by email">
+      <div className="flex flex-wrap items-center gap-3">
+        {d && <Segmented dark label="Email me" value={d.level} onChange={set} options={[{ value: 'critical', label: 'Critical' }, { value: 'all', label: 'All' }, { value: 'none', label: 'None' }]} />}
+        <p className="min-w-[200px] flex-1 text-[12px] text-ctl-sub">
+          Only for you. Critical: a fault, a lost connection during a charge, or a charger offline for 10 minutes. All: warnings too.
+        </p>
+      </div>
+      {d && d.level !== 'none' && !d.sending && <p className="mt-2 text-[12px] text-ax-deal">This server does not send email yet. Your choice is saved for when it does.</p>}
+      {d?.emailOff && d.level !== 'none' && <p className="mt-2 text-[12px] text-ax-deal">Email is off in your account. Turn it on in Account, under Notifications.</p>}
+      {(err || q.error) && <p className="mt-2 text-[12px] text-ax-deal">{err ?? q.error?.message}</p>}
+    </Panel>
   );
 }
 
@@ -738,6 +768,94 @@ function NotificationHealth() {
   );
 }
 
+interface Person { id: string; email: string; name: string | null; role: Role; you: boolean; confirmed: boolean }
+const GIVEN: Role[] = ['driver', 'operator', 'admin', 'super_admin'];
+const ROLE_MEANS: Partial<Record<Role, string>> = {
+  driver: 'Can charge. No access to Control.',
+  operator: 'Can see Control, stop or start a waiting charge, and take chargers out of service.',
+  admin: 'Can also approve owners and stations, refund, and change charger settings.',
+  super_admin: 'Can do everything, and can give or take any role.',
+};
+
+/** Give and take staff roles (0034). Super administrators only; the database checks every rule again. */
+function People() {
+  const [text, setText] = useState('');
+  const [find, setFind] = useState('');
+  const q = useApi<Person[]>(`/api/control/users?q=${encodeURIComponent(find)}`, [find]);
+  const [edit, setEdit] = useState<{ p: Person; role: Role; reason: string }>();
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string>();
+  const [err, setErr] = useState<string>();
+  const field = 'min-h-[40px] rounded-[10px] border border-ctl-line bg-ctl-bg px-3 py-2 text-white';
+  const save = async () => {
+    if (!edit) return;
+    setBusy(true);
+    setErr(undefined);
+    try {
+      await api(`/api/control/users/${edit.p.id}/role`, { method: 'POST', body: { role: edit.role, reason: edit.reason.trim() } });
+      setMsg(`${edit.p.email} is now ${ROLE_LABEL[edit.role]}. They must sign out and in again to see it.`);
+      setEdit(undefined);
+      q.reload();
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Panel title="People and roles">
+      <form className="flex flex-wrap items-end gap-3 text-[12px]" onSubmit={(e) => { e.preventDefault(); setMsg(undefined); setFind(text.trim()); }}>
+        <label className="flex min-w-[200px] flex-1 flex-col gap-1">
+          <span className="text-ctl-sub">Name or email (3 letters or more)</span>
+          <input value={text} maxLength={100} autoComplete="off" onChange={(e) => setText(e.target.value)} className={field} />
+        </label>
+        <CtlButton type="submit" disabled={text.trim().length > 0 && text.trim().length < 3}>{text.trim() ? 'Find' : 'Show staff'}</CtlButton>
+      </form>
+      {msg && <p role="status" className="mt-3 text-[12px] text-ax-green">{msg}</p>}
+      <LoadError dark what="people" of={[q]} className="mt-3" />
+      <ul className="mt-3 divide-y divide-ctl-line text-[13px]">
+        {(q.data ?? []).map((p) => (
+          <li key={p.id} className="flex flex-wrap items-center gap-3 py-2.5">
+            <div className="min-w-0 flex-1">
+              <p className="break-words font-semibold text-white">{p.email}</p>
+              <p className="text-[12px] text-ctl-sub">{[p.name, !p.confirmed && 'email not confirmed'].filter(Boolean).join(' · ') || 'No name'}</p>
+            </div>
+            <CtlBadge tone={p.role === 'super_admin' ? 'amber' : p.role === 'admin' ? 'blue' : p.role === 'operator' ? 'green' : 'muted'}>{ROLE_LABEL[p.role]}</CtlBadge>
+            {p.you ? <span className="text-[12px] text-ctl-sub">You</span> : p.role === 'owner' ? <span className="text-[12px] text-ctl-sub">See Approvals</span> : (
+              <CtlButton aria-label={`Change role: ${p.email}`} onClick={() => { setErr(undefined); setEdit({ p, role: p.role, reason: '' }); }}>Change role</CtlButton>
+            )}
+          </li>
+        ))}
+        {q.data?.length === 0 && <li className="py-2 text-[12px] text-ctl-sub">Nobody found.</li>}
+      </ul>
+      <Sheet dark open={!!edit} onClose={() => setEdit(undefined)} title="Change role">
+        {edit && (
+          <div className="flex flex-col gap-4 text-[13px]">
+            <p className="break-words text-ctl-sub">{edit.p.email}</p>
+            <fieldset className="flex flex-col gap-2">
+              <legend className="mb-2 text-ctl-sub">New role</legend>
+              {GIVEN.map((r) => (
+                <label key={r} className={cx('flex min-h-[44px] cursor-pointer items-start gap-3 rounded-[10px] border px-3 py-2.5', edit.role === r ? 'border-ax-green' : 'border-ctl-line')}>
+                  <input type="radio" name="role" checked={edit.role === r} onChange={() => setEdit({ ...edit, role: r })} className="mt-0.5 h-4 w-4 accent-ax-green" />
+                  <span><span className="font-semibold text-white">{ROLE_LABEL[r]}</span><span className="block text-[12px] text-ctl-sub">{ROLE_MEANS[r]}</span></span>
+                </label>
+              ))}
+            </fieldset>
+            <label className="flex flex-col gap-1">
+              <span className="text-ctl-sub">Reason (audit log)</span>
+              <input value={edit.reason} maxLength={200} onChange={(e) => setEdit({ ...edit, reason: e.target.value })} className={field} />
+            </label>
+            {err && <p role="alert" className="text-ax-deal">{err}</p>}
+            <CtlButton tone="primary" className="h-11" disabled={busy || edit.role === edit.p.role || edit.reason.trim().length < 3} onClick={save}>
+              Make {ROLE_LABEL[edit.role]}
+            </CtlButton>
+          </div>
+        )}
+      </Sheet>
+    </Panel>
+  );
+}
+
 const BLOCKER_LABEL: Record<string, string> = { active_session: 'active charging session', active_reservation: 'open reservation', owns_stations: 'still owns stations (suspend or transfer them first)', owner_balance: 'owner balance is not zero', open_payout: 'open owner payout' };
 
 /** Account deletion requests (0018): admin completes; personal data removed, financial records kept. */
@@ -886,6 +1004,7 @@ export function Access() {
           </table>
         </TableScroll>
       </Panel>
+      {CONTROL_API_ON_WORKER && can(user?.role, 'admin:super') && <People />}
       {CONTROL_API_ON_WORKER && can(user?.role, 'admin:approve_stations') && <CardBlock />}
       {CONTROL_API_ON_WORKER && can(user?.role, 'admin:approve_stations') && <Vouchers />}
       {CONTROL_API_ON_WORKER && can(user?.role, 'admin:approve_stations') && <AccountDeletions />}
@@ -893,7 +1012,7 @@ export function Access() {
       <Notice dark title="Assigning roles">
         {mode === 'demo'
           ? 'Demo mode: switch roles from Account → Demo mode in AChargeX Go.'
-          : 'Roles live in auth.users.app_metadata.role and the profiles table. Only a super administrator can change them, using the set_user_role() SQL function (see supabase/migrations). Every change is written to the audit log.'}
+          : 'Roles live in auth.users.app_metadata.role and the profiles table. Only a super administrator can change them, here under People and roles. Every change is written to the audit log with its reason.'}
       </Notice>
     </div>
   );

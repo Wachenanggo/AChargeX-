@@ -444,7 +444,12 @@ export async function customerApi(request: Request, env: Env): Promise<Response>
     return json({ error: 'Origin not allowed.', code: 'forbidden_origin' }, 403, cors);
   }
   try {
-    return json(await route(request, env, url.pathname.replace(/\/+$/, '')), 200, cors);
+    const out = await route(request, env, url.pathname.replace(/\/+$/, ''));
+    if (out instanceof Response) { // a file, not JSON
+      for (const [k, v] of Object.entries(cors)) out.headers.set(k, v);
+      return out;
+    }
+    return json(out, 200, cors);
   } catch (e) {
     if (e instanceof ApiError) return json({ error: e.message, code: e.code }, e.status, cors);
     console.error(`[api] ${request.method} ${url.pathname} failed: ${(e as Error).name}`);

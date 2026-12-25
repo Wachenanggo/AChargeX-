@@ -11,6 +11,8 @@ const ids = {
   admin: '0e2e0000-0000-4000-8000-00000000000b',
   operator: '0e2e0000-0000-4000-8000-00000000000c',
   driver: '0e2e0000-0000-4000-8000-00000000000d',
+  root: '0e2e0000-0000-4000-8000-00000000000e',
+  colleague: '0e2e0000-0000-4000-8000-00000000000f',
 };
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const jwt = (sub) => {
@@ -534,6 +536,78 @@ r = await call('admin', 'GET', '/api/control/reconciliation');
 check(r.status === 200 && !r.data.some((x) => x.kind === 'capture_differs_from_cost' && x.sessionId === vs.id), 'reconciliation agrees with cost − discount');
 r = await call('admin', 'POST', '/api/control/vouchers/off', { code: 'E2E10OFF' });
 check(r.status === 200 && r.data.active === false, 'admin switches it off');
+
+// 13. Control tools (migration 0034): start for a driver, test charge, diagnostic file, alert emails, roles.
+const cmdUrl = `/api/control/chargers/${identity}/commands`;
+const now = () => new Date().toISOString();
+await cp2.send('StatusNotification', { connectorId: 1, errorCode: 'NoError', status: 'Available', timestamp: now() });
+r = await call('driver', 'POST', '/api/id-tags', { tag: '04E2E202' });
+r = await call('driver', 'POST', '/api/sessions', { connectorId, limitPhp: 100, provider: 'demo', idempotencyKey: 'e2e-ctl-0001', startMode: 'card', idTagId: r.data?.id });
+const waits = r.data;
+check(waits?.state === 'starting', `a driver's charge waits for the card (${r.status} ${waits?.state})`);
+r = await call('driver', 'POST', cmdUrl, { command: 'startSession', params: { sessionId: waits.id } });
+check(r.status === 403, `a driver cannot start through Control (${r.status})`);
+r = await call('operator', 'POST', cmdUrl, { command: 'startSession', params: { sessionId: waits.id } });
+check(r.status === 200 && r.data.status === 'pending' && !('send' in r.data), `operator starts it: pending (${r.status} ${r.data?.status ?? r.data?.error})`);
+const opStart = r.data;
+const ors = await cp2.nextCall('RemoteStartTransaction');
+check(ors?.[3]?.connectorId === 1 && !!ors?.[3]?.idTag, 'the charger gets RemoteStart');
+cp2.reply(ors, { status: 'Accepted' });
+await sleep(500);
+r = await call('operator', 'GET', `/api/control/commands/${opStart.id}`);
+check(r.data?.status === 'pending', 'still pending when the charger only accepted the request');
+const otx = await cp2.send('StartTransaction', { connectorId: 1, idTag: ors[3].idTag, meterStart: 20000, timestamp: now() });
+r = { data: await waitCommand('operator', opStart.id) };
+check(r.data?.status === 'Accepted', `Accepted once the charge runs (${r.data?.status})`);
+await cp2.send('StopTransaction', { transactionId: otx[2].transactionId, meterStop: 21000, timestamp: now(), reason: 'Local' });
+d = await detailOf(waits.id);
+check(d?.session?.state === 'completed' && d.payment?.capturedAmount === 24, `the driver pays ₱24 for 1 kWh from the meter (${d?.session?.state} ${d?.payment?.capturedAmount})`);
+
+await cp2.send('StatusNotification', { connectorId: 1, errorCode: 'NoError', status: 'Available', timestamp: now() });
+r = await call('operator', 'POST', cmdUrl, { command: 'testCharge', params: { connectorId: 1, limitPhp: 20 } });
+check(r.status === 403, `an operator cannot start a test charge (${r.status})`);
+r = await call('admin', 'POST', cmdUrl, { command: 'testCharge', params: { connectorId: 1, limitPhp: 20 } });
+check(r.status === 200 && r.data.status === 'pending', `admin test charge: pending (${r.status} ${r.data?.status ?? r.data?.error})`);
+const trs = await cp2.nextCall('RemoteStartTransaction');
+cp2.reply(trs, { status: 'Rejected' });
+const tdone = await waitCommand('admin', r.data.id);
+check(tdone?.status === 'Rejected' && /Rejected/.test(tdone.detail?.message ?? ''), `the charger refused: Rejected with its answer (${tdone?.status} ${tdone?.detail?.message})`);
+
+r = await call('admin', 'POST', cmdUrl, { command: 'diagnostics', params: { days: 1 } });
+const gd = await cp2.nextCall('GetDiagnostics');
+const loc = gd?.[3]?.location;
+check(r.status === 200 && /\/ocpp-files\/[^/]+\/[0-9a-f]{32}\/$/.test(loc ?? ''), 'the charger gets GetDiagnostics with a one-time address');
+cp2.reply(gd, { fileName: 'diag.log' });
+await cp2.send('DiagnosticsStatusNotification', { status: 'Uploading' });
+let up = await fetch(`${loc}diag.log`, { method: 'PUT', body: 'hello from the charger' });
+check(up.status === 201, `the file is stored (${up.status})`);
+up = await fetch(`${loc}diag.log`, { method: 'PUT', body: 'x' });
+check(up.status === 404, `the address works once (${up.status})`);
+await cp2.send('DiagnosticsStatusNotification', { status: 'Uploaded' });
+check((await waitCommand('admin', r.data.id))?.status === 'Accepted', 'the request is Accepted from the charger answer');
+r = await call('admin', 'GET', `/api/control/chargers/${identity}`);
+check(r.data?.diagnostics?.state === 'received' && r.data.diagnostics.fileName === 'diag.log', 'Control shows that the file arrived');
+check(!JSON.stringify(r.data).includes(loc.split('/')[5]), 'the upload address is masked in the message log');
+const dl = (who) => fetch(`${W}/api/control/chargers/${identity}/diagnostics`, { headers: { Authorization: `Bearer ${tokens[who]}` } });
+check((await dl('operator')).status === 403, 'an operator cannot download it');
+check((await (await dl('admin')).text()) === 'hello from the charger', 'an administrator downloads the same bytes');
+
+r = await call('operator', 'POST', '/api/control/alert-email', { level: 'all' });
+check(r.status === 200 && r.data.level === 'all' && r.data.sending === false, 'alert emails: own choice saved, and no claim that email is sent');
+r = await call('admin', 'POST', `/api/control/users/${ids.colleague}/role`, { role: 'operator', reason: 'e2e' });
+check(r.status === 403, `an administrator cannot change roles (${r.status})`);
+r = await call('colleague', 'GET', '/api/control/overview');
+check(r.status === 403, 'before: no Control for the colleague');
+r = await call('root', 'GET', '/api/control/users?q=colleague');
+check(r.data?.length === 1 && r.data[0].role === 'driver', 'a super administrator finds the colleague');
+r = await call('root', 'POST', `/api/control/users/${ids.colleague}/role`, { role: 'operator', reason: 'joined support' });
+check(r.status === 200, `and makes them operator (${r.status} ${r.data?.error ?? ''})`);
+r = await call('colleague', 'GET', '/api/control/overview');
+check(r.status === 200, 'after: Control opens for them');
+r = await call('root', 'POST', `/api/control/users/${ids.root}/role`, { role: 'driver', reason: 'myself' });
+check(r.status >= 400, `nobody changes their own role (${r.status})`);
+r = await call('admin', 'GET', '/api/control/audit');
+check(r.data?.some((x) => JSON.stringify(x).includes('joined support')), 'the reason is in the audit log');
 
 cp2.close();
 if (process.env.E2E_STATE) {

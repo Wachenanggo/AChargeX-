@@ -115,6 +115,23 @@ export async function api<T = unknown>(path: string, init: { method?: string; bo
   return data as T;
 }
 
+/** A file from the API, saved by the browser under the given name. */
+export async function apiFile(path: string, name: string): Promise<void> {
+  let res: Response;
+  try {
+    res = await fetch(apiBase(path) + path, { headers: await authHeaders() });
+  } catch {
+    throw new OfflineError();
+  }
+  if (!res.ok) throw new ApiError(res.status, ((await res.json().catch(() => ({}))) as { error?: string }).error ?? `Request failed (${res.status})`);
+  const url = URL.createObjectURL(new Blob([await res.arrayBuffer()], { type: 'application/octet-stream' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 export async function eventsUrl(withLog = false): Promise<string> {
   const qs = new URLSearchParams();
   if (supabase) {

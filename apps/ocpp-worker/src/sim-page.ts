@@ -228,6 +228,15 @@ const SCRIPT = String.raw`
         available = p.type !== 'Inoperative';
         setStatus(available ? 'Available' : 'Unavailable');
         return;
+      case 'GetDiagnostics': {
+        var file = 'simulator-' + Date.now() + '.log';
+        reply(id, { fileName: file });
+        call('DiagnosticsStatusNotification', { status: 'Uploading' });
+        fetch(String(p.location) + file, { method: 'PUT', body: 'AChargeX test charger, no hardware\nidentity ' + identity + '\nmade ' + nowIso() + '\n' })
+          .then(function (r) { return r.ok; }, function () { return false; })
+          .then(function (ok) { note(ok ? 'Diagnostic file sent' : 'Diagnostic file refused'); call('DiagnosticsStatusNotification', { status: ok ? 'Uploaded' : 'UploadFailed' }); });
+        return;
+      }
       case 'ClearCache':
         return reply(id, { status: 'Accepted' });
       default:

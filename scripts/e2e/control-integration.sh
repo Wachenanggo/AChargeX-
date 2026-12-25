@@ -54,8 +54,10 @@ for f in "$ROOT"/supabase/migrations/*.sql; do $P -f "$f" >/dev/null 2>"$S/migra
 $P -c "insert into ocpp_private.worker_tokens (name, token_sha256) values ('e2e', sha256(convert_to('$WORKER_TOKEN', 'UTF8')));
 insert into auth.users (id, email) values
   ('0e2e0000-0000-4000-8000-00000000000a', 'owner@e2e.test'), ('0e2e0000-0000-4000-8000-00000000000b', 'admin@e2e.test'),
-  ('0e2e0000-0000-4000-8000-00000000000c', 'operator@e2e.test'), ('0e2e0000-0000-4000-8000-00000000000d', 'driver@e2e.test');
+  ('0e2e0000-0000-4000-8000-00000000000c', 'operator@e2e.test'), ('0e2e0000-0000-4000-8000-00000000000d', 'driver@e2e.test'),
+  ('0e2e0000-0000-4000-8000-00000000000e', 'root@e2e.test'), ('0e2e0000-0000-4000-8000-00000000000f', 'colleague@e2e.test');
 update public.profiles set role = 'admin' where id = '0e2e0000-0000-4000-8000-00000000000b';
+update public.profiles set role = 'super_admin' where id = '0e2e0000-0000-4000-8000-00000000000e';
 update public.profiles set role = 'operator' where id = '0e2e0000-0000-4000-8000-00000000000c';
 -- Payments (0012), local test database only: the sandbox gateway on, DEMO allowed on this live test charger.
 update ocpp_private.payment_gateways set enabled = true where gateway = 'sandbox';
