@@ -5,7 +5,7 @@ Stations in the tests are made up and named "Test …". They are never stored ou
 
 | Check | Result |
 |---|---|
-| Unit tests, `npm test` | 123 passed, 0 failed |
+| Unit tests, `npm test` | 124 passed, 0 failed |
 | Worker tests, `npm run test:worker` | 98 + 137 + 10 passed, 0 failed |
 | Database tests, `supabase/tests/sql_check.sh` | 796 passed, 0 failed; 92 of them in `supabase/tests/evcs_test.sql` |
 | Row security, `supabase/tests/rls_check.sh` | 13 passed, 0 failed |

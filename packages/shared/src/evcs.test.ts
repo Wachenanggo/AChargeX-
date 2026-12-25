@@ -51,6 +51,16 @@ describe('one row', () => {
     expect(one({ charger_type: 'AC/DC' }).connectors).toEqual([]);
   });
 
+  it("reads the words of DOE's station map", () => {
+    const doe = (mode: string, protocol: string) => {
+      const r = one({ 'EVCS mode': mode, 'Charging Protocol': protocol });
+      return [r.connectors, r.issues.includes('unknown_connector')];
+    };
+    expect(doe('Mode 4 (DC)', 'CHAdeMO, CCS Combo 2')).toEqual([[{ type: 'CHAdeMO', current: 'DC' }, { type: 'CCS2', current: 'DC' }], false]);
+    expect(doe('Mode 3 (AC)', 'Type 2')).toEqual([[{ type: 'Type2', current: 'AC' }], false]);
+    expect(doe('Mode 3 (AC)', 'GB/T AC')).toEqual([[{ type: 'GBT', current: 'AC' }], false]);
+  });
+
   it('gives power and count to a plug only when that is certain', () => {
     expect(one({ connector_type: '2x CCS2 60kW, Type 2 22 kW' }).connectors).toEqual([{ type: 'CCS2', current: 'DC', powerKw: 60, quantity: 2 }, { type: 'Type2', current: 'AC', powerKw: 22 }]);
     expect(one({ connector_type: 'CCS2', power_kw: '60 kW', charging_points: 4 })).toMatchObject({ chargingPoints: 4, connectors: [{ type: 'CCS2', powerKw: 60 }] });

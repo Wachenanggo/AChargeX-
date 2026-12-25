@@ -16,7 +16,10 @@ Checked on 2026-12-25 from the build environment, with `curl` and with headless 
 |---|---|---|
 | Can `https://evindustry.ph/evcs-locations` be opened from here? | No. HTTP 403 and Cloudflare's page "Sorry, you have been blocked" | High: seen in both tools |
 | `robots.txt` and `sitemap.xml` | The same 403, so the site's rules for automated reading are **unknown** | High |
-| Web framework, map provider, how markers load, detail pages, paging | **Not known.** The page never loaded, so none of its scripts or data requests were seen | – |
+| Map provider | Google Maps: its logo and "Map data ©2026 Google" are on the map | High: maintainer's screenshots, 2026-12-25 |
+| What a station shows | Name, "EVCS mode" (Mode 3 AC, Mode 4 DC), "Charging Protocol" (Type 2, CCS Combo 2, CHAdeMO, GB/T AC), address, sometimes "With Restrictions", and a "More Details" button | High: the same screenshots |
+| Size around Davao City | Within 150 km: 15 AC, 5 DC and 0 battery-swap locations | High: the same screenshots |
+| Web framework, how markers load, detail addresses, paging | **Not known.** Screenshots cannot show this, and the page never loaded here | – |
 | Embedded data or downloads | Not known, for the same reason | – |
 | Documented public API | None found in public search results | Medium: absence in a search is not proof |
 | Does DOE hold the list in a structured form? | Yes. FOI request #DOE-650395840633 for such an export was marked successful in July 2026 | High: [public FOI page](https://www.foi.gov.ph/agencies/doe/evcs-registry-and-doe-accredited-evcs-providers-list-structured-data-export/) |
