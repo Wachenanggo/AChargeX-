@@ -53,8 +53,8 @@ Everything below is merged and deployed to the test systems, but live only the g
 | Cloudflare Pages production, `achargex.pages.dev` | Off; never deployed, so the address shows no site | 2026-12-23 |
 | Test Worker `achargex-ocpp` | Version `950ffd78` from `7eb6701`, `test` mode, test console on, jobs off; variables equal the repository | 2026-12-24 |
 | Production Worker | Configured in the repository, not deployed | 2026-12-23 |
-| Station directory (AX-GO-007) | Built and tested locally. Migration 0032 is not applied and the Worker is not deployed. 398 open-data stations are built into the website of the branch. No DOE data | 2026-12-25 |
-| Trip planner, cost log (AX-GO-008) | Website only, in review. Uses the public route server of FOSSGIS, which is for light use: choose another before a public launch (AX-GO-002) | 2026-12-25 |
+| Station directory (AX-GO-007) | Built and tested locally. Migration 0032 is not applied and the Worker is not deployed. 398 open-data stations are built into the test site since 2026-12-25. No DOE data | 2026-12-25 |
+| Trip planner, cost log (AX-GO-008) | On the test site. Uses the public route server of FOSSGIS, which is for light use: choose another before a public launch (AX-GO-002) | 2026-12-25 |
 | Monthly station update (AX-GO-009) | Built and tested locally, off. Migration 0033 not applied, no key on the Worker | 2026-12-25 |
 | Supabase test project | Schema equals repository migrations 0001–0031 on every kind. Gateways and payouts off. Database requests timed out five times earlier that day, then worked; cause unknown | 2026-12-23 |
 | Render | No AChargeX service | 2026-12-23 |

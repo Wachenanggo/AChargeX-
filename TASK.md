@@ -33,9 +33,9 @@ A task without a named owner belongs to the next session, or to the maintainer w
 | AX-PAY-001 | Real payment gateway | P0 | PAYMENT | BLOCKED | Maintainer: choose provider, merchant account, credentials |
 | AX-OCPP-005 | Prepare for Gold Cable chargers | P2 | OCPP | DONE | Merged in PR #21, `12b9b5d`; on the test systems since 2026-12-24. Real test: AX-OCPP-002 |
 | AX-GO-005 | Open-data stations on the Find map and list | P2 | UI | DONE | Merged in PR #20, `84352be`; on the test site since 2026-12-24 |
-| AX-GO-007 | Directory of stations not on AChargeX: import, map, reports, Control | P1 | DATA | IN_REVIEW | Maintainer: merge, then approve migration 0032 and the Worker deploy |
-| AX-GO-008 | Trip planner, driving view, charging cost log, saved stations | P2 | UI | IN_REVIEW | Maintainer: merge after PR #24 |
-| AX-GO-009 | Monthly station update inside the app | P2 | DATA | IN_REVIEW | Maintainer: merge, then approve migration 0033, the key and the Worker deploy |
+| AX-GO-007 | Directory of stations not on AChargeX: import, map, reports, Control | P1 | DATA | IN_REVIEW | Merged in PR #24, `50bee0e`. Maintainer: reconnect the accounts, approve migration 0032 and the Worker deploy |
+| AX-GO-008 | Trip planner, driving view, charging cost log, saved stations | P2 | UI | DONE | Merged in PR #25, `903e711`; on the test site since 2026-12-25 |
+| AX-GO-009 | Monthly station update inside the app | P2 | DATA | IN_REVIEW | Merged in PR #25, `903e711`. Maintainer: approve migration 0033, the key and the Worker deploy |
 | AX-GO-003 | DOE external station layer | P2 | DATA | BLOCKED | DOE data file and written reuse permission |
 | AX-OPS-005 | Turn on email notifications | P2 | DEPLOY | BLOCKED | Sender domain, provider key, approval |
 | AX-GO-006 | New AChargeX logo and app icon | P2 | UI | DONE | Merged in PR #22, `7eb6701`; on the test site since 2026-12-24 |
@@ -93,7 +93,7 @@ These get the full template record when the blocker is removed.
 
 ### AX-GO-008 — Trip planner, driving view, charging cost log, saved stations
 
-- **Status:** IN_REVIEW
+- **Status:** DONE
 - **Module:** Go
 - **Priority:** P2
 - **Risk:** UI
@@ -107,13 +107,13 @@ These get the full template record when the blocker is removed.
   - [x] Every battery, time and cost figure from the app is called an estimate
   - [x] DEMO sessions are not counted as spending; the timer says it does not control a charger
   - [x] A place is sent to the route server only after Plan trip, and the page and privacy notice say so
-  - [ ] A drive with a real phone
+  - [ ] A drive with a real phone (follow-up, by the maintainer)
 - **Test cases:** `charging-log.test.ts`, `trip.test.ts`, browser E2E, accessibility and screenshot scripts
 - **Security impact:** no new API, role or secret. Start, stops and destination go to a third party without name or account
 - **Database migration impact:** None
 - **Deployment impact:** website only
 - **Rollback:** revert the pull request; data in browsers is ignored
-- **Evidence:** pull request checks. A Manila to Baguio route from the real server was planned and followed with a simulated position on 2026-12-25
+- **Evidence:** pull request checks. A Manila to Baguio route from the real server was planned and followed with a simulated position on 2026-12-25. After the merge the same trip was planned on the test site
 
 ### AX-GO-009 — Monthly station update inside the app
 
