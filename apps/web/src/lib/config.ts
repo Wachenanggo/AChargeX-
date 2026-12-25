@@ -28,3 +28,5 @@ export const GOOGLE_OAUTH = env.VITE_GOOGLE_OAUTH === 'true';
 export const BASE_PATH: string = import.meta.env.BASE_URL || '/';
 /** Public app URL without trailing slash, including any sub-path. */
 export const APP_URL = (typeof window !== 'undefined' ? window.location.origin : 'http://localhost:5173') + BASE_PATH.replace(/\/$/, '');
+/** OSRM server for road routes. The default is a public server for light use only: see src/go/routing.ts. */
+export const ROUTING_URL: string = ((env.VITE_ROUTING_URL as string | undefined) || 'https://routing.openstreetmap.de/routed-car').replace(/\/$/, '');
