@@ -1,13 +1,14 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { LogOut, Building2, Gauge, Headset, ChevronRight, History, FlaskConical, Mail, Phone, KeyRound, Lock, FileText } from 'lucide-react';
+import { LogOut, Building2, Gauge, Headset, ChevronRight, History, FlaskConical, Mail, Phone, KeyRound, Lock, FileText, Route, Receipt } from 'lucide-react';
 import { can, ROLE_LABEL, type Role } from '@achargex/shared';
-import { Button, Card, DemoBadge, Notice, SectionTitle, ButtonLink, Input } from '../../ui';
+import { Button, Card, DemoBadge, Notice, SectionTitle, ButtonLink, Input, Select } from '../../ui';
 import { api, getDemoStaffToken, setDemoStaffToken } from '../../lib/api';
 import { useAuth } from '../../auth/AuthProvider';
 import { useGo } from '../data';
 import { Page } from '../GoLayout';
-import { cx } from '../../lib/format';
+import { cx, MAP_APP_KEY, MAP_APPS, type MapApp } from '../../lib/format';
+import { useLocalStorage } from '../../lib/hooks';
 import { CHARGING_API_URL } from '../../lib/config';
 import { RfidCards } from '../RfidCards';
 import { NotificationsPanel } from '../NotificationsPanel';
@@ -22,6 +23,7 @@ export default function Account() {
   const { user, mode, signOut, setDemoRoleFor } = useAuth();
   const { config, offline } = useGo();
   const nav = useNavigate();
+  const [mapApp, setMapApp] = useLocalStorage<MapApp>(MAP_APP_KEY, 'google');
 
   return (
     <Page>
@@ -44,10 +46,18 @@ export default function Account() {
       <SectionTitle className="mt-7">Your AChargeX</SectionTitle>
       <Card className="mt-3 divide-y divide-ax-border">
         <Row to="/sessions" icon={<History className="h-5 w-5" />} label="Charging sessions" />
+        <Row to="/costs" icon={<Receipt className="h-5 w-5" />} label="Charging costs" sub="Your log and spending, on this device" />
+        <Row to="/trip" icon={<Route className="h-5 w-5" />} label="Trip planner" sub="Battery on arrival and charging stops" />
         {user && user.role !== 'guest' && !user.isDemo && <Row to="/new-password" icon={<KeyRound className="h-5 w-5" />} label="Change password" />}
         {user && can(user.role, 'network:manage_own_stations') && <Row to="/network" icon={<Building2 className="h-5 w-5" />} label="AChargeX Network" sub="Manage your stations" />}
         {user && can(user.role, 'control:view') && <Row to="/control" icon={<Gauge className="h-5 w-5" />} label="AChargeX Control" sub="Chargers, sessions and operations" />}
         {user && !can(user.role, 'network:manage_own_stations') && user.role !== 'guest' && <Row to="/network" icon={<Building2 className="h-5 w-5" />} label="Own a charger?" sub="List it on AChargeX Network" />}
+      </Card>
+
+      <Card className="mt-3 p-4">
+        <Select label="Open directions in" value={mapApp in MAP_APPS ? mapApp : 'google'} onChange={(e) => setMapApp(e.target.value as MapApp)} hint="Kept on this device">
+          {Object.entries(MAP_APPS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </Select>
       </Card>
 
       {/* RFID cards exist on the Cloudflare backend only (migration 0013). */}

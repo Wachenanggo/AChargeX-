@@ -34,7 +34,8 @@ export function PrivacyPage() {
         <li><b>Payments:</b> amounts, status and the payment provider's reference. Card numbers and e-wallet credentials are entered with the payment provider, not with AChargeX, and we do not store them.</li>
         <li><b>Charging cards:</b> the card number you link, shown back to you only as its last four characters.</li>
         <li><b>Station owners:</b> business details, station addresses and coordinates, and the documents you submit for verification.</li>
-        <li><b>Location:</b> only when you allow it in your browser, to sort nearby stations. It is used on your device and not stored with your account.</li>
+        <li><b>Location:</b> only when you allow it in your browser, to sort nearby stations. It is used on your device and not stored with your account. The trip planner sends your start, stops and destination, without your name or account, to the route service named on that page. While you drive with it, your position stays on your device, except when it needs a new route.</li>
+        <li><b>On your device only:</b> your charging cost log, saved stations, trip settings and choice of map app. We do not receive them, and clearing your browser data deletes them.</li>
         <li><b>Notifications:</b> a record of the emails we send you and whether they were delivered.</li>
         <li><b>Security logs:</b> actions by staff and owners are recorded in an audit log.</li>
       </ul>

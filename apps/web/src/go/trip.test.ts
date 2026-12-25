@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { directionsUrl } from '../lib/format';
 import { fetchRoute, readRoute, snap } from './routing';
-import { batteryPlan, chargeMinutes, chooseStops, googleRoute, type TripCar, type TripStation } from './trip';
+import { batteryPlan, chargeMinutes, chooseStops, follow, googleRoute, progress, type TripCar, type TripStation } from './trip';
 
 /** A straight made-up road to the north. 1 degree of latitude is about 111.2 km. */
 const KM = 111.195;
@@ -59,6 +59,11 @@ describe('charging stops', () => {
     expect(ids(chooseStops(r, car, list, new Set(['quick'])))).toEqual(['slow']);
     expect(chooseStops(r, car, list, new Set(['quick', 'slow']))).toBeUndefined();
   });
+  it('leaves out a station on the other side of the expressway', () => {
+    const r = readRoute(osrm([7, 10]));
+    const list = [at('NLEX Southbound', 8.5, { kw: 120 }), at('NLEX Northbound', 8.5, { kw: 50 })];
+    expect(ids(chooseStops(r, car, list))).toEqual(['NLEX Northbound']);
+  });
   it('chains several stops, and never runs below the reserve', () => {
     const lats = [8, 9, 10, 11, 12, 13];
     const all = lats.map((l) => at(String(l), l));
@@ -74,10 +79,35 @@ describe('charging stops', () => {
     expect(chooseStops(r, car, [])).toEqual([]);
     expect(batteryPlan(r, car, []).arrivalPct).toBeCloseTo(90 - (3 * KM - 150) * 0.3);
   });
+  it('does not charge a small car as fast as a big charger can', () => expect(chargeMinutes({ ...car, batteryKwh: 45 }, 240, 20, 80)).toBeCloseTo(30));
   it('counts charging above 80% as slow, and the limit of the car', () => {
     expect(chargeMinutes(car, 60, 20, 80)).toBeCloseTo(36);
     expect(chargeMinutes(car, 60, 80, 90)).toBeCloseTo(18);
     expect(chargeMinutes({ ...car, maxKw: 30 }, 120, 20, 80)).toBeCloseTo(72);
+  });
+});
+
+describe('while driving', () => {
+  const stop = at('mid', 8.5);
+  const r = readRoute(osrm([7, 8.5, 10]));
+  const { stops } = batteryPlan(r, car, [stop]);
+  it('shows the battery, the next turn and what is left', () => {
+    const p = progress(r, car, stops, 100);
+    expect([p.leg, Math.round(p.pct), Math.round(p.kmLeft), p.stop.station.id, p.arrived]).toEqual([0, 60, 234, 'mid', false]);
+    const after = progress(r, car, stops, r.legs[0].km + 10);
+    expect([after.leg, after.stop]).toEqual([1, undefined]);
+    expect(after.pct).toBeCloseTo(stops[0].chargeToPct - 3);
+    expect(after.minutesLeft).toBeLessThan(p.minutesLeft);
+    expect(progress(r, car, stops, r.km)).toMatchObject({ arrived: true, kmLeft: 0 });
+  });
+  it('stays on the right part of a road that is used twice', () => {
+    const there = osrm([7, 7.1]);
+    const c = there.geometry.coordinates;
+    const back = readRoute({ ...there, distance: there.distance * 2, geometry: { coordinates: [...c, ...c.slice(0, -1).reverse()] } });
+    const p = { lat: 7.02, lng: 125 };
+    expect(follow(back, p, 2).at).toBeCloseTo(2.2, 1);
+    expect(follow(back, p, 19).at).toBeCloseTo(20, 0);
+    expect(follow(back, { lat: 7.05, lng: 125.02 }, 5).off).toBeGreaterThan(2);
   });
 });
 

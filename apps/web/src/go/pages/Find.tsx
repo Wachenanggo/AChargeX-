@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Search, List, Map as MapIcon, SlidersHorizontal, LocateFixed, ChevronRight, Headset, Car, X, MapPin } from 'lucide-react';
+import { Search, List, Map as MapIcon, SlidersHorizontal, LocateFixed, Bookmark, ChevronRight, Headset, Car, X, MapPin } from 'lucide-react';
 import { CONNECTOR_LABEL, type ConnectorType } from '@achargex/shared';
 import { Logo, IconButton, Chip, Sheet, Button, DemoBadge, Notice, EmptyState, Select, Skeleton, Spinner } from '../../ui';
 import { EmptyArt } from '../../assets/illustrations';
@@ -9,6 +9,7 @@ import { useMediaQuery } from '../../lib/hooks';
 import { StationMap } from '../components/StationMap';
 import { ExternalStationCard } from '../components/ExternalStationCard';
 import { applyExternalFilters, operatorsOf, useDirectory, type ExternalStation } from '../components/external-stations';
+import { savedKey, useSaved } from '../saved';
 import { DirectoryReport } from '../components/DirectoryReport';
 import { StationCard } from '../components/StationCard';
 import { applyFilters, activeFilterCount, DEFAULT_FILTERS, type Filters } from '../components/station-utils';
@@ -38,8 +39,11 @@ export default function Find() {
   const [geoMsg, setGeoMsg] = useState<string>();
   const [me, setMe] = useState<{ lat: number; lng: number } | null>(location.precise ? location : null);
 
-  const items = useMemo(() => applyFilters(stations, f, selectedVehicle, location), [stations, f, selectedVehicle, location]);
-  const external = useMemo(() => applyExternalFilters(directory.stations, f, selectedVehicle, location), [directory, f, selectedVehicle, location]);
+  const saved = useSaved();
+  const ours = (x: Filters) => applyFilters(stations, x, selectedVehicle, location).filter(({ s }) => !x.savedOnly || saved.has(savedKey.ours(s)));
+  const others = (x: Filters) => applyExternalFilters(directory.stations, x, selectedVehicle, location).filter(({ s }) => !x.savedOnly || saved.has(savedKey.external(s)));
+  const items = useMemo(() => ours(f), [stations, f, selectedVehicle, location, f.savedOnly && saved]); // eslint-disable-line react-hooks/exhaustive-deps
+  const external = useMemo(() => others(f), [directory, f, selectedVehicle, location, f.savedOnly && saved]); // eslint-disable-line react-hooks/exhaustive-deps
   const operators = useMemo(() => operatorsOf(directory.stations), [directory]);
   const sourceName = (id: string) => directory.sources.find((x) => x.id === id)?.name ?? id;
   const credits = directory.sources.filter((x) => x.attribution && external.some((e) => e.s.source === x.id));
@@ -70,7 +74,7 @@ export default function Find() {
     const q = qInput.trim();
     setGeoMsg(undefined);
     const next = { ...f, q };
-    const matches = [...applyFilters(stations, next, selectedVehicle, location), ...applyExternalFilters(directory.stations, next, selectedVehicle, location)];
+    const matches = [...ours(next), ...others(next)];
     if (q && matches.length === 0) {
       // No station matches → treat it as a place search.
       setGeoBusy(true);
@@ -178,7 +182,7 @@ export default function Find() {
       </div>
 
       <div className="scroll-x -mx-4 gap-2 px-4" role="group" aria-label="Quick filters">
-        <Chip active={!f.availableOnly && !f.myConnectors && nf === 0} onClick={() => setF({ ...DEFAULT_FILTERS, q: f.q })}>
+        <Chip active={!f.availableOnly && !f.myConnectors && !f.savedOnly && nf === 0} onClick={() => setF({ ...DEFAULT_FILTERS, q: f.q })}>
           All
         </Chip>
         <Chip active={f.availableOnly} dot="#00BF80" onClick={() => setF({ ...f, availableOnly: !f.availableOnly })}>
@@ -189,6 +193,10 @@ export default function Find() {
             My connectors
           </Chip>
         )}
+        <Chip active={f.savedOnly} onClick={() => setF({ ...f, savedOnly: !f.savedOnly })}>
+          <Bookmark className="h-3.5 w-3.5" aria-hidden />
+          Saved
+        </Chip>
         <Chip active={nf > 0} onClick={() => setFiltersOpen(true)}>
           <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden />
           Filters{nf > 0 ? ` · ${nf}` : ''}
@@ -213,8 +221,8 @@ export default function Find() {
       </div>
       {loading && [0, 1, 2].map((k) => <Skeleton key={k} className="h-[132px] rounded-[20px]" />)}
       {!loading && total === 0 && (
-        <EmptyState art={<EmptyArt kind="search" />} title="No stations match" action={<Button variant="secondary" onClick={() => setF(DEFAULT_FILTERS)}>Clear filters</Button>}>
-          Try removing a filter or searching a nearby city.
+        <EmptyState art={<EmptyArt kind="search" />} title={f.savedOnly && !saved.size ? 'No saved stations yet' : 'No stations match'} action={<Button variant="secondary" onClick={() => setF(DEFAULT_FILTERS)}>{f.savedOnly && !saved.size ? 'Show all stations' : 'Clear filters'}</Button>}>
+          {f.savedOnly && !saved.size ? 'Tap the bookmark on a station to keep it here. Saved stations stay on this device.' : 'Try removing a filter or searching a nearby city.'}
         </EmptyState>
       )}
       {rows.slice(0, shown).map((row) => {

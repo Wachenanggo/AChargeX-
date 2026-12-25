@@ -50,9 +50,11 @@ export interface Filters {
   kind: 'all' | 'ours' | 'verified' | 'listed';
   /** Operator of a station that is not on AChargeX. */
   operator: string;
+  /** Saved on this device (saved.ts). */
+  savedOnly: boolean;
 }
 
-export const DEFAULT_FILTERS: Filters = { q: '', availableOnly: false, myConnectors: false, types: [], minKw: 0, maxPrice: 0, current: '', open24h: false, kind: 'all', operator: '' };
+export const DEFAULT_FILTERS: Filters = { q: '', availableOnly: false, myConnectors: false, types: [], minKw: 0, maxPrice: 0, current: '', open24h: false, kind: 'all', operator: '', savedOnly: false };
 
 export function activeFilterCount(f: Filters) {
   return [f.types.length > 0, f.minKw > 0, f.maxPrice > 0, !!f.current, f.open24h, f.kind !== 'all', !!f.operator].filter(Boolean).length;

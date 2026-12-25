@@ -37,11 +37,20 @@ export const GUESS_KW = 30;
 const STOP_MIN = 5;
 /** A station further from the road than this is not on the way. */
 const NEAR_KM = 4;
+/** When the driver has not set it: a common car takes about 1.2 times its battery size on average, so 20 to 80% in half an hour. */
+export const carKw = (car: TripCar) => car.maxKw ?? Math.round(car.batteryKwh * 1.2);
 /** Cars charge slowly above 80%, so that part is counted three times. */
 export function chargeMinutes(car: TripCar, stationKw: number | undefined, from: number, to: number): number {
-  const kw = Math.min(stationKw ?? GUESS_KW, car.maxKw ?? Infinity);
+  const kw = Math.min(stationKw ?? GUESS_KW, carKw(car));
   const slow = Math.max(0, to - Math.max(80, from));
   return (((to - from - slow + slow * 3) / 100) * car.batteryKwh * 60) / kw;
+}
+
+const BOUND: Record<string, number> = { north: 0, east: 90, south: 180, west: 270 };
+/** "NLEX Southbound" cannot be reached from the northbound side of an expressway. */
+function wrongSide(name: string, bearing: number): boolean {
+  const m = name.match(/\b(north|south|east|west)[ -]?bound\b/i);
+  return !!m && Math.cos(((BOUND[m[1].toLowerCase()] - bearing) * Math.PI) / 180) < 0;
 }
 
 const fits = (s: TripStation, car: TripCar) => s.plugs.filter((p) => p.current === 'DC' && (!car.connectors?.length || car.connectors.includes(p.type as ConnectorType)));
@@ -70,8 +79,8 @@ export function chooseStops(route: Route, car: TripCar, stations: TripStation[],
     if (skip.has(s.id)) continue;
     const plugs = fits(s, car);
     if (!plugs.length) continue;
-    const { at, off } = snap(thin, s);
-    if (off > NEAR_KM) continue;
+    const { at, off, bearing } = snap(thin, s);
+    if (off > NEAR_KM || wrongSide(s.name, bearing)) continue;
     const kws = plugs.map((p) => p.powerKw).filter((x): x is number => !!x);
     nodes.push({ station: s, kw: kws.length ? Math.max(...kws) : undefined, at, off: off * 1.3 });
   }
@@ -129,3 +138,30 @@ export function batteryPlan(route: Route, car: TripCar, stops: TripStation[]) {
 
 export const googleRoute = (from: Point, to: Point, via: Point[] = []) =>
   `https://www.google.com/maps/dir/?api=1&origin=${from.lat},${from.lng}&destination=${to.lat},${to.lng}${via.length ? `&waypoints=${via.map((v) => `${v.lat},${v.lng}`).join('%7C')}` : ''}&travelmode=driving`;
+
+/** Where the car is on the route. Roads can cross or repeat, so a place near the last one is preferred. */
+export function follow(route: Route, p: Point, last: number): { at: number; off: number } {
+  const keep = route.cum.map((c, i) => [c, i] as const).filter(([c]) => c >= last - 0.3 && c <= last + 3);
+  if (keep.length > 1) {
+    const [a, b] = [keep[0][1], keep[keep.length - 1][1] + 1];
+    const near = snap({ line: route.line.slice(a, b), cum: route.cum.slice(a, b) }, p);
+    if (near.off < 0.08) return near;
+  }
+  return snap(route, p);
+}
+
+/** What to show while driving. `at`: km from the start. The battery is still the estimate, not a reading from the car. */
+export function progress(route: Route, car: TripCar, stops: TripStop[], at: number) {
+  let leg = 0;
+  let start = 0;
+  while (leg < route.legs.length - 1 && at >= start + route.legs[leg].km - 0.05) start += route.legs[leg++].km;
+  const ferry = route.ferries.reduce((a, [x, y]) => a + Math.max(0, Math.min(at, y) - Math.max(start, x)), 0);
+  const pct = (leg ? stops[leg - 1].chargeToPct : car.startPct) - ((Math.max(0, at - start) - ferry) * car.per100) / car.batteryKwh;
+  const left = Math.max(0, route.km - at);
+  const legEnd = start + route.legs[leg].km;
+  const legMin = route.legs[leg].minutes * Math.min(1, Math.max(0, legEnd - at) / (route.legs[leg].km || 1));
+  const later = route.legs.slice(leg + 1).reduce((a, l) => a + l.minutes, 0) + stops.slice(leg).reduce((a, s) => a + s.minutes + STOP_MIN, 0);
+  const next = route.steps.findIndex((s) => s.at > at + 0.015);
+  const i = next < 0 ? route.steps.length - 1 : next;
+  return { leg, pct: Math.max(0, pct), kmLeft: left, minutesLeft: legMin + later, step: route.steps[i], then: route.steps[i + 1], stepKm: Math.max(0, route.steps[i].at - at), stop: stops[leg], stopKm: Math.max(0, legEnd - at), arrived: left < 0.05 };
+}
